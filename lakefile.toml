@@ -21,6 +21,10 @@ name = "BerndtssonOrtegaCerda"
 
 [[lean_lib]]
 name = "BeurlingDensity"
+[lean_lib.leanOptions]
+weak.linter.mathlibStandardSet = true
+weak.linter.unusedVariables.analyzeTactics = true
+weak.linter.style.longFile = 1500
 
 # Self-contained statements file and its solution, checked by `lake comparator` (see comparator/).
 [[lean_lib]]

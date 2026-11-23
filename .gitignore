@@ -1,0 +1,15 @@
+.lake/
+*.olean
+*.ilean
+*.trace
+/build
+
+# Source paper and preliminary TeX copy are kept locally only (copyright).
+literature/
+*.pdf
+
+# The corrected TeX versions are NOT committed (author's request).
+fixed/
+
+# Scratch files
+scratch/

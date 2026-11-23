@@ -1,0 +1,30 @@
+name = "BeurlingDensity"
+version = "0.1.0"
+defaultTargets = ["BeurlingDensity"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+# Vendored plane subset of the companion project (Berndtsson–Ortega-Cerdà 1995,
+# github.com/joaquimortega/MR1340337, commit 9710d41): Wirtinger/polar calculus,
+# Pompeiu, Weyl, local approximation, Hörmander's L² estimate, and Theorems 2(a)–(b).
+# See BerndtssonOrtegaCerda/VENDORED.md.
+[[lean_lib]]
+name = "BerndtssonOrtegaCerda"
+
+[[lean_lib]]
+name = "BeurlingDensity"
+
+# Self-contained statements file and its solution, checked by `lake comparator` (see comparator/).
+[[lean_lib]]
+name = "BDChallenge"
+
+[[lean_lib]]
+name = "BDSolution"

@@ -6,7 +6,8 @@ import BerndtssonOrtegaCerda.Potential.Radial
 /-!
 # M01 Radial & Density Helpers (`BeurlingDensity.Regularization.RadialAux`)
 
-Internal radial potential, smooth mollification kernel, Riesz–Jensen, and density comparison helpers.
+Internal radial potential, smooth mollification kernel, Riesz–Jensen, and density comparison
+helpers.
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology

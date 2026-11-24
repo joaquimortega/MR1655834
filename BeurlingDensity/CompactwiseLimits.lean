@@ -3,6 +3,7 @@ import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BergmanAndDbar
 import BeurlingDensity.BasicNecessary
 import BeurlingDensity.Translations
+import BeurlingDensity.CompactwiseLimits.Lemma3Aux
 
 /-!
 # M06 — Beurling compactwise limits, Lemma 3, and Theorem 3
@@ -31,18 +32,386 @@ theorem tendstoCompactwise_iff_fell {Qs : ℕ → Set ℂ} {Q : Set ℂ} (hQ : I
     TendstoCompactwise Qs Q ↔
       (∀ z ∈ Q, ∀ ε : ℝ, 0 < ε → ∀ᶠ j in atTop, ∃ w ∈ Qs j, dist z w < ε) ∧
       (∀ (σ : ℕ → ℕ) (w : ℕ → ℂ) (z : ℂ), StrictMono σ → (∀ j, w j ∈ Qs (σ j)) →
-        Tendsto w atTop (𝓝 z) → z ∈ Q) := sorry
+        Tendsto w atTop (𝓝 z) → z ∈ Q) := by
+  constructor
+  · intro hconv
+    refine ⟨?_, ?_⟩
+    · intro z hz ε hε
+      have hlim := ENNReal.tendsto_nhds_zero.mp (hconv (closedBall z ε) (isCompact_closedBall z ε))
+        (ENNReal.ofReal (ε / 2)) (ENNReal.ofReal_pos.mpr (half_pos hε))
+      filter_upwards [hlim] with j hj
+      have hz_mem : z ∈ (Q ∩ closedBall z ε) ∪ frontier (closedBall z ε) :=
+        Or.inl ⟨hz, mem_closedBall_self hε.le⟩
+      have hinf : infEDist z ((Qs j ∩ closedBall z ε) ∪ frontier (closedBall z ε)) <
+          ENNReal.ofReal ε := by
+        calc infEDist z ((Qs j ∩ closedBall z ε) ∪ frontier (closedBall z ε))
+            ≤ frechetDist ((Q ∩ closedBall z ε) ∪ frontier (closedBall z ε))
+                ((Qs j ∩ closedBall z ε) ∪ frontier (closedBall z ε)) :=
+              infEDist_le_frechetDist_of_mem hz_mem
+          _ = frechetDist ((Qs j ∩ closedBall z ε) ∪ frontier (closedBall z ε))
+                ((Q ∩ closedBall z ε) ∪ frontier (closedBall z ε)) := frechetDist_symm _ _
+          _ ≤ ENNReal.ofReal (ε / 2) := hj
+          _ < ENNReal.ofReal ε := (ENNReal.ofReal_lt_ofReal_iff hε).mpr (half_lt_self hε)
+      obtain ⟨w, hw, hdw⟩ := (infEDist_lt_ofReal_iff hε).mp hinf
+      rcases hw with ⟨hwQs, _⟩ | hwf
+      · exact ⟨w, hwQs, hdw⟩
+      · exact absurd hwf (notMem_frontier_closedBall_of_dist_lt hdw)
+    · intro σ w z hσ hw hwlim
+      rw [← hQ.closure_eq, Metric.mem_closure_iff]
+      intro ε hε
+      have hlim1 : ∀ᶠ j in atTop, dist (w j) z < ε / 2 :=
+        (Metric.tendsto_nhds.mp hwlim) (ε / 2) (half_pos hε)
+      have hlim2 := hσ.tendsto_atTop.eventually (ENNReal.tendsto_nhds_zero.mp
+        (hconv (closedBall z ε) (isCompact_closedBall z ε))
+        (ENNReal.ofReal (ε / 4)) (ENNReal.ofReal_pos.mpr (by positivity)))
+      obtain ⟨j, hwj, hjconv⟩ := (hlim1.and hlim2).exists
+      have hw_mem : w j ∈ (Qs (σ j) ∩ closedBall z ε) ∪ frontier (closedBall z ε) :=
+        Or.inl ⟨hw j, mem_closedBall.mpr (hwj.le.trans (half_le_self hε.le))⟩
+      have hinf : infEDist (w j) ((Q ∩ closedBall z ε) ∪ frontier (closedBall z ε)) <
+          ENNReal.ofReal (ε / 2) :=
+        (infEDist_le_frechetDist_of_mem hw_mem).trans_lt
+          (hjconv.trans_lt ((ENNReal.ofReal_lt_ofReal_iff (half_pos hε)).mpr (by linarith)))
+      obtain ⟨q, hq, hdq⟩ := (infEDist_lt_ofReal_iff (half_pos hε)).mp hinf
+      have hzdq : dist z q < ε := by
+        calc dist z q ≤ dist z (w j) + dist (w j) q := dist_triangle _ _ _
+          _ = dist (w j) z + dist (w j) q := by rw [dist_comm]
+          _ < ε / 2 + ε / 2 := add_lt_add hwj hdq
+          _ = ε := add_halves ε
+      rcases hq with ⟨hqQ, _⟩ | hqf
+      · exact ⟨q, hqQ, hzdq⟩
+      · exact absurd hqf (notMem_frontier_closedBall_of_dist_lt hzdq)
+  · rintro ⟨hF1, hF2⟩ D hD
+    rw [ENNReal.tendsto_nhds_zero]
+    intro δ hδ
+    have hε_pos : 0 < min 1 (if δ = ⊤ then 1 else δ.toReal) := by
+      rcases eq_or_ne δ ⊤ with rfl | htop
+      · simp
+      · simp [htop, ENNReal.toReal_pos hδ.ne' htop]
+    set ε : ℝ := min 1 (if δ = ⊤ then 1 else δ.toReal)
+    have hδε : ENNReal.ofReal ε ≤ δ := by
+      rcases eq_or_ne δ ⊤ with rfl | htop
+      · simp
+      · exact (ENNReal.ofReal_le_ofReal (by simp [ε, htop])).trans_eq (ENNReal.ofReal_toReal htop)
+    let A := (Q ∩ D) ∪ frontier D
+    let Aj : ℕ → Set ℂ := fun j ↦ (Qs j ∩ D) ∪ frontier D
+    have hDc : IsClosed D := hD.isClosed
+    have hA_comp : IsCompact A :=
+      (hD.of_isClosed_subset (hQ.inter hDc) inter_subset_right).union
+        (hD.of_isClosed_subset isClosed_frontier
+          (frontier_subset_closure.trans hDc.closure_eq.subset))
+    obtain ⟨t, htcov⟩ := hA_comp.elim_finite_subcover (fun x : A ↦ ball x.1 (ε / 2))
+      (fun _ ↦ isOpen_ball) (fun x hx ↦ mem_iUnion.mpr ⟨⟨x, hx⟩, mem_ball_self (half_pos hε_pos)⟩)
+    have ht_ev : ∀ x ∈ t, ∀ᶠ j in atTop, infEDist x.1 (Aj j) < ENNReal.ofReal (ε / 2) := by
+      intro x _
+      rcases x.2 with ⟨hxQ, hxD⟩ | hxf
+      · by_cases hxf : x.1 ∈ frontier D
+        · exact Eventually.of_forall fun j ↦ by
+            rw [Metric.infEDist_zero_of_mem (show x.1 ∈ Aj j from Or.inr hxf)]
+            exact ENNReal.ofReal_pos.mpr (half_pos hε_pos)
+        · have hxint : x.1 ∈ interior D := by
+            rw [frontier, hDc.closure_eq] at hxf
+            exact by_contra fun hn ↦ hxf ⟨hxD, hn⟩
+          obtain ⟨r, hr, hrD⟩ := Metric.isOpen_iff.mp isOpen_interior x.1 hxint
+          have hr' : 0 < min r (ε / 2) := lt_min hr (half_pos hε_pos)
+          filter_upwards [hF1 x.1 hxQ (min r (ε / 2)) hr'] with j ⟨w, hwQs, hdw⟩
+          have hwD : w ∈ D := interior_subset (hrD (lt_of_lt_of_le (by simpa [dist_comm] using hdw)
+            (min_le_left _ _)))
+          refine lt_of_le_of_lt (Metric.infEDist_le_edist_of_mem (Or.inl ⟨hwQs, hwD⟩)) ?_
+          rw [edist_dist, ENNReal.ofReal_lt_ofReal_iff (half_pos hε_pos)]
+          exact hdw.trans_le (min_le_right _ _)
+      · exact Eventually.of_forall fun j ↦ by
+          rw [Metric.infEDist_zero_of_mem (show x.1 ∈ Aj j from Or.inr hxf)]
+          exact ENNReal.ofReal_pos.mpr (half_pos hε_pos)
+    have hpart_a : ∀ᶠ j in atTop, (⨆ z ∈ A, infEDist z (Aj j)) ≤ ENNReal.ofReal ε := by
+      filter_upwards [(Filter.eventually_all_finset t).mpr ht_ev] with j hj
+      refine iSup₂_le fun z hz ↦ ?_
+      obtain ⟨x, hxt, hzx⟩ := mem_iUnion₂.mp (htcov hz)
+      calc infEDist z (Aj j) ≤ edist z x.1 + infEDist x.1 (Aj j) :=
+            Metric.infEDist_le_edist_add_infEDist
+        _ ≤ ENNReal.ofReal (ε / 2) + ENNReal.ofReal (ε / 2) := by
+            gcongr
+            · rw [edist_dist]; exact ENNReal.ofReal_le_ofReal (mem_ball.mp hzx).le
+            · exact (hj x hxt).le
+        _ = ENNReal.ofReal ε := by rw [← ENNReal.ofReal_add (half_pos hε_pos).le
+            (half_pos hε_pos).le, add_halves]
+    have hpart_b : ∀ᶠ j in atTop, (⨆ w ∈ Aj j, infEDist w A) ≤ ENNReal.ofReal ε := by
+      by_contra hnot
+      have hfreq : ∃ᶠ j in atTop, ENNReal.ofReal ε < ⨆ w ∈ Aj j, infEDist w A := by
+        simpa only [Filter.not_eventually, not_le] using hnot
+      obtain ⟨σ, hσ, hσ_lt⟩ := extraction_of_frequently_atTop hfreq
+      have hw_ex : ∀ j, ∃ w ∈ Qs (σ j) ∩ D, ENNReal.ofReal ε < infEDist w A := fun j ↦ by
+        obtain ⟨w, hw⟩ := lt_iSup_iff.mp (hσ_lt j)
+        obtain ⟨hwAj, hw_gt⟩ := lt_iSup_iff.mp hw
+        rcases hwAj with hw | hwf
+        · exact ⟨w, hw, hw_gt⟩
+        · rw [Metric.infEDist_zero_of_mem (show w ∈ A from Or.inr hwf)] at hw_gt
+          exact absurd hw_gt not_lt_bot
+      choose w hwmem hwgt using hw_ex
+      obtain ⟨z, hzD, τ, hτ, hzlim⟩ := hD.isSeqCompact fun j ↦ (hwmem j).2
+      have hzQ : z ∈ Q := hF2 (σ ∘ τ) (fun j ↦ w (τ j)) z (hσ.comp hτ)
+        (fun j ↦ (hwmem (τ j)).1) hzlim
+      have hzA : z ∈ A := Or.inl ⟨hzQ, hzD⟩
+      have hlim_dist : Tendsto (fun j ↦ infEDist (w (τ j)) A) atTop (𝓝 0) := by
+        refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds
+          (show Tendsto (fun j ↦ edist (w (τ j)) z) atTop (𝓝 0) from by
+            simp_rw [edist_dist]
+            have h0 : Tendsto (fun j ↦ ENNReal.ofReal (dist (w (τ j)) z)) atTop
+                (𝓝 (ENNReal.ofReal 0)) :=
+              ENNReal.continuous_ofReal.continuousAt.tendsto.comp
+                (tendsto_iff_dist_tendsto_zero.mp hzlim)
+            rwa [ENNReal.ofReal_zero] at h0)
+          (fun _ ↦ zero_le) (fun j ↦ Metric.infEDist_le_edist_of_mem hzA)
+      obtain ⟨j, hj⟩ := (ENNReal.tendsto_nhds_zero.mp hlim_dist
+        (ENNReal.ofReal ε) (ENNReal.ofReal_pos.mpr hε_pos)).exists
+      exact (hwgt (τ j)).not_ge hj
+    filter_upwards [hpart_a, hpart_b] with j ha hb
+    exact (max_le hb ha).trans hδε
+
+open Classical in
+private def diagStep (Qs : ℕ → Set ℂ) (U : ℕ → Set ℂ) (n : ℕ) (τ : ℕ → ℕ) : ℕ → ℕ :=
+  if h : ∃ᶠ j in atTop, (Qs (τ j) ∩ U n).Nonempty then
+    (extraction_of_frequently_atTop h).choose
+  else
+    fun j ↦ j + (eventually_atTop.mp (by simpa only [not_frequently, not_nonempty_iff_eq_empty]
+      using h)).choose
+
+private def diagBuild (Qs : ℕ → Set ℂ) (U : ℕ → Set ℂ) : ℕ → (ℕ → ℕ) :=
+  Nat.rec id fun n τ ↦ τ ∘ diagStep Qs U n τ
+
+open Classical in
+private lemma diagStep_strictMono (Qs : ℕ → Set ℂ) (U : ℕ → Set ℂ) (n : ℕ) (τ : ℕ → ℕ) :
+    StrictMono (diagStep Qs U n τ) := by
+  dsimp only [diagStep]
+  split_ifs with h
+  · exact (extraction_of_frequently_atTop h).choose_spec.1
+  · intro a b hab; dsimp only; omega
+
+private lemma diagBuild_strictMono (Qs : ℕ → Set ℂ) (U : ℕ → Set ℂ) (n : ℕ) :
+    StrictMono (diagBuild Qs U n) := by
+  induction n with
+  | zero => exact strictMono_id
+  | succ n ih => exact ih.comp (diagStep_strictMono Qs U n _)
+
+open Classical in
+private lemma diagBuild_succ_spec (Qs : ℕ → Set ℂ) (U : ℕ → Set ℂ) (n : ℕ) :
+    (∀ j, (Qs (diagBuild Qs U (n + 1) j) ∩ U n).Nonempty) ∨
+      (∀ j, Qs (diagBuild Qs U (n + 1) j) ∩ U n = ∅) := by
+  dsimp only [diagBuild, diagStep]
+  split_ifs with h
+  · exact Or.inl fun j ↦ (extraction_of_frequently_atTop h).choose_spec.2 j
+  · refine Or.inr fun j ↦ ?_
+    have hJ := (eventually_atTop.mp (by simpa only [not_frequently, not_nonempty_iff_eq_empty]
+      using h)).choose_spec
+    exact hJ _ (Nat.le_add_left _ _)
+
+private lemma diagBuild_tail (Qs : ℕ → Set ℂ) (U : ℕ → Set ℂ) :
+    ∀ n k, n ≤ k → ∃ i, diagBuild Qs U (k + 1) k = diagBuild Qs U (n + 1) i := by
+  have aux : ∀ d n j, ∃ i, diagBuild Qs U (n + 1 + d) j = diagBuild Qs U (n + 1) i := by
+    intro d
+    induction d with
+    | zero => intro n j; exact ⟨j, rfl⟩
+    | succ d ih =>
+      intro n j
+      have step : diagBuild Qs U (n + 1 + (d + 1)) j =
+          diagBuild Qs U (n + 1 + d) _ := rfl
+      rw [step]
+      exact ih n _
+  intro n k hnk
+  obtain ⟨i, hi⟩ := aux (k - n) n k
+  rw [show n + 1 + (k - n) = k + 1 by omega] at hi
+  exact ⟨i, hi⟩
 
 /-- Sequential compactness of closed subsets of `ℂ` under Beurling compactwise convergence. -/
 theorem exists_subseq_tendstoCompactwise (Qs : ℕ → Set ℂ) :
     ∃ (σ : ℕ → ℕ) (Q : Set ℂ), StrictMono σ ∧ IsClosed Q ∧
-      TendstoCompactwise (fun j ↦ Qs (σ j)) Q := sorry
+      TendstoCompactwise (fun j ↦ Qs (σ j)) Q := by
+  obtain ⟨U, hU⟩ := TopologicalSpace.exists_seq_basis ℂ
+  let σ : ℕ → ℕ := fun k ↦ diagBuild Qs U (k + 1) k
+  have hσ_mono : StrictMono σ := strictMono_nat_of_lt_succ fun k ↦ by
+    have h1 : diagBuild Qs U (k + 1) k < diagBuild Qs U (k + 1) (k + 1) :=
+      diagBuild_strictMono Qs U (k + 1) (Nat.lt_succ_self k)
+    have h2 : k + 1 ≤ diagStep Qs U (k + 1) (diagBuild Qs U (k + 1)) (k + 1) :=
+      (diagStep_strictMono Qs U (k + 1) _).id_le (k + 1)
+    exact h1.trans_le ((diagBuild_strictMono Qs U (k + 1)).monotone h2)
+  let missed : ℕ → Prop := fun n ↦ ∀ j, Qs (diagBuild Qs U (n + 1) j) ∩ U n = ∅
+  let Q : Set ℂ := (⋃ n ∈ {n | missed n}, U n)ᶜ
+  have hQ_closed : IsClosed Q :=
+    isClosed_compl_iff.mpr (isOpen_biUnion fun n _ ↦ hU.isOpen (Set.mem_range_self n))
+  refine ⟨σ, Q, hσ_mono, hQ_closed, (tendstoCompactwise_iff_fell hQ_closed).mpr ⟨?_, ?_⟩⟩
+  · intro z hz ε hε
+    obtain ⟨V, ⟨n, rfl⟩, hzV, hVsub⟩ :=
+      hU.mem_nhds_iff.mp (isOpen_ball.mem_nhds (mem_ball_self hε))
+    have hnot_missed : ¬ missed n := fun hm ↦ hz (mem_biUnion hm hzV)
+    have hhit : ∀ j, (Qs (diagBuild Qs U (n + 1) j) ∩ U n).Nonempty :=
+      (diagBuild_succ_spec Qs U n).resolve_right hnot_missed
+    refine eventually_atTop.mpr ⟨n, fun k hk ↦ ?_⟩
+    obtain ⟨i, hi⟩ := diagBuild_tail Qs U n k hk
+    obtain ⟨w, hwQs, hwU⟩ := hhit i
+    exact ⟨w, by dsimp only [σ]; rw [hi]; exact hwQs, mem_ball'.mp (hVsub hwU)⟩
+  · intro ρ w z hρ hw hwlim
+    by_contra hzQ
+    have hz_in : z ∈ ⋃ n ∈ {n | missed n}, U n := notMem_compl_iff.mp hzQ
+    obtain ⟨n, hn_missed, hzn⟩ := mem_iUnion₂.mp hz_in
+    have hw_ev : ∀ᶠ j in atTop, w j ∈ U n :=
+      (hU.isOpen (Set.mem_range_self n)).mem_nhds hzn |> hwlim.eventually
+    have hρ_ev : ∀ᶠ j in atTop, n ≤ ρ j := hρ.tendsto_atTop.eventually (eventually_ge_atTop n)
+    obtain ⟨j, hwj, hρj⟩ := (hw_ev.and hρ_ev).exists
+    obtain ⟨i, hi⟩ := diagBuild_tail Qs U n (ρ j) hρj
+    have hmem : w j ∈ Qs (diagBuild Qs U (n + 1) i) ∩ U n := ⟨hi ▸ hw j, hwj⟩
+    rw [hn_missed i] at hmem
+    exact hmem
 
 /-- A compactwise limit of uniformly `δ`-separated sets is uniformly `δ`-separated. -/
 theorem isSeparated_of_tendstoCompactwise {Qs : ℕ → Set ℂ} {Q : Set ℂ} (hQ : IsClosed Q)
     (hconv : TendstoCompactwise Qs Q) {δ : ℝ} (hδ : 0 < δ)
     (hsep : ∀ j, ∀ a ∈ Qs j, ∀ b ∈ Qs j, a ≠ b → δ ≤ dist a b) :
-    ∀ a ∈ Q, ∀ b ∈ Q, a ≠ b → δ ≤ dist a b := sorry
+    ∀ a ∈ Q, ∀ b ∈ Q, a ≠ b → δ ≤ dist a b := by
+  have _ := hδ
+  intro a ha b hb hab
+  have hF1 := ((tendstoCompactwise_iff_fell hQ).mp hconv).1
+  have hd_pos : 0 < dist a b := dist_pos.mpr hab
+  refine le_of_forall_pos_lt_add fun ε hε ↦ ?_
+  set r : ℝ := min (ε / 3) (dist a b / 3)
+  have hr : 0 < r := lt_min (by positivity) (by positivity)
+  obtain ⟨j, ⟨a', ha', hda⟩, ⟨b', hb', hdb⟩⟩ :=
+    ((hF1 a ha r hr).and (hF1 b hb r hr)).exists
+  have hne : a' ≠ b' := by
+    intro heq
+    have htri : dist a b ≤ dist a a' + dist b b' := by
+      calc dist a b ≤ dist a a' + dist a' b := dist_triangle _ _ _
+        _ = dist a a' + dist b b' := by congr 1; rw [heq, dist_comm]
+    linarith [min_le_right (ε / 3) (dist a b / 3)]
+  have hsep_ab : δ ≤ dist a' b' := hsep j a' ha' b' hb' hne
+  have htri2 : dist a' b' ≤ dist a' a + dist a b + dist b b' := by
+    calc dist a' b' ≤ dist a' a + dist a b' := dist_triangle _ _ _
+      _ ≤ dist a' a + (dist a b + dist b b') := by gcongr; exact dist_triangle _ _ _
+      _ = dist a' a + dist a b + dist b b' := (add_assoc _ _ _).symm
+  rw [dist_comm a' a] at htri2
+  have h2r : 2 * r < ε := by
+    have : r ≤ ε / 3 := min_le_left _ _
+    linarith
+  linarith
+
+/-! ### Compactness of the hull `W(Γ, φ)` -/
+
+private lemma exists_subseq_continuous_locallyUniformly {K_bd : ℝ → ℝ}
+    {L_bd : ℝ → ℝ} {ψs : ℕ → ℂ → ℝ} (hψc : ∀ j, Continuous (ψs j))
+    (hgrowth : ∀ j z, |ψs j z| ≤ K_bd ‖z‖)
+    (hlip : ∀ R : ℝ, 0 < R → ∀ j, ∀ z ∈ closedBall (0 : ℂ) R, ∀ w ∈ closedBall (0 : ℂ) R,
+      |ψs j z - ψs j w| ≤ L_bd R * dist z w) :
+    ∃ (σ : ℕ → ℕ) (ψ : ℂ → ℝ), StrictMono σ ∧ Continuous ψ ∧
+      TendstoLocallyUniformly (fun j ↦ ψs (σ j)) ψ atTop := by
+  have hstep : ∀ (n : ℕ) (τ : ℕ → ℕ), ∃ (ρ : ℕ → ℕ) (g : ℂ → ℝ), StrictMono ρ ∧
+      TendstoUniformlyOn (fun j ↦ ψs (τ (ρ j))) g atTop (closedBall (0 : ℂ) (n + 1 : ℝ)) := by
+    intro n τ
+    let K : Set ℂ := closedBall (0 : ℂ) (n + 1 : ℝ)
+    have : CompactSpace K := isCompact_iff_compactSpace.mp (isCompact_closedBall 0 _)
+    obtain ⟨B₀, hB₀⟩ : ∃ B₀ : ℝ, 0 ≤ B₀ ∧ ∀ j, ∀ z ∈ K, |ψs j z| ≤ B₀ := by
+      have hK_pos : (0 : ℝ) < n + 1 := by positivity
+      have h0 : (0 : ℂ) ∈ K := mem_closedBall_self hK_pos.le
+      set L := max (L_bd (n + 1 : ℝ)) 0
+      refine ⟨K_bd 0 + L * (n + 1 : ℝ),
+        add_nonneg ((abs_nonneg (ψs 0 0)).trans (by simpa using hgrowth 0 0))
+          (mul_nonneg (le_max_right _ _) hK_pos.le),
+        fun j z hz ↦ ?_⟩
+      have h1 := hlip (n + 1 : ℝ) hK_pos j z hz 0 h0
+      have h2 := hgrowth j 0
+      have hz_norm : dist z 0 ≤ n + 1 := mem_closedBall.mp hz
+      calc |ψs j z| ≤ |ψs j z - ψs j 0| + |ψs j 0| := by
+            simpa only [sub_add_cancel] using abs_add_le (ψs j z - ψs j 0) (ψs j 0)
+        _ ≤ L_bd (n + 1 : ℝ) * dist z 0 + K_bd 0 := add_le_add h1 (by simpa using h2)
+        _ ≤ L * (n + 1 : ℝ) + K_bd 0 := by
+            gcongr
+            exact le_max_left _ _
+        _ = K_bd 0 + L * (n + 1 : ℝ) := add_comm _ _
+    let F : ℕ → BoundedContinuousFunction K ℝ := fun j ↦ BoundedContinuousFunction.mkOfCompact
+      ⟨fun z : K ↦ ψs (τ j) z.1, (hψc (τ j)).comp continuous_subtype_val⟩
+    have h_in : ∀ (f : BoundedContinuousFunction K ℝ) (x : K),
+        f ∈ Set.range F → f x ∈ Icc (-B₀) B₀ := by
+      rintro _ x ⟨j, rfl⟩; exact abs_le.mp (hB₀.2 (τ j) x.1 x.2)
+    have h_eq : Equicontinuous ((↑) : Set.range F → K → ℝ) := by
+      set L := max (L_bd (n + 1 : ℝ)) 1
+      have hL_pos : 0 < L := lt_of_lt_of_le zero_lt_one (le_max_right _ _)
+      refine (Metric.uniformEquicontinuous_iff.mpr fun ε hε ↦ ?_).equicontinuous
+      refine ⟨ε / L, div_pos hε hL_pos, fun x y hxy i ↦ ?_⟩
+      rcases i with ⟨f, j, rfl⟩
+      change dist (F j x) (F j y) < ε
+      have hdist : dist (F j x) (F j y) ≤ L * dist x.1 y.1 := by
+        rw [Real.dist_eq]
+        exact (hlip (n + 1 : ℝ) (by positivity) (τ j) x.1 x.2 y.1 y.2).trans
+          (mul_le_mul_of_nonneg_right (le_max_left _ _) dist_nonneg)
+      calc dist (F j x) (F j y) ≤ L * dist x.1 y.1 := hdist
+        _ < L * (ε / L) := mul_lt_mul_of_pos_left hxy hL_pos
+        _ = ε := mul_div_cancel₀ _ hL_pos.ne'
+    have hcomp : IsCompact (closure (Set.range F)) :=
+      BoundedContinuousFunction.arzela_ascoli (Icc (-B₀) B₀) isCompact_Icc (Set.range F) h_in h_eq
+    obtain ⟨lim, _, ρ, hρ, hlim⟩ := hcomp.isSeqCompact fun j ↦ subset_closure ⟨j, rfl⟩
+    let g : ℂ → ℝ := Function.extend Subtype.val lim (fun _ ↦ 0)
+    have hg : TendstoUniformlyOn (fun j ↦ ψs (τ (ρ j))) g atTop K := by
+      have hu := Metric.tendstoUniformly_iff.mp
+        (BoundedContinuousFunction.tendsto_iff_tendstoUniformly.mp hlim)
+      rw [Metric.tendstoUniformlyOn_iff]
+      intro ε hε
+      filter_upwards [hu ε hε] with j hj z hz
+      simpa [g, F, Subtype.val_injective.extend_apply lim (fun _ ↦ 0) ⟨z, hz⟩] using hj ⟨z, hz⟩
+    exact ⟨ρ, g, hρ, hg⟩
+  choose next_ρ next_g next_mono next_unif using hstep
+  let τ : ℕ → ℕ → ℕ := Nat.rec (next_ρ 0 id) (fun n τn ↦ τn ∘ next_ρ (n + 1) τn)
+  have hτ_mono : ∀ n, StrictMono (τ n) := fun n ↦ by
+    induction n with
+    | zero => exact next_mono 0 id
+    | succ n ih => exact ih.comp (next_mono (n + 1) (τ n))
+  let σ : ℕ → ℕ := fun k ↦ τ k k
+  have hσ_mono : StrictMono σ := strictMono_nat_of_lt_succ fun k ↦ by
+    have h1 : τ k k < τ k (k + 1) := hτ_mono k (Nat.lt_succ_self k)
+    have h2 : k + 1 ≤ next_ρ (k + 1) (τ k) (k + 1) := (next_mono (k + 1) (τ k)).id_le (k + 1)
+    exact h1.trans_le ((hτ_mono k).monotone h2)
+  have htail : ∀ n k, n ≤ k → ∃ i ≥ k, τ k k = τ n i := by
+    have aux : ∀ k n, n ≤ k → ∀ j ≥ k, ∃ i ≥ j, τ k j = τ n i := by
+      intro k
+      induction k with
+      | zero =>
+        intro n hn j _
+        obtain rfl : n = 0 := by omega
+        exact ⟨j, le_rfl, rfl⟩
+      | succ k ih =>
+        intro n hn j hj
+        rcases eq_or_lt_of_le hn with rfl | _
+        · exact ⟨j, le_rfl, rfl⟩
+        · have hj' : j ≤ next_ρ (k + 1) (τ k) j := (next_mono (k + 1) (τ k)).id_le j
+          obtain ⟨i, hi, heq⟩ := ih n (by omega) (next_ρ (k + 1) (τ k) j) (by omega)
+          exact ⟨i, hj'.trans hi, heq⟩
+    exact fun n k hn ↦ aux k n hn k le_rfl
+  let ψ : ℂ → ℝ := fun z ↦ limUnder atTop (fun k ↦ ψs (σ k) z)
+  have hσ_unif : ∀ n : ℕ,
+      TendstoUniformlyOn (fun k ↦ ψs (σ k)) ψ atTop (closedBall (0 : ℂ) (n + 1 : ℝ)) := by
+    intro n
+    let gn : ℂ → ℝ := match n with
+      | 0 => next_g 0 id
+      | m + 1 => next_g (m + 1) (τ m)
+    have hτn : TendstoUniformlyOn (fun j ↦ ψs (τ n j)) gn atTop
+        (closedBall (0 : ℂ) (n + 1 : ℝ)) := by
+      cases n with
+      | zero => exact next_unif 0 id
+      | succ m => exact next_unif (m + 1) (τ m)
+    have hgn : TendstoUniformlyOn (fun k ↦ ψs (σ k)) gn atTop (closedBall (0 : ℂ) (n + 1 : ℝ)) := by
+      rw [Metric.tendstoUniformlyOn_iff] at hτn ⊢
+      intro ε hε
+      obtain ⟨K, hK⟩ := eventually_atTop.mp (hτn ε hε)
+      refine eventually_atTop.mpr ⟨max K n, fun k hk z hz ↦ ?_⟩
+      obtain ⟨i, hi, heq⟩ := htail n k (le_trans (le_max_right _ _) hk)
+      rw [show σ k = τ n i from heq]
+      exact hK i (le_trans (le_trans (le_max_left _ _) hk) hi) z hz
+    exact hgn.congr_right fun z hz ↦ (hgn.tendsto_at hz).limUnder_eq.symm
+  have hloc : TendstoLocallyUniformly (fun k ↦ ψs (σ k)) ψ atTop := by
+    rw [tendstoLocallyUniformly_iff_forall_isCompact]
+    intro K hK
+    obtain ⟨R, hKR⟩ := hK.isBounded.subset_closedBall 0
+    obtain ⟨n, hn⟩ := exists_nat_ge R
+    exact (hσ_unif n).mono (hKR.trans (closedBall_subset_closedBall (by linarith)))
+  have hψ_cont : Continuous ψ :=
+    hloc.continuous ((Eventually.of_forall fun k ↦ hψc (σ k)).frequently)
+  exact ⟨σ, ψ, hσ_mono, hψ_cont, hloc⟩
 
 /-- Compactness of `W(Γ, φ)` (p. 255): every sequence `((Γ_j, φ_j))` in `WeakLimitSet μ Γ` has a
 subsequence converging compactwise to an element of `WeakLimitSet μ Γ`. -/
@@ -51,9 +420,202 @@ theorem weakLimitSet_compact {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (ps : ℕ → Set ℂ × (ℂ → ℝ)) (hps : ∀ j, ps j ∈ WeakLimitSet μ Γ) :
     ∃ (σ : ℕ → ℕ) (Λ : Set ℂ) (ψ : ℂ → ℝ), StrictMono σ ∧ (Λ, ψ) ∈ WeakLimitSet μ Γ ∧
       TendstoCompactwise (fun j ↦ (ps (σ j)).1) Λ ∧
-      TendstoLocallyUniformly (fun j ↦ (ps (σ j)).2) ψ atTop := sorry
+      TendstoLocallyUniformly (fun j ↦ (ps (σ j)).2) ψ atTop := by
+  obtain ⟨σ₁, Λ, hσ₁, hΛ_closed, hΛ_conv⟩ := exists_subseq_tendstoCompactwise (fun j ↦ (ps j).1)
+  have hψ_cont : ∀ j, Continuous (ps (σ₁ j)).2 := fun j ↦ by
+    obtain ⟨_, a, _, ha_phi⟩ := hps (σ₁ j)
+    obtain ⟨ν, hν⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ ha_phi
+    exact hν.subharmonic.continuous
+  obtain ⟨C_g, _, hgrowth⟩ := phiTrans_growth hφ
+  have hψ_growth : ∀ j z, |(ps (σ₁ j)).2 z| ≤
+      C_g * M * (1 + ‖z‖ ^ 2 * Real.log (max 1 ‖z‖)) := fun j z ↦ by
+    obtain ⟨_, a, _, ha_phi⟩ := hps (σ₁ j)
+    have hpt := ha_phi.tendstoLocallyUniformlyOn.tendsto_at (mem_univ z)
+    exact le_of_tendsto hpt.abs (Eventually.of_forall fun n ↦ hgrowth (a n) z)
+  let L_bd : ℝ → ℝ := fun R ↦
+    if hR : 0 < R then (phiTrans_equicontinuous hφ hR).choose else 0
+  have hψ_lip : ∀ R : ℝ, 0 < R → ∀ j, ∀ z ∈ closedBall (0 : ℂ) R,
+      ∀ w ∈ closedBall (0 : ℂ) R, |(ps (σ₁ j)).2 z - (ps (σ₁ j)).2 w| ≤ L_bd R * dist z w := by
+    intro R hR j z hz w hw
+    obtain ⟨_, a, _, ha_phi⟩ := hps (σ₁ j)
+    have hL := (phiTrans_equicontinuous hφ hR).choose_spec.2
+    have hL_eq : L_bd R = (phiTrans_equicontinuous hφ hR).choose := by simp [L_bd, hR]
+    rw [hL_eq]
+    have hz_lim := ha_phi.tendstoLocallyUniformlyOn.tendsto_at (mem_univ z)
+    have hw_lim := ha_phi.tendstoLocallyUniformlyOn.tendsto_at (mem_univ w)
+    exact le_of_tendsto (hz_lim.sub hw_lim).abs (Eventually.of_forall fun n ↦ hL (a n) z w hz hw)
+  obtain ⟨σ₂, ψ, hσ₂, _, hψ_loc⟩ :=
+    exists_subseq_continuous_locallyUniformly
+      (K_bd := fun r : ℝ ↦ C_g * M * (1 + r ^ 2 * Real.log (max 1 r)))
+      hψ_cont hψ_growth hψ_lip
+  let σ : ℕ → ℕ := σ₁ ∘ σ₂
+  have hσ_mono : StrictMono σ := hσ₁.comp hσ₂
+  have hΛ_conv' : TendstoCompactwise (fun j ↦ (ps (σ j)).1) Λ :=
+    tendstoCompactwise_comp hΛ_conv hσ₂
+  have h_diag : ∀ k : ℕ, ∃ b : ℂ,
+      (∀ m ∈ Finset.Icc 1 (k + 1),
+        frechetDist ((((· - b) '' Γ) ∩ closedBall 0 m) ∪ frontier (closedBall 0 m))
+          ((Λ ∩ closedBall 0 m) ∪ frontier (closedBall 0 m)) <
+          ENNReal.ofReal (1 / (k + 1 : ℝ))) ∧
+      (∀ z ∈ closedBall (0 : ℂ) (k + 1 : ℝ), |phiTrans μ b z - ψ z| < 1 / (k + 1 : ℝ)) := by
+    intro k
+    have hk_pos : (0 : ℝ) < 1 / (2 * (k + 1 : ℝ)) := by positivity
+    have h1_conv : ∀ m ∈ Finset.Icc 1 (k + 1), ∀ᶠ j in atTop,
+        frechetDist (((ps (σ j)).1 ∩ closedBall 0 m) ∪ frontier (closedBall 0 m))
+          ((Λ ∩ closedBall 0 m) ∪ frontier (closedBall 0 m)) <
+          ENNReal.ofReal (1 / (2 * (k + 1 : ℝ))) :=
+      fun m _ ↦ (ENNReal.tendsto_nhds_zero.mp (hΛ_conv' (closedBall 0 m) (isCompact_closedBall 0 m))
+        (ENNReal.ofReal (1 / (4 * (k + 1 : ℝ)))) (ENNReal.ofReal_pos.mpr (by positivity))).mono
+        fun _ hj ↦ hj.trans_lt ((ENNReal.ofReal_lt_ofReal_iff hk_pos).mpr
+          (one_div_lt_one_div_of_lt (by positivity) (by linarith)))
+    have h2_conv : ∀ᶠ j in atTop, ∀ z ∈ closedBall (0 : ℂ) (k + 1 : ℝ),
+        |(ps (σ j)).2 z - ψ z| < 1 / (2 * (k + 1 : ℝ)) := by
+      have hu := (tendstoLocallyUniformly_iff_forall_isCompact.mp hψ_loc)
+        (closedBall (0 : ℂ) (k + 1 : ℝ)) (isCompact_closedBall 0 _)
+      filter_upwards [Metric.tendstoUniformlyOn_iff.mp hu _ hk_pos] with j hj z hz
+      dsimp only [σ, Function.comp_apply]
+      simpa only [Real.dist_eq, abs_sub_comm] using hj z hz
+    obtain ⟨j, hj1, hj2⟩ :=
+      (((Filter.eventually_all_finset (Finset.Icc 1 (k + 1))).mpr h1_conv).and h2_conv).exists
+    obtain ⟨_, a, ha_comp, ha_phi⟩ := hps (σ j)
+    have ha1 : ∀ m ∈ Finset.Icc 1 (k + 1), ∀ᶠ n in atTop,
+        frechetDist ((((· - a n) '' Γ) ∩ closedBall 0 m) ∪ frontier (closedBall 0 m))
+          (((ps (σ j)).1 ∩ closedBall 0 m) ∪ frontier (closedBall 0 m)) <
+          ENNReal.ofReal (1 / (2 * (k + 1 : ℝ))) :=
+      fun m _ ↦ (ENNReal.tendsto_nhds_zero.mp (ha_comp (closedBall 0 m) (isCompact_closedBall 0 m))
+        (ENNReal.ofReal (1 / (4 * (k + 1 : ℝ)))) (ENNReal.ofReal_pos.mpr (by positivity))).mono
+        fun _ hn ↦ hn.trans_lt ((ENNReal.ofReal_lt_ofReal_iff hk_pos).mpr
+          (one_div_lt_one_div_of_lt (by positivity) (by linarith)))
+    have ha2 : ∀ᶠ n in atTop, ∀ z ∈ closedBall (0 : ℂ) (k + 1 : ℝ),
+        |phiTrans μ (a n) z - (ps (σ j)).2 z| < 1 / (2 * (k + 1 : ℝ)) := by
+      have hu := (tendstoLocallyUniformly_iff_forall_isCompact.mp ha_phi)
+        (closedBall (0 : ℂ) (k + 1 : ℝ)) (isCompact_closedBall 0 _)
+      filter_upwards [Metric.tendstoUniformlyOn_iff.mp hu _ hk_pos] with n hn z hz
+      simpa only [Real.dist_eq, abs_sub_comm] using hn z hz
+    obtain ⟨n, hn1, hn2⟩ :=
+      (((Filter.eventually_all_finset (Finset.Icc 1 (k + 1))).mpr ha1).and ha2).exists
+    refine ⟨a n, fun m hm ↦ ?_, fun z hz ↦ ?_⟩
+    · calc frechetDist ((((· - a n) '' Γ) ∩ closedBall 0 m) ∪ frontier (closedBall 0 m))
+            ((Λ ∩ closedBall 0 m) ∪ frontier (closedBall 0 m))
+          ≤ frechetDist ((((· - a n) '' Γ) ∩ closedBall 0 m) ∪ frontier (closedBall 0 m))
+              (((ps (σ j)).1 ∩ closedBall 0 m) ∪ frontier (closedBall 0 m)) +
+            frechetDist (((ps (σ j)).1 ∩ closedBall 0 m) ∪ frontier (closedBall 0 m))
+              ((Λ ∩ closedBall 0 m) ∪ frontier (closedBall 0 m)) := frechetDist_triangle _ _ _
+        _ < ENNReal.ofReal (1 / (2 * (k + 1 : ℝ))) +
+              ENNReal.ofReal (1 / (2 * (k + 1 : ℝ))) := ENNReal.add_lt_add (hn1 m hm) (hj1 m hm)
+        _ = ENNReal.ofReal (1 / (k + 1 : ℝ)) := by
+            rw [← ENNReal.ofReal_add hk_pos.le hk_pos.le]
+            congr 1
+            have : (k : ℝ) + 1 ≠ 0 := by positivity
+            field_simp; ring
+    · calc |phiTrans μ (a n) z - ψ z|
+          ≤ |phiTrans μ (a n) z - (ps (σ j)).2 z| + |(ps (σ j)).2 z - ψ z| := by
+            simpa only [sub_add_sub_cancel] using
+              abs_add_le (phiTrans μ (a n) z - (ps (σ j)).2 z) ((ps (σ j)).2 z - ψ z)
+        _ < 1 / (2 * (k + 1 : ℝ)) + 1 / (2 * (k + 1 : ℝ)) := add_lt_add (hn2 z hz) (hj2 z hz)
+        _ = 1 / (k + 1 : ℝ) := by
+            have : (k : ℝ) + 1 ≠ 0 := by positivity
+            field_simp; ring
+  choose b hb_frechet hb_phi using h_diag
+  have hb_loc : TendstoLocallyUniformly (fun k ↦ phiTrans μ (b k)) ψ atTop := by
+    rw [tendstoLocallyUniformly_iff_forall_isCompact]
+    intro K hK
+    obtain ⟨R, hKR⟩ := hK.isBounded.subset_closedBall 0
+    obtain ⟨m, hm⟩ := exists_nat_ge R
+    rw [Metric.tendstoUniformlyOn_iff]
+    intro ε hε
+    obtain ⟨N, hN⟩ := exists_nat_one_div_lt hε
+    refine eventually_atTop.mpr ⟨max m N, fun k hk z hz ↦ ?_⟩
+    have hzm : z ∈ closedBall (0 : ℂ) (k + 1 : ℝ) :=
+      (hKR.trans (closedBall_subset_closedBall (hm.trans (by
+        exact_mod_cast (le_max_left m N).trans (hk.trans (Nat.le_succ k)))))) hz
+    have hlt : 1 / (k + 1 : ℝ) < ε :=
+      (one_div_le_one_div_of_le (by positivity)
+        (by exact_mod_cast Nat.add_le_add_right ((le_max_right m N).trans hk) 1)).trans_lt hN
+    rw [Real.dist_eq, abs_sub_comm]
+    exact (hb_phi k z hzm).trans hlt
+  have hb_comp : TendstoCompactwise (fun k ↦ (· - b k) '' Γ) Λ := by
+    rw [tendstoCompactwise_iff_fell hΛ_closed]
+    refine ⟨?_, ?_⟩
+    · intro z hz ε hε
+      obtain ⟨m, hm⟩ := exists_nat_gt (‖z‖ + ε)
+      have hm1 : 1 ≤ m := by
+        have : (0 : ℝ) < m := (add_nonneg (norm_nonneg z) hε.le).trans_lt hm
+        exact_mod_cast Nat.succ_le_of_lt (by exact_mod_cast this : 0 < m)
+      obtain ⟨N, hN⟩ := exists_nat_one_div_lt hε
+      refine eventually_atTop.mpr ⟨max m N, fun k hk ↦ ?_⟩
+      have hm_mem : m ∈ Finset.Icc 1 (k + 1) :=
+        Finset.mem_Icc.mpr ⟨hm1, (le_max_left m N).trans (hk.trans (Nat.le_succ k))⟩
+      have h1k : ENNReal.ofReal (1 / (k + 1 : ℝ)) < ENNReal.ofReal ε := by
+        rw [ENNReal.ofReal_lt_ofReal_iff hε]
+        exact (one_div_le_one_div_of_le (by positivity)
+          (by exact_mod_cast Nat.add_le_add_right ((le_max_right m N).trans hk) 1)).trans_lt hN
+      have hzD : z ∈ closedBall (0 : ℂ) m := by
+        rw [mem_closedBall, dist_zero_right]; linarith [norm_nonneg z]
+      have hinf : infEDist z ((((· - b k) '' Γ) ∩ closedBall 0 m) ∪ frontier (closedBall 0 m)) <
+          ENNReal.ofReal ε :=
+        ((infEDist_le_frechetDist_of_mem (Or.inl ⟨hz, hzD⟩)).trans
+          (frechetDist_symm _ _).le).trans_lt ((hb_frechet k m hm_mem).trans h1k)
+      obtain ⟨w, hw, hdw⟩ := (infEDist_lt_ofReal_iff hε).mp hinf
+      rcases hw with ⟨hwΓ, _⟩ | hwf
+      · exact ⟨w, hwΓ, hdw⟩
+      · exfalso
+        rw [frontier_closedBall' 0 m, mem_sphere_iff_norm, sub_zero] at hwf
+        have htri : (m : ℝ) ≤ ‖z‖ + dist z w := by
+          rw [← hwf]; simpa [dist_eq_norm, norm_sub_rev] using norm_le_norm_add_norm_sub' w z
+        linarith
+    · intro ρ w z hρ hw hwlim
+      rw [← hΛ_closed.closure_eq, Metric.mem_closure_iff]
+      intro ε hε
+      obtain ⟨m, hm⟩ := exists_nat_gt (‖z‖ + 1)
+      have hm1 : 1 ≤ m := by
+        have : (0 : ℝ) < m := (add_nonneg (norm_nonneg z) zero_le_one).trans_lt hm
+        exact_mod_cast Nat.succ_le_of_lt (by exact_mod_cast this : 0 < m)
+      set r : ℝ := min (ε / 2) (1 / 4)
+      have hr : 0 < r := lt_min (half_pos hε) (by norm_num)
+      obtain ⟨N, hN⟩ := exists_nat_one_div_lt hr
+      have h_ev1 : ∀ᶠ j in atTop, dist (w j) z < r :=
+        (Metric.tendsto_nhds.mp hwlim) r hr
+      have h_ev2 : ∀ᶠ j in atTop, max m N ≤ ρ j :=
+        hρ.tendsto_atTop.eventually (eventually_ge_atTop (max m N))
+      obtain ⟨j, hj1, hj2⟩ := (h_ev1.and h_ev2).exists
+      have hw_norm : ‖w j‖ < m - 1 / 2 := by
+        have htri : ‖w j‖ ≤ ‖z‖ + dist (w j) z := by
+          simpa [dist_eq_norm] using norm_le_norm_add_norm_sub' (w j) z
+        linarith [min_le_right (ε / 2) (1 / 4)]
+      have hwD : w j ∈ closedBall (0 : ℂ) m := by
+        rw [mem_closedBall, dist_zero_right]; linarith
+      have hm_mem : m ∈ Finset.Icc 1 (ρ j + 1) :=
+        Finset.mem_Icc.mpr ⟨hm1, (le_max_left m N).trans (hj2.trans (Nat.le_succ _))⟩
+      have h1r : ENNReal.ofReal (1 / (ρ j + 1 : ℝ)) < ENNReal.ofReal r := by
+        rw [ENNReal.ofReal_lt_ofReal_iff hr]
+        exact (one_div_le_one_div_of_le (by positivity)
+          (by exact_mod_cast Nat.add_le_add_right ((le_max_right m N).trans hj2) 1)).trans_lt hN
+      have hinf : infEDist (w j) ((Λ ∩ closedBall 0 m) ∪ frontier (closedBall 0 m)) <
+          ENNReal.ofReal r :=
+        (infEDist_le_frechetDist_of_mem (Or.inl ⟨hw j, hwD⟩)).trans_lt
+          ((hb_frechet (ρ j) m hm_mem).trans h1r)
+      obtain ⟨q, hq, hdq⟩ := (infEDist_lt_ofReal_iff hr).mp hinf
+      rcases hq with ⟨hqΛ, _⟩ | hqf
+      · refine ⟨q, hqΛ, ?_⟩
+        calc dist z q ≤ dist (w j) z + dist (w j) q := by
+              rw [dist_comm (w j) z]; exact dist_triangle _ _ _
+          _ < r + r := add_lt_add hj1 hdq
+          _ ≤ ε := by linarith [min_le_left (ε / 2) (1 / 4)]
+      · exfalso
+        rw [frontier_closedBall' 0 m, mem_sphere_iff_norm, sub_zero] at hqf
+        have htri : (m : ℝ) ≤ ‖w j‖ + dist (w j) q := by
+          rw [← hqf]; simpa [dist_eq_norm, norm_sub_rev] using norm_le_norm_add_norm_sub' q (w j)
+        linarith [min_le_right (ε / 2) (1 / 4)]
+  exact ⟨σ, Λ, ψ, hσ_mono, ⟨hΛ_closed, b, hb_comp, hb_loc⟩, hΛ_conv', hψ_loc⟩
 
-/-! ### Lemma 3 and Theorem 3 (pp. 255–256) -/
+private lemma ennreal_mul_iSup {ι : Sort*} {a : ℝ≥0∞} (ha0 : a ≠ 0) (hat : a ≠ ⊤)
+    (f : ι → ℝ≥0∞) : a * ⨆ i, f i = ⨆ i, a * f i := by
+  refine le_antisymm ?_ (iSup_le fun i ↦ by gcongr; exact le_iSup f i)
+  rw [mul_comm, ← ENNReal.le_div_iff_mul_le (Or.inl ha0) (Or.inl hat)]
+  refine iSup_le fun i ↦ ?_
+  rw [ENNReal.le_div_iff_mul_le (Or.inl ha0) (Or.inl hat), mul_comm]
+  exact le_iSup (fun j ↦ a * f j) i
 
 /-- **Lemma 3 (pp. 255–256):** If `Γ` is a uniformly separated sampling sequence for `𝓕^p_φ`
 (`1 ≤ p ≤ ∞`) and `(Λ, ψ) ∈ W(Γ, φ)`, then `Λ` is a sampling sequence for `𝓕^p_ψ`. -/
@@ -61,12 +623,472 @@ theorem lemma3 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p)
     {Γ : Set ℂ} (hsep : IsSeparated Γ) (hS : IsSampling φ p Γ)
     {Λ : Set ℂ} {ψ : ℂ → ℝ} (hW : (Λ, ψ) ∈ WeakLimitSet μ Γ) :
-    IsSampling ψ p Λ := sorry
+    IsSampling ψ p Λ := by
+  obtain ⟨hΛ_closed, a, hΓ_conv, hφ_conv⟩ := hW
+  obtain ⟨ν, hψ⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ hφ_conv
+  obtain ⟨δ₀, hδ₀_pos, hδ₀_sep⟩ := hsep
+  obtain ⟨C₀, _, hC₀_bd⟩ := hS
+  have hC₀_trans : ∀ j : ℕ, ∀ g : ℂ → ℂ, MemFock (phiTrans μ (a j)) p g →
+      fockNorm (phiTrans μ (a j)) p g ≤ C₀ * seqNorm (phiTrans μ (a j)) p ((· - a j) '' Γ) g :=
+    fun j g hg ↦ ((isSampling_translate_iff hφ (a j) p Γ C₀).mp hC₀_bd g hg).2
+  by_cases hp' : p = ∞
+  · subst hp'
+    rw [isSampling_top_iff_zero hψ Λ]
+    obtain ⟨ε, hε, hunit⟩ := lemma3_top_unit hφ hC₀_trans hΓ_conv hφ_conv
+    set ε_inv : ℝ≥0 := ⟨ε⁻¹, (inv_pos.mpr hε).le⟩
+    refine ⟨ε_inv, inv_pos.mpr hε, fun f hf ↦ ?_⟩
+    rcases eq_zero_or_pos (fockNorm ψ ∞ f) with h0 | hpos
+    · simp [h0]
+    · have hne_top : fockNorm ψ ∞ f ≠ ∞ := hf.1.2.ne
+      set α : ℝ := (fockNorm ψ ∞ f).toReal
+      have hα : 0 < α := ENNReal.toReal_pos hpos.ne' hne_top
+      let f₁ : ℂ → ℂ := fun z ↦ ((α⁻¹ : ℝ) : ℂ) * f z
+      have hf₁_fock : MemFock ψ ∞ f₁ := by
+        refine ⟨hf.1.1.const_mul _, ?_⟩
+        simp only [fockNorm, ↓reduceIte, f₁, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+          abs_of_pos (inv_pos.mpr hα), mul_assoc, ENNReal.ofReal_mul (inv_pos.mpr hα).le]
+        rw [← ennreal_mul_iSup (ENNReal.ofReal_pos.mpr (inv_pos.mpr hα)).ne' ENNReal.ofReal_ne_top,
+          show (⨆ z, ENNReal.ofReal (‖f z‖ * Real.exp (-ψ z))) = fockNorm ψ ∞ f from rfl,
+          ← ENNReal.ofReal_toReal hne_top, ← ENNReal.ofReal_mul (inv_pos.mpr hα).le,
+          inv_mul_cancel₀ hα.ne', ENNReal.ofReal_one]
+        exact ENNReal.one_lt_top
+      have hf₁_one : fockNorm ψ ∞ f₁ = 1 := by
+        simp only [fockNorm, ↓reduceIte, f₁, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+          abs_of_pos (inv_pos.mpr hα), mul_assoc, ENNReal.ofReal_mul (inv_pos.mpr hα).le]
+        rw [← ennreal_mul_iSup (ENNReal.ofReal_pos.mpr (inv_pos.mpr hα)).ne' ENNReal.ofReal_ne_top,
+          show (⨆ z, ENNReal.ofReal (‖f z‖ * Real.exp (-ψ z))) = fockNorm ψ ∞ f from rfl,
+          ← ENNReal.ofReal_toReal hne_top, ← ENNReal.ofReal_mul (inv_pos.mpr hα).le,
+          inv_mul_cancel₀ hα.ne', ENNReal.ofReal_one]
+      have hf₁_zero : MemFockZero ψ f₁ := by
+        refine ⟨hf₁_fock, ?_⟩
+        have heq : (fun z ↦ ‖f₁ z‖ * Real.exp (-ψ z)) =
+            fun z ↦ α⁻¹ * (‖f z‖ * Real.exp (-ψ z)) := by
+          ext z
+          simp only [f₁, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+            abs_of_pos (inv_pos.mpr hα), mul_assoc]
+        rw [heq]
+        simpa only [mul_zero] using hf.2.const_mul α⁻¹
+      have hlow := hunit f₁ hf₁_zero hf₁_one
+      have hseq_eq : seqNorm ψ ∞ Λ f₁ = ENNReal.ofReal α⁻¹ * seqNorm ψ ∞ Λ f := by
+        simp only [seqNorm, ↓reduceIte, f₁, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+          abs_of_pos (inv_pos.mpr hα), mul_assoc, ENNReal.ofReal_mul (inv_pos.mpr hα).le]
+        simp_rw [← ennreal_mul_iSup (ENNReal.ofReal_pos.mpr (inv_pos.mpr hα)).ne'
+          ENNReal.ofReal_ne_top]
+      rw [hseq_eq] at hlow
+      calc fockNorm ψ ∞ f = ENNReal.ofReal ε⁻¹ * (ENNReal.ofReal ε * ENNReal.ofReal α) := by
+            rw [← ENNReal.ofReal_mul hε.le, ← ENNReal.ofReal_mul (inv_pos.mpr hε).le,
+              ← mul_assoc, inv_mul_cancel₀ hε.ne', one_mul, ENNReal.ofReal_toReal hne_top]
+        _ ≤ ENNReal.ofReal ε⁻¹ * ((ENNReal.ofReal α⁻¹ * seqNorm ψ ∞ Λ f) * ENNReal.ofReal α) := by
+            gcongr
+        _ = (ε_inv : ℝ≥0∞) * seqNorm ψ ∞ Λ f := by
+            rw [mul_right_comm (ENNReal.ofReal α⁻¹), ← ENNReal.ofReal_mul (inv_pos.mpr hα).le,
+              inv_mul_cancel₀ hα.ne', ENNReal.ofReal_one, one_mul,
+              show ε⁻¹ = (ε_inv : ℝ) from rfl, ENNReal.ofReal_coe_nnreal]
+  · have hΓj_sep : ∀ j, ∀ u ∈ (· - a j) '' Γ, ∀ v ∈ (· - a j) '' Γ, u ≠ v → δ₀ ≤ dist u v := by
+      rintro j _ ⟨u, hu, rfl⟩ _ ⟨v, hv, rfl⟩ huv
+      have huv' : u ≠ v := fun h ↦ huv (by rw [h])
+      simpa [dist_sub_right] using hδ₀_sep u hu v hv huv'
+    have hΛ_sep : IsSeparated Λ :=
+      ⟨δ₀, hδ₀_pos, isSeparated_of_tendstoCompactwise hΛ_closed hΓ_conv hδ₀_pos hΓj_sep⟩
+    have hΛ_fin : IsFiniteUnionSeparated Λ :=
+      ⟨1, fun _ ↦ Λ, fun _ ↦ hΛ_sep, (Set.iUnion_const Λ).symm⟩
+    obtain ⟨C_PP, hPP⟩ := plancherel_polya hψ hΛ_fin hp hp'
+    set C_PP' : ℝ≥0 := max C_PP 1
+    have hPP' : ∀ f : ℂ → ℂ, MemFock ψ p f → seqNorm ψ p Λ f ≤ C_PP' * fockNorm ψ p f :=
+      fun f hf ↦ (hPP f hf).trans (mul_le_mul_of_nonneg_right
+        (ENNReal.coe_le_coe.mpr (le_max_left _ _)) zero_le)
+    obtain ⟨ε, hε, hunit⟩ := lemma3_finite_unit hφ hp hp' hδ₀_pos hδ₀_sep hC₀_trans hΓ_conv hφ_conv
+    set C : ℝ≥0 := max C_PP' ⟨ε⁻¹, (inv_pos.mpr hε).le⟩
+    have hC_pos : 0 < C := lt_of_lt_of_le (by positivity) (le_max_left _ _)
+    refine ⟨C, hC_pos, fun f hf ↦ ⟨fun _ ↦ ?_, ?_⟩⟩
+    · calc (C : ℝ≥0∞)⁻¹ * seqNorm ψ p Λ f
+          ≤ (C_PP' : ℝ≥0∞)⁻¹ * seqNorm ψ p Λ f := by
+            gcongr; exact le_max_left _ _
+        _ ≤ (C_PP' : ℝ≥0∞)⁻¹ * (C_PP' * fockNorm ψ p f) := by gcongr; exact hPP' f hf
+        _ = fockNorm ψ p f := by
+            rw [← mul_assoc, ENNReal.inv_mul_cancel
+              (ENNReal.coe_ne_zero.mpr (lt_of_lt_of_le zero_lt_one (le_max_right _ _)).ne')
+              ENNReal.coe_ne_top, one_mul]
+    · rcases eq_zero_or_pos (fockNorm ψ p f) with h0 | hpos
+      · simp [h0]
+      · have hne_top : fockNorm ψ p f ≠ ∞ := hf.2.ne
+        set α : ℝ := (fockNorm ψ p f).toReal
+        have hα : 0 < α := ENNReal.toReal_pos hpos.ne' hne_top
+        have hq0 : 0 < p.toReal := ENNReal.toReal_pos (zero_lt_one.trans_le hp).ne' hp'
+        let f₁ : ℂ → ℂ := fun z ↦ ((α⁻¹ : ℝ) : ℂ) * f z
+        have hf₁_norm : fockNorm ψ p f₁ = 1 := by
+          simp only [fockNorm, hp', ↓reduceIte, f₁]
+          have hsm : (fun z ↦ ((α⁻¹ : ℝ) : ℂ) * f z * (Real.exp (-ψ z) : ℂ)) =
+              ((α⁻¹ : ℝ) : ℂ) • (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) := by
+            ext z; simp [smul_eq_mul]; ring
+          rw [hsm, eLpNorm_const_smul]
+          have hα_e : ‖((α⁻¹ : ℝ) : ℂ)‖ₑ = ENNReal.ofReal α⁻¹ := by
+            rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg (inv_pos.mpr hα).le]
+          rw [hα_e, show eLpNorm (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) p volume =
+              fockNorm ψ p f from by simp [fockNorm, hp'],
+            ← ENNReal.ofReal_toReal hne_top, ← ENNReal.ofReal_mul (inv_pos.mpr hα).le,
+            inv_mul_cancel₀ hα.ne', ENNReal.ofReal_one]
+        have hf₁_fock : MemFock ψ p f₁ :=
+          ⟨hf.1.const_mul _, by rw [hf₁_norm]; exact ENNReal.one_lt_top⟩
+        have hlow := hunit f₁ hf₁_fock hf₁_norm
+        have hseq_eq : seqNorm ψ p Λ f₁ = ENNReal.ofReal α⁻¹ * seqNorm ψ p Λ f := by
+          simp only [seqNorm, hp', ↓reduceIte, f₁, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+            abs_of_pos (inv_pos.mpr hα), mul_assoc, ENNReal.ofReal_mul (inv_pos.mpr hα).le,
+            ENNReal.mul_rpow_of_nonneg _ _ hq0.le, ENNReal.tsum_mul_left,
+            ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hq0.le), ← ENNReal.rpow_mul,
+            mul_one_div_cancel hq0.ne', ENNReal.rpow_one]
+        rw [hseq_eq] at hlow
+        calc fockNorm ψ p f = ENNReal.ofReal ε⁻¹ * (ENNReal.ofReal ε * ENNReal.ofReal α) := by
+              rw [← ENNReal.ofReal_mul hε.le, ← ENNReal.ofReal_mul (inv_pos.mpr hε).le,
+                ← mul_assoc, inv_mul_cancel₀ hε.ne', one_mul, ENNReal.ofReal_toReal hne_top]
+          _ ≤ ENNReal.ofReal ε⁻¹ * ((ENNReal.ofReal α⁻¹ * seqNorm ψ p Λ f) * ENNReal.ofReal α) := by
+              gcongr
+          _ = ENNReal.ofReal ε⁻¹ * seqNorm ψ p Λ f := by
+              rw [mul_right_comm (ENNReal.ofReal α⁻¹), ← ENNReal.ofReal_mul (inv_pos.mpr hα).le,
+                inv_mul_cancel₀ hα.ne', ENNReal.ofReal_one, one_mul]
+          _ ≤ C * seqNorm ψ p Λ f := by
+              gcongr
+              rw [← ENNReal.ofReal_coe_nnreal]
+              exact ENNReal.ofReal_le_ofReal (le_max_right _ _)
+
+/-! ### Theorem 3 — Beurling's uniqueness characterization -/
 
 /-- **Theorem 3 (p. 256):** A closed set `Γ ⊆ ℂ` is sampling for `𝓕^∞_φ` if and only if for every
 `(Λ, ψ) ∈ W(Γ, φ)`, `Λ` is a set of uniqueness for `𝓕^∞_ψ`. -/
 theorem theorem3 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ} (hΓ : IsClosed Γ) :
-    IsSampling φ ∞ Γ ↔ ∀ p ∈ WeakLimitSet μ Γ, IsUniquenessSet p.2 ∞ p.1 := sorry
+    IsSampling φ ∞ Γ ↔ ∀ p ∈ WeakLimitSet μ Γ, IsUniquenessSet p.2 ∞ p.1 := by
+  have _ := hΓ
+  constructor
+  · intro hS ⟨Λ, ψ⟩ ⟨hΛ_closed, a, hΓ_conv, hφ_conv⟩ f hf hvanish
+    obtain ⟨Γ', hΓ'_sub, hsep', hS'⟩ := prop2 hφ le_top hS
+    obtain ⟨σ, Λ', hσ, hΛ'_closed, hΛ'_conv⟩ :=
+      exists_subseq_tendstoCompactwise (fun j ↦ (· - a j) '' Γ')
+    have hΛ'_sub : Λ' ⊆ Λ := by
+      intro z hz
+      have hF1 := ((tendstoCompactwise_iff_fell hΛ'_closed).mp hΛ'_conv).1
+      have hN : ∀ k : ℕ, ∃ N : ℕ, ∀ j ≥ N,
+          ∃ w ∈ (· - a (σ j)) '' Γ', dist z w < 1 / (k + 1 : ℝ) :=
+        fun k ↦ eventually_atTop.mp (hF1 z hz (1 / (k + 1 : ℝ)) (by positivity))
+      choose N hN using hN
+      let τ : ℕ → ℕ := Nat.rec (N 0) fun k τk ↦ max (τk + 1) (N (k + 1))
+      have hτ_mono : StrictMono τ := strictMono_nat_of_lt_succ fun k ↦ by
+        dsimp [τ]; omega
+      have hτ_ge : ∀ k, N k ≤ τ k := fun k ↦ by
+        cases k with
+        | zero => exact le_rfl
+        | succ k => exact le_max_right _ _
+      have hw_ex : ∀ k, ∃ w ∈ (· - a (σ (τ k))) '' Γ', dist z w < 1 / (k + 1 : ℝ) :=
+        fun k ↦ hN k (τ k) (hτ_ge k)
+      choose w hw_mem hw_dist using hw_ex
+      have hw_lim : Tendsto w atTop (𝓝 z) := by
+        rw [tendsto_iff_dist_tendsto_zero]
+        exact squeeze_zero (fun _ ↦ dist_nonneg) (fun k ↦ (by
+          rw [dist_comm]; exact (hw_dist k).le)) tendsto_one_div_add_atTop_nhds_zero_nat
+      have hw_in_Γ : ∀ k, w k ∈ (· - a (σ (τ k))) '' Γ := fun k ↦
+        Set.image_mono hΓ'_sub (hw_mem k)
+      exact ((tendstoCompactwise_iff_fell hΛ_closed).mp hΓ_conv).2 (σ ∘ τ) w z
+        (hσ.comp hτ_mono) hw_in_Γ hw_lim
+    have hφ_conv' : TendstoLocallyUniformly (fun j ↦ phiTrans μ (a (σ j))) ψ atTop := by
+      rw [tendstoLocallyUniformly_iff_forall_isCompact] at hφ_conv ⊢
+      intro K hK
+      exact Metric.tendstoUniformlyOn_iff.mpr fun ε hε ↦
+        hσ.tendsto_atTop.eventually (Metric.tendstoUniformlyOn_iff.mp (hφ_conv K hK) ε hε)
+    have hW' : (Λ', ψ) ∈ WeakLimitSet μ Γ' := ⟨hΛ'_closed, fun j ↦ a (σ j), hΛ'_conv, hφ_conv'⟩
+    obtain ⟨C, _, hC⟩ := lemma3 hφ le_top hsep' hS' hW'
+    have hseq0 : seqNorm ψ ∞ Λ' f = 0 := by
+      simp only [seqNorm, ↓reduceIte]
+      refine le_antisymm (iSup₂_le fun γ hγ ↦ ?_) zero_le
+      simp [hvanish γ (hΛ'_sub hγ)]
+    have hf0 : fockNorm ψ ∞ f = 0 := by
+      have hle := (hC f hf).2
+      rw [hseq0, mul_zero] at hle
+      exact le_antisymm hle zero_le
+    ext z
+    have hz : ENNReal.ofReal (‖f z‖ * Real.exp (-ψ z)) ≤ 0 := by
+      rw [← hf0]
+      simp only [fockNorm, ↓reduceIte]
+      exact le_iSup (fun w ↦ ENNReal.ofReal (‖f w‖ * Real.exp (-ψ w))) z
+    have hle0 : ‖f z‖ * Real.exp (-ψ z) ≤ 0 :=
+      ENNReal.ofReal_eq_zero.mp (le_antisymm hz zero_le)
+    exact norm_le_zero_iff.mp (nonpos_of_mul_nonpos_left hle0 (Real.exp_pos _))
+  · intro huniq
+    by_contra hnotS
+    have hfail : ∀ j : ℕ, ∃ f : ℂ → ℂ, MemFock φ ∞ f ∧ fockNorm φ ∞ f = 1 ∧
+        ∀ γ ∈ Γ, ‖f γ‖ * Real.exp (-φ γ) ≤ 1 / (j + 1 : ℝ) := by
+      intro j
+      simp only [IsSampling, not_exists, not_and, not_forall, not_le] at hnotS
+      obtain ⟨f, hf, hbad⟩ := hnotS ((j : ℝ≥0) + 1) (by positivity)
+      have hbad' : (((j : ℝ≥0) + 1 : ℝ≥0) : ℝ≥0∞) * seqNorm φ ∞ Γ f < fockNorm φ ∞ f :=
+        hbad (fun h ↦ (h rfl).elim)
+      have hf_pos : 0 < fockNorm φ ∞ f := lt_of_le_of_lt zero_le hbad'
+      have hf_ne_top : fockNorm φ ∞ f ≠ ∞ := hf.2.ne
+      set α : ℝ := (fockNorm φ ∞ f).toReal
+      have hα : 0 < α := ENNReal.toReal_pos hf_pos.ne' hf_ne_top
+      let F : ℂ → ℂ := fun z ↦ ((α⁻¹ : ℝ) : ℂ) * f z
+      have hF_one : fockNorm φ ∞ F = 1 := by
+        simp only [fockNorm, ↓reduceIte, F, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+          abs_of_pos (inv_pos.mpr hα), mul_assoc, ENNReal.ofReal_mul (inv_pos.mpr hα).le]
+        rw [← ennreal_mul_iSup (ENNReal.ofReal_pos.mpr (inv_pos.mpr hα)).ne' ENNReal.ofReal_ne_top,
+          show (⨆ z, ENNReal.ofReal (‖f z‖ * Real.exp (-φ z))) = fockNorm φ ∞ f from rfl,
+          ← ENNReal.ofReal_toReal hf_ne_top, ← ENNReal.ofReal_mul (inv_pos.mpr hα).le,
+          inv_mul_cancel₀ hα.ne', ENNReal.ofReal_one]
+      refine ⟨F, ⟨hf.1.const_mul _, by rw [hF_one]; exact ENNReal.one_lt_top⟩,
+        hF_one, fun γ hγ ↦ ?_⟩
+      have hseq_lt : (((j : ℝ≥0) + 1 : ℝ≥0) : ℝ≥0∞) * seqNorm φ ∞ Γ F < 1 := by
+        have hseq_eq : seqNorm φ ∞ Γ F = ENNReal.ofReal α⁻¹ * seqNorm φ ∞ Γ f := by
+          simp only [seqNorm, ↓reduceIte, F, norm_mul, Complex.norm_real, Real.norm_eq_abs,
+            abs_of_pos (inv_pos.mpr hα), mul_assoc, ENNReal.ofReal_mul (inv_pos.mpr hα).le]
+          simp_rw [← ennreal_mul_iSup (ENNReal.ofReal_pos.mpr (inv_pos.mpr hα)).ne'
+            ENNReal.ofReal_ne_top]
+        rw [hseq_eq, mul_left_comm]
+        calc ENNReal.ofReal α⁻¹ * ((((j : ℝ≥0) + 1 : ℝ≥0) : ℝ≥0∞) * seqNorm φ ∞ Γ f)
+            < ENNReal.ofReal α⁻¹ * ENNReal.ofReal α := by
+              rw [ENNReal.ofReal_toReal hf_ne_top]
+              exact (ENNReal.mul_lt_mul_iff_right
+                (ENNReal.ofReal_pos.mpr (inv_pos.mpr hα)).ne'
+                ENNReal.ofReal_ne_top).mpr hbad'
+          _ = 1 := by
+              rw [← ENNReal.ofReal_mul (inv_pos.mpr hα).le, inv_mul_cancel₀ hα.ne',
+                ENNReal.ofReal_one]
+      have hγ_le : ENNReal.ofReal ((j + 1 : ℝ) * (‖F γ‖ * Real.exp (-φ γ))) ≤ 1 := by
+        have h1 : ENNReal.ofReal (‖F γ‖ * Real.exp (-φ γ)) ≤ seqNorm φ ∞ Γ F := by
+          simp only [seqNorm, ↓reduceIte]
+          exact le_iSup₂ (f := fun x _ ↦ ENNReal.ofReal (‖F x‖ * Real.exp (-φ x))) γ hγ
+        calc ENNReal.ofReal ((j + 1 : ℝ) * (‖F γ‖ * Real.exp (-φ γ)))
+            = (((j : ℝ≥0) + 1 : ℝ≥0) : ℝ≥0∞) * ENNReal.ofReal (‖F γ‖ * Real.exp (-φ γ)) := by
+              rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul (by positivity)]
+              push_cast; rfl
+          _ ≤ (((j : ℝ≥0) + 1 : ℝ≥0) : ℝ≥0∞) * seqNorm φ ∞ Γ F := by gcongr
+          _ ≤ 1 := hseq_lt.le
+      rw [← ENNReal.ofReal_one, ENNReal.ofReal_le_ofReal_iff zero_le_one] at hγ_le
+      rwa [le_div_iff₀ (by positivity : (0 : ℝ) < j + 1), mul_comm]
+    choose fs hfs_mem hfs_one hfs_Γ using hfail
+    have ha_ex : ∀ j : ℕ, ∃ a : ℂ, 1 / 2 < ‖fs j a‖ * Real.exp (-φ a) := fun j ↦ by
+      have h12_lt : ENNReal.ofReal (1 / 2) < fockNorm φ ∞ (fs j) := by
+        rw [hfs_one j, ← ENNReal.ofReal_one, ENNReal.ofReal_lt_ofReal_iff zero_lt_one]; norm_num
+      simp only [fockNorm, ↓reduceIte] at h12_lt
+      obtain ⟨a, ha⟩ := lt_iSup_iff.mp h12_lt
+      have ha' : 1 / 2 < ‖fs j a‖ * Real.exp (-φ a) := by
+        by_contra hle; push Not at hle
+        exact ha.not_ge (ENNReal.ofReal_le_ofReal hle)
+      exact ⟨a, ha'⟩
+    choose a ha_pos using ha_ex
+    have hq_ex : ∀ j, ∃ q : ℂ → ℂ, Differentiable ℂ q ∧
+        ∀ z, (q z).re = phiTrans μ (a j) z - φ (z + a j) :=
+      fun j ↦ exists_translation_holo hφ (a j)
+    choose q hq_diff hq_re using hq_ex
+    let gs : ℕ → ℂ → ℂ := fun j z ↦ Complex.exp (q j z) * fs j (z + a j)
+    have hgs_diff : ∀ j, Differentiable ℂ (gs j) := fun j ↦
+      (hq_diff j).cexp.mul ((hfs_mem j).1.comp (differentiable_id.add_const (a j)))
+    have hgs_bd : ∀ j z, ‖gs j z‖ ≤ 1 * Real.exp (phiTrans μ (a j) z) := fun j z ↦ by
+      have hiso := (translation_isometry hφ (hq_diff j) (hq_re j) ∞ Γ (fs j)).1
+      have hnorm1 : ENNReal.ofReal (‖gs j z‖ * Real.exp (-phiTrans μ (a j) z)) ≤ 1 := by
+        rw [← hfs_one j, ← hiso]
+        simp only [fockNorm, ↓reduceIte]
+        exact le_iSup (fun w ↦ ENNReal.ofReal (‖gs j w‖ * Real.exp (-phiTrans μ (a j) w))) z
+      rw [← ENNReal.ofReal_one, ENNReal.ofReal_le_ofReal_iff zero_le_one] at hnorm1
+      calc ‖gs j z‖ = (‖gs j z‖ * Real.exp (-phiTrans μ (a j) z)) *
+            Real.exp (phiTrans μ (a j) z) := by
+            rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
+        _ ≤ 1 * Real.exp (phiTrans μ (a j) z) := by gcongr
+    have hgs_0 : ∀ j, 1 / 2 < ‖gs j 0‖ * Real.exp (-phiTrans μ (a j) 0) := fun j ↦ by
+      have h0 : ‖gs j 0‖ * Real.exp (-phiTrans μ (a j) 0) = ‖fs j (a j)‖ * Real.exp (-φ (a j)) := by
+        simp only [gs, zero_add, norm_mul, Complex.norm_exp, hq_re j 0]
+        rw [mul_right_comm _ ‖fs j (a j)‖, ← Real.exp_add, mul_comm _ ‖fs j (a j)‖]
+        congr 2; ring
+      rw [h0]
+      exact ha_pos j
+    have hgs_Γ : ∀ j, ∀ w ∈ (· - a j) '' Γ,
+        ‖gs j w‖ * Real.exp (-phiTrans μ (a j) w) ≤ 1 / (j + 1 : ℝ) := by
+      rintro j _ ⟨γ, hγ, rfl⟩
+      have hw : ‖gs j (γ - a j)‖ * Real.exp (-phiTrans μ (a j) (γ - a j)) =
+          ‖fs j γ‖ * Real.exp (-φ γ) := by
+        simp only [gs, sub_add_cancel, norm_mul, Complex.norm_exp, hq_re j (γ - a j)]
+        rw [mul_right_comm _ ‖fs j γ‖, ← Real.exp_add, mul_comm _ ‖fs j γ‖]
+        congr 2; ring
+      rw [hw]
+      exact hfs_Γ j γ hγ
+    obtain ⟨σ₁, ψ, ν, hσ₁, hφ_loc₁, hψ⟩ := exists_subseq_phiTrans_tendsto hφ a
+    obtain ⟨τ₂, Λ, hτ₂, hΛ_closed, hΓ_conv₂⟩ :=
+      exists_subseq_tendstoCompactwise (fun j ↦ (· - a (σ₁ j)) '' Γ)
+    let σ₂ : ℕ → ℕ := σ₁ ∘ τ₂
+    have hσ₂ : StrictMono σ₂ := hσ₁.comp hτ₂
+    have hφ_loc₂ : TendstoLocallyUniformly (fun j ↦ phiTrans μ (a (σ₂ j))) ψ atTop := by
+      rw [tendstoLocallyUniformly_iff_forall_isCompact] at hφ_loc₁ ⊢
+      intro K hK
+      exact Metric.tendstoUniformlyOn_iff.mpr fun ε hε ↦
+        hτ₂.tendsto_atTop.eventually (Metric.tendstoUniformlyOn_iff.mp (hφ_loc₁ K hK) ε hε)
+    obtain ⟨τ₃, g, hτ₃, hg_diff, hg_loc, hg_bd⟩ := exists_subseq_tendstoLocallyUniformly_fock
+      hφ_loc₂ hψ.subharmonic.continuous (fun j ↦ hgs_diff (σ₂ j)) (fun j z ↦ hgs_bd (σ₂ j) z)
+    let σ : ℕ → ℕ := σ₂ ∘ τ₃
+    have hσ : StrictMono σ := hσ₂.comp hτ₃
+    have hφ_loc : TendstoLocallyUniformly (fun j ↦ phiTrans μ (a (σ j))) ψ atTop := by
+      rw [tendstoLocallyUniformly_iff_forall_isCompact] at hφ_loc₂ ⊢
+      intro K hK
+      exact Metric.tendstoUniformlyOn_iff.mpr fun ε hε ↦
+        hτ₃.tendsto_atTop.eventually (Metric.tendstoUniformlyOn_iff.mp (hφ_loc₂ K hK) ε hε)
+    have hΓ_conv : TendstoCompactwise (fun j ↦ (· - a (σ j)) '' Γ) Λ :=
+      tendstoCompactwise_comp hΓ_conv₂ hτ₃
+    have hW : (Λ, ψ) ∈ WeakLimitSet μ Γ := ⟨hΛ_closed, fun j ↦ a (σ j), hΓ_conv, hφ_loc⟩
+    have hg_mem : MemFock ψ ∞ g := by
+      refine ⟨hg_diff, ?_⟩
+      simp only [fockNorm, ↓reduceIte]
+      refine (iSup_le fun z ↦ ENNReal.ofReal_le_ofReal ?_).trans_lt (ENNReal.ofReal_lt_top (r := 1))
+      calc ‖g z‖ * Real.exp (-ψ z)
+          ≤ (1 * Real.exp (ψ z)) * Real.exp (-ψ z) := by gcongr; exact hg_bd z
+        _ = 1 := by rw [one_mul, ← Real.exp_add, add_neg_cancel, Real.exp_zero]
+    have hg_0 : 1 / 2 ≤ ‖g 0‖ * Real.exp (-ψ 0) := by
+      have hg_lim0 : Tendsto (fun j ↦ ‖gs (σ j) 0‖) atTop (𝓝 ‖g 0‖) :=
+        (hg_loc.tendstoLocallyUniformlyOn.tendsto_at (mem_univ 0)).norm
+      have hφ_lim0 : Tendsto (fun j ↦ Real.exp (-phiTrans μ (a (σ j)) 0)) atTop
+          (𝓝 (Real.exp (-ψ 0))) :=
+        ((hφ_loc.tendstoLocallyUniformlyOn.tendsto_at (mem_univ 0)).neg).rexp
+      exact ge_of_tendsto (hg_lim0.mul hφ_lim0) (Eventually.of_forall fun j ↦ (hgs_0 (σ j)).le)
+    have hg_ne : g ≠ 0 := by
+      intro h0
+      rw [h0, Pi.zero_apply, norm_zero, zero_mul] at hg_0
+      linarith
+    have hg_vanish : ∀ l ∈ Λ, g l = 0 := by
+      intro l hl
+      suffices hzero : ‖g l‖ * Real.exp (-ψ l) = 0 from
+        norm_eq_zero.mp (mul_eq_zero.mp hzero |>.resolve_right (Real.exp_pos _).ne')
+      refine le_antisymm (le_of_forall_pos_le_add fun ε hε ↦ ?_) (by positivity)
+      rw [zero_add]
+      let K : Set ℂ := closedBall l 1
+      have hK : IsCompact K := isCompact_closedBall l 1
+      have h_unif_w : TendstoUniformlyOn
+          (fun j w ↦ ‖gs (σ j) w‖ * Real.exp (-phiTrans μ (a (σ j)) w))
+          (fun w ↦ ‖g w‖ * Real.exp (-ψ w)) atTop K := by
+        have hg_unif := (tendstoLocallyUniformly_iff_forall_isCompact.mp hg_loc) K hK
+        have hφ_unif := (tendstoLocallyUniformly_iff_forall_isCompact.mp hφ_loc) K hK
+        obtain ⟨Bψ, hBψ⟩ := hK.exists_bound_of_continuousOn hψ.subharmonic.continuous.continuousOn
+        obtain ⟨Bg, hBg⟩ := hK.exists_bound_of_continuousOn hg_diff.continuous.continuousOn
+        have hBg' : ∀ w ∈ K, ‖g w‖ ≤ max Bg 0 := fun w hw ↦
+          (hBg w hw).trans (le_max_left _ _)
+        rw [Metric.tendstoUniformlyOn_iff] at hg_unif hφ_unif ⊢
+        intro δ hδ
+        set C_exp := Real.exp (Bψ + 1)
+        set δ₁ := min 1 (δ / (2 * C_exp))
+        set δ₂ := min 1 (δ / (2 * (max Bg 0 + 1) * C_exp))
+        have hδ₁ : 0 < δ₁ := lt_min one_pos (by positivity)
+        have hδ₂ : 0 < δ₂ := lt_min one_pos (by positivity)
+        obtain ⟨J₁, hJ₁⟩ := eventually_atTop.mp (hg_unif δ₁ hδ₁)
+        obtain ⟨J₂, hJ₂⟩ := eventually_atTop.mp (hφ_unif δ₂ hδ₂)
+        refine eventually_atTop.mpr ⟨max J₁ J₂, fun j hj w hw ↦ ?_⟩
+        have hgw := hJ₁ j ((le_max_left J₁ J₂).trans hj) w hw
+        have hφw := hJ₂ j ((le_max_right J₁ J₂).trans hj) w hw
+        have hφ_diff : |phiTrans μ (a (σ j)) w - ψ w| < δ₂ := by
+          simpa only [Real.dist_eq, abs_sub_comm] using hφw
+        have hφ_bd : Real.exp (-phiTrans μ (a (σ j)) w) ≤ C_exp := by
+          refine Real.exp_le_exp.mpr ?_
+          have h1 : -ψ w ≤ Bψ := by linarith [(abs_le.mp (hBψ w hw)).1]
+          have h2 : |phiTrans μ (a (σ j)) w - ψ w| ≤ 1 := hφ_diff.le.trans (min_le_left _ _)
+          linarith [(abs_le.mp h2).1]
+        have hexp_diff : |Real.exp (-phiTrans μ (a (σ j)) w) - Real.exp (-ψ w)| ≤
+            C_exp * |phiTrans μ (a (σ j)) w - ψ w| := by
+          set x := -phiTrans μ (a (σ j)) w
+          set y := -ψ w
+          have hx_le : x ≤ Bψ + 1 := by
+            have h1 : -ψ w ≤ Bψ := by linarith [(abs_le.mp (hBψ w hw)).1]
+            have h2 : |phiTrans μ (a (σ j)) w - ψ w| ≤ 1 := hφ_diff.le.trans (min_le_left _ _)
+            linarith [(abs_le.mp h2).1]
+          have hy_le : y ≤ Bψ + 1 := by
+            have h1 : -ψ w ≤ Bψ := by linarith [(abs_le.mp (hBψ w hw)).1]
+            linarith
+          have hmv : ∀ a b : ℝ, a ≤ b → b ≤ Bψ + 1 →
+              Real.exp b - Real.exp a ≤ C_exp * (b - a) := by
+            intro a b hab hb
+            rcases eq_or_lt_of_le hab with rfl | hlt
+            · simp
+            · obtain ⟨c, hc, hslope⟩ := exists_deriv_eq_slope Real.exp hlt
+                Real.continuous_exp.continuousOn Real.differentiable_exp.differentiableOn
+              rw [Real.deriv_exp, eq_div_iff (sub_pos.mpr hlt).ne'] at hslope
+              rw [← hslope]
+              exact mul_le_mul_of_nonneg_right
+                (Real.exp_le_exp.mpr (hc.2.le.trans hb)) (sub_nonneg.mpr hab)
+          rcases le_total x y with hxy | hyx
+          · rw [abs_of_nonpos (sub_nonpos.mpr (Real.exp_le_exp.mpr hxy)), neg_sub,
+              show |phiTrans μ (a (σ j)) w - ψ w| = y - x by
+                rw [abs_of_nonneg (by dsimp [x, y] at hxy; linarith)]; dsimp [x, y]; ring]
+            exact hmv x y hxy hy_le
+          · rw [abs_of_nonneg (sub_nonneg.mpr (Real.exp_le_exp.mpr hyx)),
+              show |phiTrans μ (a (σ j)) w - ψ w| = x - y by
+                rw [abs_of_nonpos (by dsimp [x, y] at hyx; linarith)]; dsimp [x, y]; ring]
+            exact hmv y x hyx hx_le
+        rw [Real.dist_eq, abs_sub_comm]
+        have htri : |‖gs (σ j) w‖ * Real.exp (-phiTrans μ (a (σ j)) w) -
+              ‖g w‖ * Real.exp (-ψ w)| ≤
+            |‖gs (σ j) w‖ - ‖g w‖| * Real.exp (-phiTrans μ (a (σ j)) w) +
+              ‖g w‖ * |Real.exp (-phiTrans μ (a (σ j)) w) - Real.exp (-ψ w)| := by
+          have heq : ‖gs (σ j) w‖ * Real.exp (-phiTrans μ (a (σ j)) w) -
+                ‖g w‖ * Real.exp (-ψ w) =
+              (‖gs (σ j) w‖ - ‖g w‖) * Real.exp (-phiTrans μ (a (σ j)) w) +
+                ‖g w‖ * (Real.exp (-phiTrans μ (a (σ j)) w) - Real.exp (-ψ w)) := by ring
+          rw [heq]
+          refine (abs_add_le _ _).trans ?_
+          rw [abs_mul, abs_mul, abs_of_pos (Real.exp_pos _), abs_of_nonneg (norm_nonneg _)]
+        have hnorm_diff : |‖gs (σ j) w‖ - ‖g w‖| < δ₁ := by
+          have h1 : dist (gs (σ j) w) (g w) < δ₁ := by
+            dsimp only [σ]
+            rw [dist_comm]
+            exact hgw
+          rw [dist_eq_norm] at h1
+          exact (abs_norm_sub_norm_le _ _).trans_lt h1
+        have hterm1 : |‖gs (σ j) w‖ - ‖g w‖| * Real.exp (-phiTrans μ (a (σ j)) w) < δ / 2 := by
+          calc |‖gs (σ j) w‖ - ‖g w‖| * Real.exp (-phiTrans μ (a (σ j)) w)
+              ≤ |‖gs (σ j) w‖ - ‖g w‖| * C_exp :=
+                mul_le_mul_of_nonneg_left hφ_bd (abs_nonneg _)
+            _ < δ₁ * C_exp := mul_lt_mul_of_pos_right hnorm_diff (Real.exp_pos _)
+            _ ≤ (δ / (2 * C_exp)) * C_exp := by gcongr; exact min_le_right _ _
+            _ = δ / 2 := by
+                have hCexp_ne : C_exp ≠ 0 := (Real.exp_pos _).ne'
+                field_simp
+        have hterm2 : ‖g w‖ * |Real.exp (-phiTrans μ (a (σ j)) w) - Real.exp (-ψ w)| < δ / 2 := by
+          calc ‖g w‖ * |Real.exp (-phiTrans μ (a (σ j)) w) - Real.exp (-ψ w)|
+              ≤ ‖g w‖ * (C_exp * |phiTrans μ (a (σ j)) w - ψ w|) :=
+                mul_le_mul_of_nonneg_left hexp_diff (norm_nonneg _)
+            _ ≤ (max Bg 0 + 1) * (C_exp * |phiTrans μ (a (σ j)) w - ψ w|) := by
+                gcongr; linarith [hBg' w hw]
+            _ < (max Bg 0 + 1) * (C_exp * δ₂) := by
+                have : 0 < max Bg 0 + 1 := by positivity
+                have : 0 < C_exp := Real.exp_pos _
+                gcongr
+            _ ≤ (max Bg 0 + 1) * (C_exp * (δ / (2 * (max Bg 0 + 1) * C_exp))) := by
+                gcongr; exact min_le_right _ _
+            _ = δ / 2 := by
+                have hne1 : max Bg 0 + 1 ≠ 0 := by positivity
+                have hne2 : C_exp ≠ 0 := (Real.exp_pos _).ne'
+                field_simp
+        linarith
+      have hF1 := ((tendstoCompactwise_iff_fell hΛ_closed).mp hΓ_conv).1 l hl
+      have h_unif_ev : ∀ᶠ j in atTop, ∀ w ∈ K,
+          |‖g w‖ * Real.exp (-ψ w) - ‖gs (σ j) w‖ * Real.exp (-phiTrans μ (a (σ j)) w)| < ε / 3 :=
+        Metric.tendstoUniformlyOn_iff.mp h_unif_w (ε / 3) (by positivity)
+      have h_cont_gψ : ContinuousAt (fun w : ℂ ↦ ‖g w‖ * Real.exp (-ψ w)) l :=
+        (hg_diff.continuous.norm.mul hψ.subharmonic.continuous.neg.rexp).continuousAt
+      obtain ⟨r, hr, hr_lt⟩ := Metric.continuousAt_iff.mp h_cont_gψ (ε / 3) (by positivity)
+      have hw_r_ev : ∀ᶠ j in atTop, ∃ w ∈ (· - a (σ j)) '' Γ, dist l w < min r 1 :=
+        hF1 (min r 1) (lt_min hr one_pos)
+      obtain ⟨N_j, hN_j⟩ := exists_nat_one_div_lt (by positivity : (0 : ℝ) < ε / 3)
+      have hσ_ge : ∀ᶠ j in atTop, N_j ≤ σ j :=
+        hσ.tendsto_atTop.eventually (eventually_ge_atTop N_j)
+      obtain ⟨j, ⟨w, hw_mem, hw_dist⟩, hj_unif, hj_σ⟩ :=
+        (hw_r_ev.and (h_unif_ev.and hσ_ge)).exists
+      have hwK : w ∈ K := mem_closedBall.mpr
+        (by rw [dist_comm]; exact (hw_dist.trans_le (min_le_right _ _)).le)
+      have h1 : ‖gs (σ j) w‖ * Real.exp (-phiTrans μ (a (σ j)) w) < ε / 3 := by
+        have hle := hgs_Γ (σ j) w hw_mem
+        have hlt : 1 / ((σ j : ℝ) + 1) < ε / 3 :=
+          (one_div_le_one_div_of_le (by positivity)
+            (by exact_mod_cast Nat.add_le_add_right hj_σ 1)).trans_lt hN_j
+        exact hle.trans_lt hlt
+      have h2 : |‖g w‖ * Real.exp (-ψ w) -
+          ‖gs (σ j) w‖ * Real.exp (-phiTrans μ (a (σ j)) w)| < ε / 3 := hj_unif w hwK
+      have h3 : |‖g l‖ * Real.exp (-ψ l) - ‖g w‖ * Real.exp (-ψ w)| < ε / 3 := by
+        have hd := hr_lt (by rw [dist_comm]; exact hw_dist.trans_le (min_le_left _ _))
+        rwa [Real.dist_eq, abs_sub_comm] at hd
+      linarith [(abs_lt.mp h2).2, (abs_lt.mp h3).2]
+    exact hg_ne (huniq (Λ, ψ) hW g hg_mem hg_vanish)
 
 end BD

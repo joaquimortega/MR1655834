@@ -3,7 +3,8 @@ import BeurlingDensity.Regularization.RadialAux
 /-!
 # M01 General Weight Reduction Helpers (`BeurlingDensity.Regularization.GenWeightAux`)
 
-Internal Riesz–Jensen uniform ball, logarithmic integral, and covering helpers for §2 general weights.
+Internal Riesz–Jensen uniform ball, logarithmic integral, and covering helpers for §2 general
+weights.
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology

@@ -4,6 +4,7 @@ import BeurlingDensity.LocalEstimates
 import BerndtssonOrtegaCerda.Dbar.Hormander
 import BerndtssonOrtegaCerda.Complex.Pompeiu
 import BerndtssonOrtegaCerda.Complex.Weyl
+import BeurlingDensity.BergmanAndDbar.DelinBerndtssonAux
 
 /-!
 # M03 — Unified Delin–Berndtsson `∂̄`-engine, Theorems A & B, Bergman projection, and duality
@@ -30,8 +31,6 @@ noncomputable section
 
 namespace BD
 
-/-! ### Delin–Berndtsson exponential decay for canonical `∂̄`-solutions -/
-
 /-- Weighted `L²(e^{-2φ})` exponential decay for the minimal solution of `∂̄u = g` when `g` is
 supported in `ball ζ₀ r₀` (Delin–Berndtsson trick via `BOC.hormander`). -/
 theorem delin_berndtsson_decay (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M) (hr₀ : 0 < r₀) :
@@ -44,7 +43,8 @@ theorem delin_berndtsson_decay (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M) (hr
           (∀ f : ℂ → ℂ, MemFock φ 2 f →
             ∫ z, u z * conj (f z) * (Real.exp (-2 * φ z) : ℂ) = 0) ∧
           ∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * dist z ζ₀)) ≤
-            ENNReal.ofReal C * ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := sorry
+            ENNReal.ofReal C * ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) :=
+  delin_berndtsson_decay_aux m M r₀ hm hmM hr₀
 
 /-! ### Theorem B: Bergman kernel existence, decay, and uniform peak functions -/
 

@@ -595,6 +595,21 @@ private theorem exists_mollify_seq {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : 
   · rw [Real.norm_eq_abs, abs_of_nonneg (hψ_sub n u).1]; exact (hψ_sub n u).2
   · simpa using tendsto_const_nhds.mul (hδ0.pow 2)
 
+/-- Real-variable estimate `|aᵠ - bᵠ| ≤ q Cᵠ⁻¹ K I` from `a, b ≤ C B`, `|a - b| ≤ K B`,
+`Bᵠ ≤ I`. -/
+private lemma abs_rpow_sub_rpow_le_of_le {a b B C K I q : ℝ} (hq : 1 ≤ q) (ha : 0 ≤ a)
+    (hb : 0 ≤ b) (hB : 0 ≤ B) (hC : 0 < C) (hK : 0 ≤ K) (haC : a ≤ C * B) (hbC : b ≤ C * B)
+    (hab : |a - b| ≤ K * B) (hBI : B ^ q ≤ I) : |a ^ q - b ^ q| ≤ q * C ^ (q - 1) * K * I := by
+  have hq0 : 0 < q := by linarith
+  calc |a ^ q - b ^ q|
+      ≤ q * max a b ^ (q - 1) * |a - b| := abs_rpow_sub_rpow_le ha hb hq
+    _ ≤ q * (C * B) ^ (q - 1) * (K * B) := by
+        gcongr; exact max_le haC hbC
+    _ = q * C ^ (q - 1) * K * (B ^ (q - 1) * B) := by
+        rw [Real.mul_rpow hC.le hB]; ring
+    _ ≤ q * C ^ (q - 1) * K * I := by
+        rw [rpow_sub_one_mul_self hB hq0.ne']; gcongr
+
 theorem lemma1_lipschitz (M r : ℝ) (hM : 0 < M) (hr : 1 ≤ r) :
     ∃ C : ℝ, 0 < C ∧ ∀ (φ : ℂ → ℝ) (μ : Measure ℂ) (m : ℝ), IsBoundedLapWeight φ μ m M →
       ∀ (p : ℝ≥0∞), 1 ≤ p → ∀ (f : ℂ → ℂ), MemFock φ p f →
@@ -640,17 +655,12 @@ theorem lemma1_lipschitz (M r : ℝ) (hM : 0 < M) (hr : 1 ≤ r) :
         (‖f u‖ * Real.exp (-ψ n u)) ^ r := fun u ↦ by
       rw [Real.mul_rpow (norm_nonneg _) (Real.exp_pos _).le, ← Real.exp_mul]; ring_nf
     rw [hrpow z, hrpow w]
-    calc |(‖f z‖ * Real.exp (-ψ n z)) ^ r - (‖f w‖ * Real.exp (-ψ n w)) ^ r|
-        ≤ r * max (‖f z‖ * Real.exp (-ψ n z)) (‖f w‖ * Real.exp (-ψ n w)) ^ (r - 1) *
-            |‖f z‖ * Real.exp (-ψ n z) - ‖f w‖ * Real.exp (-ψ n w)| :=
-          abs_rpow_sub_rpow_le (by positivity) (by positivity) hr
-      _ ≤ r * (C₀ * B) ^ (r - 1) * (C₁ * dist z w * B) := by
-          gcongr; exact max_le (hpt_u z) (hpt_u w)
-      _ = r * C₀ ^ (r - 1) * C₁ * (B ^ (r - 1) * B) * dist z w := by
-          rw [Real.mul_rpow hC₀.le ENNReal.toReal_nonneg]; ring
-      _ ≤ r * C₀ ^ (r - 1) * C₁ *
-            (Real.exp (M * δ n ^ 2) * (fockNorm φ p f).toReal) ^ r * dist z w := by
-          rw [rpow_sub_one_mul_self ENNReal.toReal_nonneg (by linarith)]; gcongr
+    calc _ ≤ r * C₀ ^ (r - 1) * (C₁ * dist z w) * (Real.exp (M * δ n ^ 2) *
+            (fockNorm φ p f).toReal) ^ r :=
+          abs_rpow_sub_rpow_le_of_le hr (by positivity) (by positivity) ENNReal.toReal_nonneg hC₀
+            (by positivity) (hpt_u z) (hpt_u w) hlip_zw
+            (Real.rpow_le_rpow ENNReal.toReal_nonneg hB_le (by linarith))
+      _ = _ := by ring
   have hlhs : Tendsto (fun n ↦ |‖f z‖ ^ r * Real.exp (-r * ψ n z) -
       ‖f w‖ ^ r * Real.exp (-r * ψ n w)|) atTop
       (𝓝 |‖f z‖ ^ r * Real.exp (-r * φ z) - ‖f w‖ ^ r * Real.exp (-r * φ w)|) :=
@@ -1008,21 +1018,6 @@ private def LocalLipBound (M C₁ : ℝ) : Prop :=
       ∀ z ∈ closedBall a 1, ∀ w ∈ closedBall a 1,
         ENNReal.ofReal |‖f w‖ * Real.exp (-ψ w) - ‖f z‖ * Real.exp (-ψ z)| ≤
           ENNReal.ofReal (C₁ * dist w z) * localWeightNorm ψ p' (ball a 3) f
-
-/-- Real-variable estimate `|aᵠ - bᵠ| ≤ q Cᵠ⁻¹ K I` from `a, b ≤ C B`, `|a - b| ≤ K B`,
-`Bᵠ ≤ I`. -/
-private lemma abs_rpow_sub_rpow_le_of_le {a b B C K I q : ℝ} (hq : 1 ≤ q) (ha : 0 ≤ a)
-    (hb : 0 ≤ b) (hB : 0 ≤ B) (hC : 0 < C) (hK : 0 ≤ K) (haC : a ≤ C * B) (hbC : b ≤ C * B)
-    (hab : |a - b| ≤ K * B) (hBI : B ^ q ≤ I) : |a ^ q - b ^ q| ≤ q * C ^ (q - 1) * K * I := by
-  have hq0 : 0 < q := by linarith
-  calc |a ^ q - b ^ q|
-      ≤ q * max a b ^ (q - 1) * |a - b| := abs_rpow_sub_rpow_le ha hb hq
-    _ ≤ q * (C * B) ^ (q - 1) * (K * B) := by
-        gcongr; exact max_le haC hbC
-    _ = q * C ^ (q - 1) * K * (B ^ (q - 1) * B) := by
-        rw [Real.mul_rpow hC.le hB]; ring
-    _ ≤ q * C ^ (q - 1) * K * I := by
-        rw [rpow_sub_one_mul_self hB hq0.ne']; gcongr
 
 /-- `‖f e^{-ψ}‖_{L^p(U)}^p ≤ ∫_U ‖f e^{-φ}‖ᵖ` when `φ ≤ ψ`. -/
 private lemma eLpNorm_rpow_le_lintegral {φ ψ : ℂ → ℝ} {f : ℂ → ℂ} {p : ℝ≥0∞} (hp : 1 ≤ p)

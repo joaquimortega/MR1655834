@@ -7,6 +7,7 @@ import BeurlingDensity.NonstrictDensity
 import BeurlingDensity.InterpNecessity
 import BeurlingDensity.SamplingNecessity.Lemma8Aux
 import BeurlingDensity.SamplingNecessity.ReductionAux
+import BeurlingDensity.SamplingNecessity.PointRemovalAux
 
 /-!
 # M11 — Strict necessary conditions for sampling (Section 7, Lemma 8, Theorem 1 necessity)
@@ -153,7 +154,9 @@ theorem not_isSampling_and_isInterpolating {φ : ℂ → ℝ} {μ : Measure ℂ}
 theorem isSampling_diff_singleton {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)
     {Γ : Set ℂ} (hS : IsSampling φ p Γ) (γ₀ : ℂ) :
-    IsSampling φ p (Γ \ {γ₀}) := sorry
+    IsSampling φ p (Γ \ {γ₀}) :=
+  isSampling_diff_singleton_of_not_interpolating hφ hp hp' hS
+    (fun hI ↦ not_isSampling_and_isInterpolating hφ hp Γ ⟨hS, hI⟩) γ₀
 
 /-- **Theorem 1, necessity for `1 ≤ p < ∞` (pp. 249, 264):** If `Γ` is sampling for `𝓕^p_φ`, then
 `Γ` is a finite union of uniformly separated sequences and contains a uniformly separated

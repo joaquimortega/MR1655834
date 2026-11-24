@@ -243,17 +243,12 @@ lemma lemma3_top_unit {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   by_contra hlt
   push Not at hlt
   have hε4 : ε ≤ 1 / 4 := min_le_left _ _
-  have hεA : 32 * C_A * C_χ * ε ≤ 1 := by
-    have h1 : ε ≤ 1 / (32 * C_A * C_χ) := (min_le_right _ _).trans (min_le_left _ _)
-    calc 32 * C_A * C_χ * ε ≤ 32 * C_A * C_χ * (1 / (32 * C_A * C_χ)) := by gcongr
-      _ = 1 := by field_simp
+  have hεA : 32 * C_A * C_χ * ε ≤ 1 :=
+    mul_le_one_of_le_one_div (by positivity) ((min_le_right _ _).trans (min_le_left _ _))
   have hεC : ((C₀ : ℝ) + 1) * (3 + 2 * C_A * C_χ) * ε ≤ 1 / 4 := by
-    have h1 : ε ≤ 1 / (4 * ((C₀ : ℝ) + 1) * (3 + 2 * C_A * C_χ)) :=
-      (min_le_right _ _).trans (min_le_right _ _)
-    calc ((C₀ : ℝ) + 1) * (3 + 2 * C_A * C_χ) * ε
-        ≤ ((C₀ : ℝ) + 1) * (3 + 2 * C_A * C_χ) *
-            (1 / (4 * ((C₀ : ℝ) + 1) * (3 + 2 * C_A * C_χ))) := by gcongr
-      _ = 1 / 4 := by field_simp
+    have := mul_le_one_of_le_one_div (ε := ε) (A := 4 * ((C₀ : ℝ) + 1) * (3 + 2 * C_A * C_χ))
+      (by positivity) ((min_le_right _ _).trans (min_le_right _ _))
+    linarith
   obtain ⟨ν, hψ⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ hφ_conv
   have hψc : Continuous ψ := hψ.subharmonic.continuous
   obtain ⟨R, z₀, hR3, hz₀_ball, hz₀, hfar⟩ := exists_radius_top hf hf_one hε hε4

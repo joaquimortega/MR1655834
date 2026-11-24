@@ -278,6 +278,11 @@ lemma exp_neg_comparison {x y c d : ℝ} (hc : 0 < c) (hcd : c * d = 1)
   · have := exp_neg_le_exp_mul_of_abs_sub_le h
     rwa [Real.exp_log hc] at this
 
+/-- If `ε ≤ 1/A` with `A > 0` then `A ε ≤ 1`. -/
+lemma mul_le_one_of_le_one_div {A ε : ℝ} (hA : 0 < A) (h : ε ≤ 1 / A) : A * ε ≤ 1 :=
+  calc A * ε ≤ A * (1 / A) := by gcongr
+    _ = 1 := by field_simp
+
 /-- The cutoff `χ` of radius `R` with `‖∂̄χ‖ ≤ B`: see `radialCutoff_props`. -/
 def IsCutoff (R B : ℝ) (χ : ℂ → ℝ) : Prop :=
   ContDiff ℝ (⊤ : ℕ∞) χ ∧ (∀ z, χ z ∈ Set.Icc (0 : ℝ) 1) ∧ (∀ z, ‖z‖ ≤ R - 1 → χ z = 1) ∧

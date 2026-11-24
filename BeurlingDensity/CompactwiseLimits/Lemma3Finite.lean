@@ -316,6 +316,49 @@ private lemma seqNorm_far_le {φ' : ℂ → ℝ} {ν : Measure ℂ} {m M : ℝ}
   exact seqNorm_le_of_local_bound hφ' hloc hC hCpos (β := β₃)
     (fun u hu v hv ↦ hQsep u hu.1 v hv.1) hu_diff hũ
 
+/-- On a measurable `U ⊆ {R-3 ≤ |z| ≤ R+3}`: `‖χ f e^{-φ'}‖_{L^p(U)} ≤ 2ε`, given the tail bound
+on `f` and `φ' ≲ ψ`. -/
+private lemma eLpNorm_cutoff_mul_le {φ' ψ : ℂ → ℝ} {p : ℝ≥0∞} {R ε : ℝ} {χ : ℂ → ℝ}
+    {f : ℂ → ℂ} {U : Set ℂ} (hU : MeasurableSet U) (hφ'c : Continuous φ')
+    (hf : Differentiable ℂ f) (hχc : Continuous χ) (hχ : ∀ z, χ z ∈ Set.Icc (0 : ℝ) 1)
+    (hU1 : U ⊆ (ball (0 : ℂ) (R - 3))ᶜ) (hU2 : U ⊆ closedBall (0 : ℂ) (R + 3))
+    (hφψ : ∀ z ∈ closedBall (0 : ℂ) (R + 3), Real.exp (-φ' z) ≤ 8 / 7 * Real.exp (-ψ z))
+    (hout : eLpNorm (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) p
+      (volume.restrict (ball (0 : ℂ) (R - 3))ᶜ) ≤ ENNReal.ofReal ε) :
+    eLpNorm (fun z ↦ (χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ)) p (volume.restrict U) ≤
+      ENNReal.ofReal (2 * ε) := by
+  have hh_pt : ∀ᵐ z ∂(volume.restrict U),
+      ‖(χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ)‖ₑ ≤
+        ‖(2 : ℂ) * (f z * (Real.exp (-ψ z) : ℂ))‖ₑ := by
+    filter_upwards [ae_restrict_mem hU] with z hz
+    rw [← ofReal_norm, ← ofReal_norm]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have hphi_le : Real.exp (-φ' z) ≤ 2 * Real.exp (-ψ z) := by
+      linarith [hφψ z (hU2 hz), Real.exp_pos (-ψ z)]
+    simp only [norm_mul, norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _), norm_ofNat]
+    have hχ_le1 : |χ z| ≤ 1 := by
+      rw [abs_of_nonneg (hχ z).1]; exact (hχ z).2
+    calc |χ z| * ‖f z‖ * Real.exp (-φ' z)
+        ≤ 1 * ‖f z‖ * (2 * Real.exp (-ψ z)) := by gcongr
+      _ = 2 * (‖f z‖ * Real.exp (-ψ z)) := by ring
+  have hh_meas : AEStronglyMeasurable (fun z ↦ (χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ))
+      (volume.restrict U) :=
+    (((Complex.continuous_ofReal.comp hχc).mul hf.continuous).mul
+      (Complex.continuous_ofReal.comp hφ'c.neg.rexp)).aestronglyMeasurable
+  have h1 := eLpNorm_mono_eNorm_ae (p := p) hh_meas hh_pt
+  have hsm : (fun z ↦ (2 : ℂ) * (f z * (Real.exp (-ψ z) : ℂ))) =
+      (2 : ℂ) • (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) := by ext z; simp [smul_eq_mul]
+  rw [hsm, eLpNorm_const_smul] at h1
+  have h2_e : ‖(2 : ℂ)‖ₑ = ENNReal.ofReal 2 := by rw [← ofReal_norm]; norm_num
+  rw [h2_e] at h1
+  calc eLpNorm (fun z ↦ (χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ)) p (volume.restrict U)
+      ≤ ENNReal.ofReal 2 * eLpNorm (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) p
+          (volume.restrict U) := h1
+    _ ≤ ENNReal.ofReal 2 * eLpNorm (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) p
+          (volume.restrict (ball (0 : ℂ) (R - 3))ᶜ) := by gcongr
+    _ ≤ ENNReal.ofReal 2 * ENNReal.ofReal ε := by gcongr
+    _ = ENNReal.ofReal (2 * ε) := (ENNReal.ofReal_mul (by norm_num)).symm
+
 /-- Shell estimate for `g = χ f - ũ`: `‖g|β₂‖ ≤ C_loc (2ε + K)` for `β₂` in the annulus
 `R - 2 < |z| < R + 1`, given the tail bound `‖f‖_{L^p(|z| ≥ R-3)} ≤ ε` and `‖ũ‖ ≤ K`. -/
 private lemma seqNorm_shell_le {φ' ψ : ℂ → ℝ} {ν : Measure ℂ} {m M : ℝ}
@@ -346,40 +389,8 @@ private lemma seqNorm_shell_le {φ' ψ : ℂ → ℝ} {ν : Measure ℂ} {m M : 
     rw [mem_closedBall, dist_zero_right]
     have htri : ‖z‖ ≤ ‖γ‖ + ‖z - γ‖ := norm_le_norm_add_norm_sub' _ _
     linarith [hγ.2.2]
-  have hh_pt : ∀ᵐ z ∂(volume.restrict U₂),
-      ‖(χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ)‖ₑ ≤
-        ‖(2 : ℂ) * (f z * (Real.exp (-ψ z) : ℂ))‖ₑ := by
-    filter_upwards [ae_restrict_mem ((isOpen_biUnion fun _ _ ↦ isOpen_ball).measurableSet)]
-      with z hz
-    rw [← ofReal_norm, ← ofReal_norm]
-    refine ENNReal.ofReal_le_ofReal ?_
-    have hphi_le : Real.exp (-φ' z) ≤ 2 * Real.exp (-ψ z) := by
-      linarith [hφψ z (hU₂_sub2 hz), Real.exp_pos (-ψ z)]
-    simp only [norm_mul, norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _), norm_ofNat]
-    have hχ_le1 : |χ z| ≤ 1 := by
-      rw [abs_of_nonneg (hχ z).1]; exact (hχ z).2
-    calc |χ z| * ‖f z‖ * Real.exp (-φ' z)
-        ≤ 1 * ‖f z‖ * (2 * Real.exp (-ψ z)) := by gcongr
-      _ = 2 * (‖f z‖ * Real.exp (-ψ z)) := by ring
-  have hh_meas : AEStronglyMeasurable (fun z ↦ (χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ))
-      (volume.restrict U₂) :=
-    (((Complex.continuous_ofReal.comp hχc).mul hf.continuous).mul
-      (Complex.continuous_ofReal.comp hφ'c.neg.rexp)).aestronglyMeasurable
-  have hh_lp : eLpNorm (fun z ↦ (χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ)) p
-      (volume.restrict U₂) ≤ ENNReal.ofReal (2 * ε) := by
-    have h1 := eLpNorm_mono_eNorm_ae (p := p) hh_meas hh_pt
-    have hsm : (fun z ↦ (2 : ℂ) * (f z * (Real.exp (-ψ z) : ℂ))) =
-        (2 : ℂ) • (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) := by ext z; simp [smul_eq_mul]
-    rw [hsm, eLpNorm_const_smul] at h1
-    have h2_e : ‖(2 : ℂ)‖ₑ = ENNReal.ofReal 2 := by rw [← ofReal_norm]; norm_num
-    rw [h2_e] at h1
-    calc eLpNorm (fun z ↦ (χ z : ℂ) * f z * (Real.exp (-φ' z) : ℂ)) p (volume.restrict U₂)
-        ≤ ENNReal.ofReal 2 * eLpNorm (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) p
-            (volume.restrict U₂) := h1
-      _ ≤ ENNReal.ofReal 2 * eLpNorm (fun z ↦ f z * (Real.exp (-ψ z) : ℂ)) p
-            (volume.restrict (ball (0 : ℂ) (R - 3))ᶜ) := by gcongr
-      _ ≤ ENNReal.ofReal 2 * ENNReal.ofReal ε := by gcongr
-      _ = ENNReal.ofReal (2 * ε) := (ENNReal.ofReal_mul (by norm_num)).symm
+  have hh_lp := eLpNorm_cutoff_mul_le (p := p) (ψ := ψ) (R := R) (ε := ε)
+    (isOpen_biUnion fun _ _ ↦ isOpen_ball).measurableSet hφ'c hf hχc hχ hU₂_sub1 hU₂_sub2 hφψ hout
   have hu_lp : eLpNorm (fun z ↦ (-ũ z) * (Real.exp (-φ' z) : ℂ)) p (volume.restrict U₂) ≤
       ENNReal.ofReal K := by
     have heq_neg : (fun z ↦ (-ũ z) * (Real.exp (-φ' z) : ℂ)) =
@@ -792,17 +803,12 @@ lemma lemma3_finite_unit {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   by_contra hlt
   push Not at hlt
   have hε4 : ε ≤ 1 / 4 := min_le_left _ _
-  have hεA : 16 * C_A * C_χ * ε ≤ 1 := by
-    have h1 : ε ≤ 1 / (16 * C_A * C_χ) := (min_le_right _ _).trans (min_le_left _ _)
-    calc 16 * C_A * C_χ * ε ≤ 16 * C_A * C_χ * (1 / (16 * C_A * C_χ)) := by gcongr
-      _ = 1 := by field_simp
+  have hεA : 16 * C_A * C_χ * ε ≤ 1 :=
+    mul_le_one_of_le_one_div (by positivity) ((min_le_right _ _).trans (min_le_left _ _))
   have hεC : ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ)) * ε ≤ 1 / 4 := by
-    have h1 : ε ≤ 1 / (4 * ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ))) :=
-      (min_le_right _ _).trans (min_le_right _ _)
-    calc ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ)) * ε
-        ≤ ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ)) *
-            (1 / (4 * ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ)))) := by gcongr
-      _ = 1 / 4 := by field_simp
+    have := mul_le_one_of_le_one_div (ε := ε)
+      (A := 4 * ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ))) (by positivity) ((min_le_right _ _).trans (min_le_right _ _))
+    linarith
   obtain ⟨ν, hψ⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ hφ_conv
   have hψc : Continuous ψ := hψ.subharmonic.continuous
   obtain ⟨R, hR4, hout, hin⟩ := exists_radius_tail hp hp' hψc hf.1 hf_one hε (by linarith)

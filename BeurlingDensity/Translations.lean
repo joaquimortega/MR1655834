@@ -1,4 +1,4 @@
-import BeurlingDensity.Translations.WeakLimitAux
+import BeurlingDensity.Translations.WeakLimitLapAux
 
 /-!
 # M05 — Growth-normalized translates `φ_ζ` and the isometric translation operator `T_ζ`

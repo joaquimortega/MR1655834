@@ -776,262 +776,295 @@ lemma lintegral_ball_abs_log_div_le (a : ℂ) {d k : ℝ} (hd : 0 < d) (hk3 : k 
     _ = ENNReal.ofReal (12 * Real.pi * k * d ^ 2) := by
         rw [← ENNReal.ofReal_mul Real.two_pi_pos.le]; congr 1; ring
 
+/-! ### Equicontinuity of the translated potentials
+
+The Lipschitz estimate for `phiTrans μ ζ` on `closedBall 0 R` follows from an `L¹` bound for the
+kernel difference `phiKernel z - phiKernel w`: a far-field bound and a near-field bound by an
+explicit majorant `kernelMajorant`. -/
+
+/-- The local logarithmic singularity `|log (‖ξ - a‖ / d)|` on the ball `B(a, k d)`. -/
+def logTerm (a : ℂ) (d k : ℝ) : ℂ → ℝ≥0∞ :=
+  (ball a (k * d)).indicator fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - a‖ / d)|
+
+/-- The singularity `‖ξ - a‖⁻¹` on the ball `B(a, r)`. -/
+def invTerm (a : ℂ) (r : ℝ) : ℂ → ℝ≥0∞ :=
+  (ball a r).indicator fun ξ ↦ ENNReal.ofReal ‖ξ - a‖⁻¹
+
+/-- Pointwise majorant of `|phiKernel z ξ - phiKernel w ξ|` on `B(0, R₂)`. -/
+def kernelMajorant (z w : ℂ) (R R₂ : ℝ) (ξ : ℂ) : ℝ≥0∞ :=
+  ENNReal.ofReal ((1 + R) * dist z w) +
+    (logTerm z (dist z w) 2 ξ + logTerm w (dist z w) 3 ξ +
+      ENNReal.ofReal (2 * dist z w) * invTerm z (R₂ + R) ξ)
+
+lemma measurable_logTerm (a : ℂ) (d k : ℝ) : Measurable (logTerm a d k) :=
+  (ENNReal.measurable_ofReal.comp ((continuous_abs (G := ℝ)).measurable.comp
+    (Real.measurable_log.comp
+      ((continuous_norm.measurable.comp (measurable_id.sub_const a)).div_const d)))).indicator
+    measurableSet_ball
+
+lemma measurable_invTerm (a : ℂ) (r : ℝ) : Measurable (invTerm a r) :=
+  (ENNReal.measurable_ofReal.comp
+    (continuous_norm.measurable.comp (measurable_id.sub_const a)).inv).indicator
+    measurableSet_ball
+
+lemma phiKernel_sub_eq {z w ξ : ℂ} (hξ0 : ξ ≠ 0) (hξz : ξ ≠ z) (hξw : ξ ≠ w) :
+    phiKernel z ξ - phiKernel w ξ =
+      (Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖) +
+        if 1 ≤ ‖ξ‖ then ((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re else 0 := by
+  unfold phiKernel
+  have hz_eq : Real.log ‖1 - z / ξ‖ = Real.log ‖ξ - z‖ - Real.log ‖ξ‖ := by
+    have : 1 - z / ξ = (ξ - z) / ξ := by field_simp [hξ0]
+    rw [this, norm_div, Real.log_div (norm_pos_iff.mpr (sub_ne_zero.mpr hξz)).ne'
+      (norm_pos_iff.mpr hξ0).ne']
+  have hw_eq : Real.log ‖1 - w / ξ‖ = Real.log ‖ξ - w‖ - Real.log ‖ξ‖ := by
+    have : 1 - w / ξ = (ξ - w) / ξ := by field_simp [hξ0]
+    rw [this, norm_div, Real.log_div (norm_pos_iff.mpr (sub_ne_zero.mpr hξw)).ne'
+      (norm_pos_iff.mpr hξ0).ne']
+  split_ifs with h1
+  · rw [hz_eq, hw_eq]
+    have : (z / ξ + (1 / 2 : ℂ) * (z / ξ) ^ 2).re - (w / ξ + (1 / 2 : ℂ) * (w / ξ) ^ 2).re =
+        ((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re := by
+      rw [← Complex.sub_re]; congr 1; ring
+    linarith
+  · rw [hz_eq, hw_eq]; ring
+
+/-- The polynomial part of the kernel difference is `≤ (1 + R) |z - w|`. -/
+lemma abs_polyPart_le {R : ℝ} (hR : 0 < R) {z w ξ : ℂ} (hzR : ‖z‖ ≤ R) (hwR : ‖w‖ ≤ R) :
+    |if 1 ≤ ‖ξ‖ then ((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re else 0| ≤
+      (1 + R) * dist z w := by
+  split_ifs with h1
+  · calc |((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re|
+        ≤ ‖(z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)‖ := Complex.abs_re_le_norm _
+      _ ≤ ‖(z - w) / ξ‖ + ‖(1 / 2 : ℂ) * ((z - w) * (z + w) / ξ ^ 2)‖ := by
+          have : z ^ 2 - w ^ 2 = (z - w) * (z + w) := by ring
+          rw [this]; exact norm_add_le _ _
+      _ = ‖z - w‖ / ‖ξ‖ + (1 / 2 : ℝ) * (‖z - w‖ * ‖z + w‖ / ‖ξ‖ ^ 2) := by
+          simp only [norm_mul, norm_div, norm_pow]; norm_num
+      _ ≤ dist z w / 1 + (1 / 2 : ℝ) * (dist z w * (R + R) / 1 ^ 2) := by
+          rw [← dist_eq_norm]; gcongr
+          exact (norm_add_le z w).trans (add_le_add hzR hwR)
+      _ = (1 + R) * dist z w := by ring
+  · simp only [abs_zero]; positivity
+
+/-- The logarithmic part of the kernel difference is bounded by the singular terms. -/
+lemma ofReal_abs_log_sub_log_le {R R₂ : ℝ} {z w ξ : ℂ} (hzR : ‖z‖ ≤ R) (hzw : z ≠ w)
+    (hξz : ξ ≠ z) (hξw : ξ ≠ w) (hξ : ‖ξ‖ < R₂) :
+    ENNReal.ofReal |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| ≤
+      logTerm z (dist z w) 2 ξ + logTerm w (dist z w) 3 ξ +
+        ENNReal.ofReal (2 * dist z w) * invTerm z (R₂ + R) ξ := by
+  unfold logTerm invTerm
+  set d : ℝ := dist z w
+  have hd : 0 < d := dist_pos.mpr hzw
+  have hnz : 0 < ‖ξ - z‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hξz)
+  have hnw : 0 < ‖ξ - w‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hξw)
+  by_cases hm : ξ ∈ ball z (2 * d)
+  · have hmw : ξ ∈ ball w (3 * d) := by
+      rw [mem_ball] at hm ⊢; have htri := dist_triangle ξ z w; linarith
+    have hlog_div : Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖ =
+        Real.log (‖ξ - z‖ / d) - Real.log (‖ξ - w‖ / d) := by
+      rw [Real.log_div hnz.ne' hd.ne', Real.log_div hnw.ne' hd.ne']; ring
+    have hle_abs : |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| ≤
+        |Real.log (‖ξ - z‖ / d)| + |Real.log (‖ξ - w‖ / d)| := by
+      rw [hlog_div]; exact abs_sub _ _
+    rw [indicator_of_mem hm, indicator_of_mem hmw]
+    calc ENNReal.ofReal |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖|
+        ≤ ENNReal.ofReal (|Real.log (‖ξ - z‖ / d)| + |Real.log (‖ξ - w‖ / d)|) :=
+          ENNReal.ofReal_le_ofReal hle_abs
+      _ = ENNReal.ofReal |Real.log (‖ξ - z‖ / d)| + ENNReal.ofReal |Real.log (‖ξ - w‖ / d)| :=
+          ENNReal.ofReal_add (abs_nonneg _) (abs_nonneg _)
+      _ ≤ _ := le_add_right le_rfl
+  · have hmR : ξ ∈ ball z (R₂ + R) := by
+      rw [mem_ball, dist_eq_norm]
+      calc ‖ξ - z‖ ≤ ‖ξ‖ + ‖z‖ := norm_sub_le ξ z
+        _ < R₂ + R := by linarith
+    have h2d : 2 * d ≤ ‖ξ - z‖ := by simpa [mem_ball, dist_eq_norm, not_lt] using hm
+    have hmin : (1 / 2 : ℝ) * ‖ξ - z‖ ≤ min ‖ξ - z‖ ‖ξ - w‖ := by
+      refine le_min (by linarith) ?_
+      have := norm_sub_le_norm_sub_add_norm_sub ξ w z
+      rw [norm_sub_rev w z, ← dist_eq_norm z w] at this; linarith
+    have hdiff : |‖ξ - z‖ - ‖ξ - w‖| ≤ d := by
+      refine (abs_norm_sub_norm_le (ξ - z) (ξ - w)).trans_eq ?_
+      rw [sub_sub_sub_cancel_left, norm_sub_rev, ← dist_eq_norm]
+    have hlog_le : |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| ≤ 2 * d * ‖ξ - z‖⁻¹ := by
+      calc |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖|
+          ≤ |‖ξ - z‖ - ‖ξ - w‖| / min ‖ξ - z‖ ‖ξ - w‖ := abs_log_sub_log_le hnz hnw
+        _ ≤ d / ((1 / 2 : ℝ) * ‖ξ - z‖) := by gcongr
+        _ = 2 * d * ‖ξ - z‖⁻¹ := by field_simp
+    rw [indicator_of_mem hmR, ← ENNReal.ofReal_mul (by positivity)]
+    exact (ENNReal.ofReal_le_ofReal hlog_le).trans (le_add_left le_rfl)
+
+/-- Pointwise bound `|phiKernel z ξ - phiKernel w ξ| ≤ kernelMajorant` on `B(0, R₂)`. -/
+lemma ofReal_abs_phiKernel_sub_le {R R₂ : ℝ} (hR : 0 < R) {z w ξ : ℂ}
+    (hz : z ∈ closedBall (0 : ℂ) R) (hw : w ∈ closedBall (0 : ℂ) R) (hzw : z ≠ w)
+    (hξ : ξ ∈ ball (0 : ℂ) R₂) (hξ0 : ξ ≠ 0) (hξz : ξ ≠ z) (hξw : ξ ≠ w) :
+    ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤ kernelMajorant z w R R₂ ξ := by
+  have hzR : ‖z‖ ≤ R := by simpa [mem_closedBall, dist_zero_right] using hz
+  have hwR : ‖w‖ ≤ R := by simpa [mem_closedBall, dist_zero_right] using hw
+  calc ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ|
+      ≤ ENNReal.ofReal ((1 + R) * dist z w + |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖|) := by
+        apply ENNReal.ofReal_le_ofReal
+        rw [phiKernel_sub_eq hξ0 hξz hξw, add_comm]
+        exact (abs_add_le _ _).trans (add_le_add_left (abs_polyPart_le hR hzR hwR) _)
+    _ = ENNReal.ofReal ((1 + R) * dist z w) +
+          ENNReal.ofReal |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| :=
+        ENNReal.ofReal_add (by positivity) (abs_nonneg _)
+    _ ≤ _ := add_le_add le_rfl
+        (ofReal_abs_log_sub_log_le hzR hzw hξz hξw (by simpa using hξ))
+
+lemma lintegral_logTerm_le (a : ℂ) {d k : ℝ} (hd : 0 < d) (hk : k ≤ 3) (S : Set ℂ) :
+    ∫⁻ ξ in S, logTerm a d k ξ ≤ ENNReal.ofReal (12 * Real.pi * k * d ^ 2) :=
+  calc ∫⁻ ξ in S, logTerm a d k ξ ≤ ∫⁻ ξ, logTerm a d k ξ :=
+        setLIntegral_le_lintegral (μ := volume) _ _
+    _ = ∫⁻ ξ in ball a (k * d), ENNReal.ofReal |Real.log (‖ξ - a‖ / d)| :=
+        lintegral_indicator (μ := volume) measurableSet_ball _
+    _ ≤ _ := lintegral_ball_abs_log_div_le a hd hk
+
+lemma lintegral_invTerm_le (a : ℂ) (r : ℝ) (S : Set ℂ) :
+    ∫⁻ ξ in S, invTerm a r ξ ≤ ENNReal.ofReal (2 * Real.pi * r) :=
+  calc ∫⁻ ξ in S, invTerm a r ξ ≤ ∫⁻ ξ, invTerm a r ξ :=
+        setLIntegral_le_lintegral (μ := volume) _ _
+    _ = ∫⁻ ξ in ball a r, ENNReal.ofReal ‖ξ - a‖⁻¹ :=
+        lintegral_indicator (μ := volume) measurableSet_ball _
+    _ = _ := BOC.lintegral_inv_norm_sub_ball a r
+
+/-- Integral of the majorant over `B(0, R₂)`. -/
+lemma lintegral_kernelMajorant_le {R R₂ : ℝ} (hR₂ : 0 < R₂) (hR : 0 < R) {z w : ℂ}
+    (hzw : z ≠ w) :
+    ∫⁻ ξ in ball (0 : ℂ) R₂, kernelMajorant z w R R₂ ξ ≤
+      ENNReal.ofReal (Real.pi * R₂ ^ 2 * (1 + R) * dist z w) +
+        (ENNReal.ofReal (24 * Real.pi * dist z w ^ 2) +
+          ENNReal.ofReal (36 * Real.pi * dist z w ^ 2) +
+          ENNReal.ofReal (4 * Real.pi * (R₂ + R) * dist z w)) := by
+  have hd : 0 < dist z w := dist_pos.mpr hzw
+  set d : ℝ := dist z w
+  have hterm0 : ∫⁻ _ in ball (0 : ℂ) R₂, ENNReal.ofReal ((1 + R) * d) =
+      ENNReal.ofReal (Real.pi * R₂ ^ 2 * (1 + R) * d) := by
+    rw [setLIntegral_const, BOC.volume_ball_complex (0 : ℂ) hR₂.le,
+      ← ENNReal.ofReal_mul (by positivity), mul_comm (Real.pi * R₂ ^ 2)]
+    ring_nf
+  have hterm1 := lintegral_logTerm_le z hd (by norm_num : (2 : ℝ) ≤ 3) (ball (0 : ℂ) R₂)
+  have hterm2 := lintegral_logTerm_le w hd (by norm_num : (3 : ℝ) ≤ 3) (ball (0 : ℂ) R₂)
+  have hterm3 := lintegral_invTerm_le z (R₂ + R) (ball (0 : ℂ) R₂)
+  have hm12 : Measurable (fun ξ ↦ logTerm z d 2 ξ + logTerm w d 3 ξ) :=
+    (measurable_logTerm z d 2).add (measurable_logTerm w d 3)
+  unfold kernelMajorant
+  calc ∫⁻ ξ in ball (0 : ℂ) R₂, (ENNReal.ofReal ((1 + R) * d) +
+          (logTerm z d 2 ξ + logTerm w d 3 ξ + ENNReal.ofReal (2 * d) * invTerm z (R₂ + R) ξ))
+      = (∫⁻ _ in ball (0 : ℂ) R₂, ENNReal.ofReal ((1 + R) * d)) +
+          ((∫⁻ ξ in ball (0 : ℂ) R₂, logTerm z d 2 ξ) +
+            (∫⁻ ξ in ball (0 : ℂ) R₂, logTerm w d 3 ξ) +
+            (ENNReal.ofReal (2 * d) * ∫⁻ ξ in ball (0 : ℂ) R₂, invTerm z (R₂ + R) ξ)) := by
+        rw [lintegral_add_left measurable_const, lintegral_add_left hm12,
+          lintegral_add_left (measurable_logTerm z d 2),
+          lintegral_const_mul _ (measurable_invTerm z (R₂ + R))]
+    _ ≤ ENNReal.ofReal (Real.pi * R₂ ^ 2 * (1 + R) * d) +
+          (ENNReal.ofReal (24 * Real.pi * d ^ 2) + ENNReal.ofReal (36 * Real.pi * d ^ 2) +
+            ENNReal.ofReal (4 * Real.pi * (R₂ + R) * d)) := by
+        rw [hterm0]
+        gcongr
+        · exact hterm1.trans_eq (by ring_nf)
+        · exact hterm2.trans_eq (by ring_nf)
+        · refine (mul_le_mul_of_nonneg_left hterm3 zero_le).trans_eq ?_
+          rw [← ENNReal.ofReal_mul (by positivity)]; ring_nf
+
+/-- Near-field `L¹` bound on `B(0, 2R + 2)`. -/
+lemma lintegral_nearField_le {R : ℝ} (hR : 0 < R) {z w : ℂ} (hz : z ∈ closedBall (0 : ℂ) R)
+    (hw : w ∈ closedBall (0 : ℂ) R) (hzw : z ≠ w) :
+    ∫⁻ ξ in ball (0 : ℂ) (2 * R + 2), ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤
+      ENNReal.ofReal ((Real.pi * (2 * R + 2) ^ 2 * (1 + R) + 120 * Real.pi * R +
+        4 * Real.pi * ((2 * R + 2) + R)) * dist z w) := by
+  have hd2R : dist z w ≤ 2 * R := by
+    calc dist z w ≤ dist z 0 + dist 0 w := dist_triangle z 0 w
+      _ ≤ R + R := add_le_add hz (by simpa [dist_comm] using hw)
+      _ = 2 * R := by ring
+  have h0zw : ({0, z, w} : Set ℂ)ᶜ ∈ ae volume := by
+    rw [mem_ae_iff, compl_compl]
+    exact (Set.toFinite ({0, z, w} : Set ℂ)).measure_zero volume
+  have hpt_ae : ∀ᵐ ξ ∂(volume.restrict (ball (0 : ℂ) (2 * R + 2))),
+      ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤ kernelMajorant z w R (2 * R + 2) ξ := by
+    filter_upwards [ae_restrict_mem measurableSet_ball, ae_restrict_of_ae h0zw] with ξ hξ hne
+    exact ofReal_abs_phiKernel_sub_le hR hz hw hzw hξ (fun h ↦ hne (by simp [h]))
+      (fun h ↦ hne (by simp [h])) (fun h ↦ hne (by simp [h]))
+  refine (lintegral_mono_ae hpt_ae).trans
+    ((lintegral_kernelMajorant_le (by linarith) hR hzw).trans ?_)
+  rw [← ENNReal.ofReal_add (by positivity) (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity),
+    ← ENNReal.ofReal_add (by positivity) (by positivity)]
+  apply ENNReal.ofReal_le_ofReal
+  have hd2 : dist z w ^ 2 ≤ 2 * R * dist z w := by rw [sq]; gcongr
+  nlinarith [Real.pi_pos]
+
+/-- Far-field `L¹` bound outside `B(0, 2R + 2)`. -/
+lemma lintegral_farField_le {R : ℝ} (hR : 0 < R) {z w : ℂ} (hz : z ∈ closedBall (0 : ℂ) R)
+    (hw : w ∈ closedBall (0 : ℂ) R) :
+    ∫⁻ ξ in (ball (0 : ℂ) (2 * R + 2))ᶜ, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤
+      ENNReal.ofReal (2 * Real.pi * R * dist z w) := by
+  set R₂ : ℝ := 2 * R + 2
+  set d : ℝ := dist z w
+  calc ∫⁻ ξ in (ball (0 : ℂ) R₂)ᶜ, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ|
+      ≤ ∫⁻ ξ in (ball (0 : ℂ) R₂)ᶜ,
+          ENNReal.ofReal (2 * R ^ 2 * d) * ENNReal.ofReal (‖ξ‖⁻¹ ^ 3) := by
+        refine setLIntegral_mono_ae' measurableSet_ball.compl
+          (Filter.Eventually.of_forall fun ξ hξ ↦ ?_)
+        have hξR : R₂ ≤ ‖ξ‖ := by simpa [mem_ball, dist_zero_right, not_lt] using hξ
+        rw [← ENNReal.ofReal_mul (by positivity)]
+        apply ENNReal.ofReal_le_ofReal
+        refine (phiKernel_diff_far hR hz hw hξR).trans (le_of_eq ?_)
+        rw [div_eq_mul_inv, inv_pow]; ring
+    _ = ENNReal.ofReal (2 * R ^ 2 * d) * ∫⁻ ξ in (ball (0 : ℂ) R₂)ᶜ, ENNReal.ofReal (‖ξ‖⁻¹ ^ 3) :=
+        lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
+    _ ≤ ENNReal.ofReal (2 * R ^ 2 * d) * ENNReal.ofReal (2 * Real.pi * R₂⁻¹) := by
+        gcongr; exact lintegral_compl_ball_inv_norm_cube_le (by linarith)
+    _ ≤ ENNReal.ofReal (2 * Real.pi * R * d) := by
+        rw [← ENNReal.ofReal_mul (by positivity)]
+        apply ENNReal.ofReal_le_ofReal
+        have hle : 2 * R ^ 2 * R₂⁻¹ ≤ R := by
+          rw [mul_inv_le_iff₀ (by linarith)]
+          nlinarith [show 2 * R ≤ R₂ by simp only [R₂]; linarith]
+        calc (2 * R ^ 2 * d) * (2 * Real.pi * R₂⁻¹)
+            = 2 * Real.pi * (2 * R ^ 2 * R₂⁻¹) * d := by ring
+          _ ≤ 2 * Real.pi * R * d := by gcongr
+
+/-- The Lipschitz constant in `phiTrans_equicontinuous_aux` (before multiplication by `2M/π`). -/
+def equicontConst (R : ℝ) : ℝ :=
+  2 * Real.pi * R + Real.pi * (2 * R + 2) ^ 2 * (1 + R) + 120 * Real.pi * R +
+    4 * Real.pi * ((2 * R + 2) + R)
+
+lemma equicontConst_pos {R : ℝ} (hR : 0 < R) : 0 < equicontConst R := by
+  unfold equicontConst; positivity
+
+/-- `L¹` bound for the kernel difference over all of `ℂ`. -/
+lemma lintegral_phiKernel_sub_le {R : ℝ} (hR : 0 < R) {z w : ℂ}
+    (hz : z ∈ closedBall (0 : ℂ) R) (hw : w ∈ closedBall (0 : ℂ) R) (hzw : z ≠ w) :
+    ∫⁻ ξ, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤
+      ENNReal.ofReal (equicontConst R * dist z w) := by
+  have huniv : (univ : Set ℂ) = ball (0 : ℂ) (2 * R + 2) ∪ (ball (0 : ℂ) (2 * R + 2))ᶜ :=
+    (union_compl_self _).symm
+  rw [← setLIntegral_univ, huniv]
+  refine (lintegral_union_le _ _ _).trans
+    ((add_le_add (lintegral_nearField_le hR hz hw hzw)
+      (lintegral_farField_le hR hz hw)).trans_eq ?_)
+  rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
+  congr 1; simp only [equicontConst]; ring
+
 lemma phiTrans_equicontinuous_aux {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {R : ℝ} (hR : 0 < R) :
     ∃ L : ℝ, 0 < L ∧ ∀ ζ : ℂ, ∀ z w : ℂ, z ∈ closedBall 0 R → w ∈ closedBall 0 R →
       |phiTrans μ ζ z - phiTrans μ ζ w| ≤ L * dist z w := by
-  set R₂ : ℝ := 2 * R + 2
-  set C : ℝ :=
-    2 * Real.pi * R + Real.pi * R₂ ^ 2 * (1 + R) + 120 * Real.pi * R + 4 * Real.pi * (R₂ + R)
-  refine ⟨(2 * M / Real.pi) * C, by have := hφ.hm.trans_le hφ.hmM; positivity,
-    fun ζ z w hz hw ↦ ?_⟩
+  have hM : 0 ≤ M := (hφ.hm.trans_le hφ.hmM).le
+  have hC := equicontConst_pos hR
+  refine ⟨(2 * M / Real.pi) * equicontConst R, by
+    have := hφ.hm.trans_le hφ.hmM; positivity, fun ζ z w hz hw ↦ ?_⟩
   by_cases hzw : z = w
   · subst hzw; simp
-  have hd : 0 < dist z w := dist_pos.mpr hzw
-  set d : ℝ := dist z w
-  have hd2R : d ≤ 2 * R := by
-    calc d ≤ dist z 0 + dist 0 w := dist_triangle z 0 w
-      _ ≤ R + R := add_le_add hz (by simpa [dist_comm] using hw)
-      _ = 2 * R := by ring
-  have hM : 0 ≤ M := (hφ.hm.trans_le hφ.hmM).le
   have hint_z := integrable_phiKernel_translateMeasure hφ ζ z
   have hint_w := integrable_phiKernel_translateMeasure hφ ζ w
   have hdiff_int : |phiTrans μ ζ z - phiTrans μ ζ w| =
       (2 / Real.pi) * |∫ ξ, (phiKernel z ξ - phiKernel w ξ) ∂(translateMeasure μ ζ)| := by
     unfold phiTrans
     rw [← mul_sub, abs_mul, abs_of_nonneg (by positivity), ← integral_sub hint_z hint_w]
-  have hfar : ∫⁻ ξ in (ball (0 : ℂ) R₂)ᶜ, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤
-      ENNReal.ofReal (2 * Real.pi * R * d) := by
-    calc ∫⁻ ξ in (ball (0 : ℂ) R₂)ᶜ, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ|
-        ≤ ∫⁻ ξ in (ball (0 : ℂ) R₂)ᶜ,
-            ENNReal.ofReal (2 * R ^ 2 * d) * ENNReal.ofReal (‖ξ‖⁻¹ ^ 3) := by
-          refine setLIntegral_mono_ae' measurableSet_ball.compl
-            (Filter.Eventually.of_forall fun ξ hξ ↦ ?_)
-          have hξR : R₂ ≤ ‖ξ‖ := by simpa [mem_ball, dist_zero_right, not_lt] using hξ
-          rw [← ENNReal.ofReal_mul (by positivity)]
-          apply ENNReal.ofReal_le_ofReal
-          refine (phiKernel_diff_far hR hz hw hξR).trans (le_of_eq ?_)
-          rw [div_eq_mul_inv, inv_pow]; ring
-      _ = ENNReal.ofReal (2 * R ^ 2 * d) * ∫⁻ ξ in (ball (0 : ℂ) R₂)ᶜ, ENNReal.ofReal (‖ξ‖⁻¹ ^ 3) :=
-          lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-      _ ≤ ENNReal.ofReal (2 * R ^ 2 * d) * ENNReal.ofReal (2 * Real.pi * R₂⁻¹) := by
-          gcongr; exact lintegral_compl_ball_inv_norm_cube_le (by linarith)
-      _ ≤ ENNReal.ofReal (2 * Real.pi * R * d) := by
-          rw [← ENNReal.ofReal_mul (by positivity)]
-          apply ENNReal.ofReal_le_ofReal
-          have hle : 2 * R ^ 2 * R₂⁻¹ ≤ R := by
-            rw [mul_inv_le_iff₀ (by linarith)]
-            nlinarith [show 2 * R ≤ R₂ by simp only [R₂]; linarith]
-          calc (2 * R ^ 2 * d) * (2 * Real.pi * R₂⁻¹)
-              = 2 * Real.pi * (2 * R ^ 2 * R₂⁻¹) * d := by ring
-            _ ≤ 2 * Real.pi * R * d := by gcongr
-  have hnear : ∫⁻ ξ in ball (0 : ℂ) R₂, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤
-      ENNReal.ofReal ((Real.pi * R₂ ^ 2 * (1 + R) + 120 * Real.pi * R +
-        4 * Real.pi * (R₂ + R)) * d) := by
-    have hpt_ae : ∀ᵐ ξ ∂(volume.restrict (ball (0 : ℂ) R₂)),
-        ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| ≤
-          ENNReal.ofReal ((1 + R) * d) +
-            ((ball z (2 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ +
-             (ball w (3 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ +
-             ENNReal.ofReal (2 * d) *
-               (ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹) ξ) := by
-      have h0zw : ({0, z, w} : Set ℂ)ᶜ ∈ ae volume := by
-        rw [mem_ae_iff, compl_compl]
-        exact (Set.toFinite ({0, z, w} : Set ℂ)).measure_zero volume
-      filter_upwards [ae_restrict_mem measurableSet_ball, ae_restrict_of_ae h0zw] with ξ hξ hne
-      have hξ0 : ξ ≠ 0 := fun h ↦ hne (by simp [h])
-      have hξz : ξ ≠ z := fun h ↦ hne (by simp [h])
-      have hξw : ξ ≠ w := fun h ↦ hne (by simp [h])
-      have hsub : phiKernel z ξ - phiKernel w ξ =
-          (Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖) +
-            if 1 ≤ ‖ξ‖ then ((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re
-            else 0 := by
-        unfold phiKernel
-        have hz_eq : Real.log ‖1 - z / ξ‖ = Real.log ‖ξ - z‖ - Real.log ‖ξ‖ := by
-          have : 1 - z / ξ = (ξ - z) / ξ := by field_simp [hξ0]
-          rw [this, norm_div, Real.log_div (norm_pos_iff.mpr (sub_ne_zero.mpr hξz)).ne'
-            (norm_pos_iff.mpr hξ0).ne']
-        have hw_eq : Real.log ‖1 - w / ξ‖ = Real.log ‖ξ - w‖ - Real.log ‖ξ‖ := by
-          have : 1 - w / ξ = (ξ - w) / ξ := by field_simp [hξ0]
-          rw [this, norm_div, Real.log_div (norm_pos_iff.mpr (sub_ne_zero.mpr hξw)).ne'
-            (norm_pos_iff.mpr hξ0).ne']
-        split_ifs with h1
-        · rw [hz_eq, hw_eq]
-          have : (z / ξ + (1 / 2 : ℂ) * (z / ξ) ^ 2).re -
-              (w / ξ + (1 / 2 : ℂ) * (w / ξ) ^ 2).re =
-              ((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re := by
-            rw [← Complex.sub_re]; congr 1; ring
-          linarith
-        · rw [hz_eq, hw_eq]; ring
-      have hpoly : |if 1 ≤ ‖ξ‖ then ((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re
-          else 0| ≤ (1 + R) * d := by
-        split_ifs with h1
-        · have hzR : ‖z‖ ≤ R := by simpa [mem_closedBall, dist_zero_right] using hz
-          have hwR : ‖w‖ ≤ R := by simpa [mem_closedBall, dist_zero_right] using hw
-          calc |((z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)).re|
-              ≤ ‖(z - w) / ξ + (1 / 2 : ℂ) * ((z ^ 2 - w ^ 2) / ξ ^ 2)‖ :=
-                Complex.abs_re_le_norm _
-            _ ≤ ‖(z - w) / ξ‖ + ‖(1 / 2 : ℂ) * ((z - w) * (z + w) / ξ ^ 2)‖ := by
-                have : z ^ 2 - w ^ 2 = (z - w) * (z + w) := by ring
-                rw [this]; exact norm_add_le _ _
-            _ = ‖z - w‖ / ‖ξ‖ + (1 / 2 : ℝ) * (‖z - w‖ * ‖z + w‖ / ‖ξ‖ ^ 2) := by
-                simp only [norm_mul, norm_div, norm_pow]; norm_num
-            _ ≤ d / 1 + (1 / 2 : ℝ) * (d * (R + R) / 1 ^ 2) := by
-                have hzw' : ‖z - w‖ = d := (dist_eq_norm z w).symm
-                rw [hzw']; gcongr
-                exact (norm_add_le z w).trans (add_le_add hzR hwR)
-            _ = (1 + R) * d := by ring
-        · simp only [abs_zero]; positivity
-      have hlog : ENNReal.ofReal |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| ≤
-          (ball z (2 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ +
-            (ball w (3 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ +
-            ENNReal.ofReal (2 * d) *
-              (ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹) ξ := by
-        have hnz : 0 < ‖ξ - z‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hξz)
-        have hnw : 0 < ‖ξ - w‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hξw)
-        by_cases hm : ξ ∈ ball z (2 * d)
-        · have hmw : ξ ∈ ball w (3 * d) := by
-            rw [mem_ball] at hm ⊢; have htri := dist_triangle ξ z w; linarith
-          have hlog_div : Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖ =
-              Real.log (‖ξ - z‖ / d) - Real.log (‖ξ - w‖ / d) := by
-            rw [Real.log_div hnz.ne' hd.ne', Real.log_div hnw.ne' hd.ne']; ring
-          have hle_abs : |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| ≤
-              |Real.log (‖ξ - z‖ / d)| + |Real.log (‖ξ - w‖ / d)| := by
-            rw [hlog_div]; exact abs_sub _ _
-          rw [indicator_of_mem hm, indicator_of_mem hmw]
-          calc ENNReal.ofReal |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖|
-              ≤ ENNReal.ofReal (|Real.log (‖ξ - z‖ / d)| + |Real.log (‖ξ - w‖ / d)|) :=
-                ENNReal.ofReal_le_ofReal hle_abs
-            _ = ENNReal.ofReal |Real.log (‖ξ - z‖ / d)| +
-                  ENNReal.ofReal |Real.log (‖ξ - w‖ / d)| :=
-                ENNReal.ofReal_add (abs_nonneg _) (abs_nonneg _)
-            _ ≤ _ := le_add_right le_rfl
-        · have hmR : ξ ∈ ball z (R₂ + R) := by
-            rw [mem_ball, dist_zero_right] at hξ
-            rw [mem_ball, dist_eq_norm]
-            have hzR : ‖z‖ ≤ R := by simpa [mem_closedBall, dist_zero_right] using hz
-            calc ‖ξ - z‖ ≤ ‖ξ‖ + ‖z‖ := norm_sub_le ξ z
-              _ < R₂ + R := by linarith
-          have h2d : 2 * d ≤ ‖ξ - z‖ := by simpa [mem_ball, dist_eq_norm, not_lt] using hm
-          have hmin : (1 / 2 : ℝ) * ‖ξ - z‖ ≤ min ‖ξ - z‖ ‖ξ - w‖ := by
-            refine le_min (by linarith) ?_
-            have := norm_sub_le_norm_sub_add_norm_sub ξ w z
-            rw [norm_sub_rev w z, ← dist_eq_norm z w] at this; linarith
-          have hdiff : |‖ξ - z‖ - ‖ξ - w‖| ≤ d := by
-            refine (abs_norm_sub_norm_le (ξ - z) (ξ - w)).trans_eq ?_
-            rw [sub_sub_sub_cancel_left, norm_sub_rev, ← dist_eq_norm]
-          have hlog_le : |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| ≤ 2 * d * ‖ξ - z‖⁻¹ := by
-            calc |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖|
-                ≤ |‖ξ - z‖ - ‖ξ - w‖| / min ‖ξ - z‖ ‖ξ - w‖ := abs_log_sub_log_le hnz hnw
-              _ ≤ d / ((1 / 2 : ℝ) * ‖ξ - z‖) := by gcongr
-              _ = 2 * d * ‖ξ - z‖⁻¹ := by field_simp
-          rw [indicator_of_mem hmR, ← ENNReal.ofReal_mul (by positivity)]
-          exact (ENNReal.ofReal_le_ofReal hlog_le).trans (le_add_left le_rfl)
-      calc ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ|
-          ≤ ENNReal.ofReal ((1 + R) * d + |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖|) := by
-            apply ENNReal.ofReal_le_ofReal
-            rw [hsub, add_comm]
-            exact (abs_add_le _ _).trans (add_le_add_left hpoly _)
-        _ = ENNReal.ofReal ((1 + R) * d) + ENNReal.ofReal |Real.log ‖ξ - z‖ - Real.log ‖ξ - w‖| :=
-            ENNReal.ofReal_add (by positivity) (abs_nonneg _)
-        _ ≤ _ := add_le_add le_rfl hlog
-    have hm_ind1 : Measurable ((ball z (2 * d)).indicator
-        (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|)) :=
-      (ENNReal.measurable_ofReal.comp ((continuous_abs (G := ℝ)).measurable.comp
-        (Real.measurable_log.comp
-          ((continuous_norm.measurable.comp (measurable_id.sub_const z)).div_const d)))).indicator
-        measurableSet_ball
-    have hm_ind2 : Measurable ((ball w (3 * d)).indicator
-        (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|)) :=
-      (ENNReal.measurable_ofReal.comp ((continuous_abs (G := ℝ)).measurable.comp
-        (Real.measurable_log.comp
-          ((continuous_norm.measurable.comp (measurable_id.sub_const w)).div_const d)))).indicator
-        measurableSet_ball
-    have hm_ind3' : Measurable ((ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹)) :=
-      (ENNReal.measurable_ofReal.comp
-        (continuous_norm.measurable.comp (measurable_id.sub_const z)).inv).indicator
-        measurableSet_ball
-    have hm12 : Measurable (fun ξ ↦
-        (ball z (2 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ +
-          (ball w (3 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ) :=
-      hm_ind1.add hm_ind2
-    have hterm0 : ∫⁻ _ in ball (0 : ℂ) R₂, ENNReal.ofReal ((1 + R) * d) =
-        ENNReal.ofReal (Real.pi * R₂ ^ 2 * (1 + R) * d) := by
-      rw [setLIntegral_const, BOC.volume_ball_complex (0 : ℂ) (by linarith),
-        ← ENNReal.ofReal_mul (by positivity), mul_comm (Real.pi * R₂ ^ 2)]
-      ring_nf
-    have hterm1 : ∫⁻ ξ in ball (0 : ℂ) R₂, (ball z (2 * d)).indicator
-        (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ ≤
-        ENNReal.ofReal (24 * Real.pi * d ^ 2) := by
-      calc ∫⁻ ξ in ball (0 : ℂ) R₂, (ball z (2 * d)).indicator
-            (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ
-          ≤ ∫⁻ ξ, (ball z (2 * d)).indicator
-              (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ :=
-            setLIntegral_le_lintegral (μ := volume) _ _
-        _ = ∫⁻ ξ in ball z (2 * d), ENNReal.ofReal |Real.log (‖ξ - z‖ / d)| :=
-            lintegral_indicator (μ := volume) measurableSet_ball _
-        _ ≤ ENNReal.ofReal (12 * Real.pi * 2 * d ^ 2) :=
-            lintegral_ball_abs_log_div_le z hd (by norm_num)
-        _ = ENNReal.ofReal (24 * Real.pi * d ^ 2) := by ring_nf
-    have hterm2 : ∫⁻ ξ in ball (0 : ℂ) R₂, (ball w (3 * d)).indicator
-        (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ ≤
-        ENNReal.ofReal (36 * Real.pi * d ^ 2) := by
-      calc ∫⁻ ξ in ball (0 : ℂ) R₂, (ball w (3 * d)).indicator
-            (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ
-          ≤ ∫⁻ ξ, (ball w (3 * d)).indicator
-              (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ :=
-            setLIntegral_le_lintegral (μ := volume) _ _
-        _ = ∫⁻ ξ in ball w (3 * d), ENNReal.ofReal |Real.log (‖ξ - w‖ / d)| :=
-            lintegral_indicator (μ := volume) measurableSet_ball _
-        _ ≤ ENNReal.ofReal (12 * Real.pi * 3 * d ^ 2) :=
-            lintegral_ball_abs_log_div_le w hd (by norm_num)
-        _ = ENNReal.ofReal (36 * Real.pi * d ^ 2) := by ring_nf
-    have hterm3 : ENNReal.ofReal (2 * d) * ∫⁻ ξ in ball (0 : ℂ) R₂,
-        (ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹) ξ ≤
-        ENNReal.ofReal (4 * Real.pi * (R₂ + R) * d) := by
-      calc ENNReal.ofReal (2 * d) * ∫⁻ ξ in ball (0 : ℂ) R₂,
-            (ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹) ξ
-          ≤ ENNReal.ofReal (2 * d) * ∫⁻ ξ,
-              (ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹) ξ :=
-            mul_le_mul_of_nonneg_left (setLIntegral_le_lintegral (μ := volume) _ _) zero_le
-        _ = ENNReal.ofReal (2 * d) * ∫⁻ ξ in ball z (R₂ + R), ENNReal.ofReal ‖ξ - z‖⁻¹ := by
-            rw [lintegral_indicator (μ := volume) measurableSet_ball _]
-        _ = ENNReal.ofReal (2 * d) * ENNReal.ofReal (2 * Real.pi * (R₂ + R)) := by
-            rw [BOC.lintegral_inv_norm_sub_ball z (R₂ + R)]
-        _ = ENNReal.ofReal (4 * Real.pi * (R₂ + R) * d) := by
-            rw [← ENNReal.ofReal_mul (by positivity)]; ring_nf
-    calc ∫⁻ ξ in ball (0 : ℂ) R₂, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ|
-        ≤ ∫⁻ ξ in ball (0 : ℂ) R₂, (ENNReal.ofReal ((1 + R) * d) +
-            ((ball z (2 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ +
-             (ball w (3 * d)).indicator (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ +
-             ENNReal.ofReal (2 * d) *
-               (ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹) ξ)) :=
-          lintegral_mono_ae hpt_ae
-      _ = (∫⁻ _ in ball (0 : ℂ) R₂, ENNReal.ofReal ((1 + R) * d)) +
-            ((∫⁻ ξ in ball (0 : ℂ) R₂, (ball z (2 * d)).indicator
-              (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - z‖ / d)|) ξ) +
-             (∫⁻ ξ in ball (0 : ℂ) R₂, (ball w (3 * d)).indicator
-              (fun ξ ↦ ENNReal.ofReal |Real.log (‖ξ - w‖ / d)|) ξ) +
-             (ENNReal.ofReal (2 * d) * ∫⁻ ξ in ball (0 : ℂ) R₂,
-              (ball z (R₂ + R)).indicator (fun ξ ↦ ENNReal.ofReal ‖ξ - z‖⁻¹) ξ)) := by
-          rw [lintegral_add_left measurable_const, lintegral_add_left hm12,
-            lintegral_add_left hm_ind1, lintegral_const_mul _ hm_ind3']
-      _ ≤ ENNReal.ofReal (Real.pi * R₂ ^ 2 * (1 + R) * d) +
-            (ENNReal.ofReal (24 * Real.pi * d ^ 2) + ENNReal.ofReal (36 * Real.pi * d ^ 2) +
-              ENNReal.ofReal (4 * Real.pi * (R₂ + R) * d)) := by
-          rw [hterm0]; gcongr
-      _ = ENNReal.ofReal (Real.pi * R₂ ^ 2 * (1 + R) * d +
-            (24 * Real.pi * d ^ 2 + 36 * Real.pi * d ^ 2 + 4 * Real.pi * (R₂ + R) * d)) := by
-          rw [← ENNReal.ofReal_add (by positivity) (by positivity),
-            ← ENNReal.ofReal_add (by positivity) (by positivity),
-            ← ENNReal.ofReal_add (by positivity) (by positivity)]
-      _ ≤ ENNReal.ofReal ((Real.pi * R₂ ^ 2 * (1 + R) + 120 * Real.pi * R +
-            4 * Real.pi * (R₂ + R)) * d) := by
-          apply ENNReal.ofReal_le_ofReal
-          have hd2 : d ^ 2 ≤ 2 * R * d := by rw [sq]; gcongr
-          nlinarith [Real.pi_pos]
   have htot : ENNReal.ofReal |∫ ξ, (phiKernel z ξ - phiKernel w ξ) ∂(translateMeasure μ ζ)| ≤
-      ENNReal.ofReal (M * (C * d)) := by
+      ENNReal.ofReal (M * (equicontConst R * dist z w)) := by
     calc ENNReal.ofReal |∫ ξ, (phiKernel z ξ - phiKernel w ξ) ∂(translateMeasure μ ζ)|
         = ‖∫ ξ, (phiKernel z ξ - phiKernel w ξ) ∂(translateMeasure μ ζ)‖ₑ :=
           (Real.eNorm_eq_ofReal_abs _).symm
@@ -1043,22 +1076,15 @@ lemma phiTrans_equicontinuous_aux {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : �
           lintegral_mono' (translateMeasure_le_smul hφ ζ) le_rfl
       _ = ENNReal.ofReal M * ∫⁻ ξ, ENNReal.ofReal |phiKernel z ξ - phiKernel w ξ| := by
           rw [lintegral_smul_measure, smul_eq_mul]
-      _ ≤ ENNReal.ofReal M * (ENNReal.ofReal ((Real.pi * R₂ ^ 2 * (1 + R) + 120 * Real.pi * R +
-            4 * Real.pi * (R₂ + R)) * d) + ENNReal.ofReal (2 * Real.pi * R * d)) := by
-          refine mul_le_mul_of_nonneg_left ?_ zero_le
-          have huniv : (univ : Set ℂ) = ball (0 : ℂ) R₂ ∪ (ball (0 : ℂ) R₂)ᶜ :=
-            (union_compl_self _).symm
-          rw [← setLIntegral_univ, huniv]
-          exact (lintegral_union_le _ _ _).trans (add_le_add hnear hfar)
-      _ = ENNReal.ofReal (M * (C * d)) := by
-          rw [← ENNReal.ofReal_add (by positivity) (by positivity),
-            ← ENNReal.ofReal_mul hM]
-          congr 2; simp only [C]; ring
+      _ ≤ ENNReal.ofReal M * ENNReal.ofReal (equicontConst R * dist z w) :=
+          mul_le_mul_of_nonneg_left (lintegral_phiKernel_sub_le hR hz hw hzw) zero_le
+      _ = ENNReal.ofReal (M * (equicontConst R * dist z w)) := (ENNReal.ofReal_mul hM).symm
   have habs := (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp htot
   calc |phiTrans μ ζ z - phiTrans μ ζ w|
-      = (2 / Real.pi) * |∫ ξ, (phiKernel z ξ - phiKernel w ξ) ∂(translateMeasure μ ζ)| := hdiff_int
-    _ ≤ (2 / Real.pi) * (M * (C * d)) := by gcongr
-    _ = (2 * M / Real.pi) * C * dist z w := by ring
+      = (2 / Real.pi) * |∫ ξ, (phiKernel z ξ - phiKernel w ξ) ∂(translateMeasure μ ζ)| :=
+        hdiff_int
+    _ ≤ (2 / Real.pi) * (M * (equicontConst R * dist z w)) := by gcongr
+    _ = (2 * M / Real.pi) * equicontConst R * dist z w := by ring
 
 lemma continuous_phiTrans {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) (ζ : ℂ) : Continuous (phiTrans μ ζ) := by

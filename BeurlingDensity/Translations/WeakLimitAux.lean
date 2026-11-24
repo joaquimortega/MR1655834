@@ -13,18 +13,21 @@ noncomputable section
 
 namespace BD
 
-lemma exists_smooth_compact_nonneg_L1_close {f : ℂ → ℝ} (hf : Integrable f volume)
+/-! ### Approximation by smooth compactly supported functions -/
+
+/-- An integrable nonnegative `f` is `L¹`-approximated by a continuous compactly supported
+nonnegative function. -/
+lemma exists_continuous_compact_nonneg_L1_close {f : ℂ → ℝ} (hf : Integrable f volume)
     (hf0 : ∀ z, 0 ≤ f z) {ε : ℝ} (hε : 0 < ε) :
-    ∃ χ : ℂ → ℝ, ContDiff ℝ (⊤ : ℕ∞) χ ∧ HasCompactSupport χ ∧ (∀ z, 0 ≤ χ z) ∧
-      ∫ z, |f z - χ z| < ε := by
-  have hε2 : ENNReal.ofReal (ε / 2) ≠ 0 := (ENNReal.ofReal_pos.mpr (half_pos hε)).ne'
+    ∃ g : ℂ → ℝ, Continuous g ∧ HasCompactSupport g ∧ (∀ z, 0 ≤ g z) ∧ ∫ z, |f z - g z| ≤ ε := by
+  have hε2 : ENNReal.ofReal ε ≠ 0 := (ENNReal.ofReal_pos.mpr hε).ne'
   obtain ⟨g, hgc, hg_norm, hg_cont, _⟩ :=
     (memLp_one_iff_integrable.mpr hf).exists_hasCompactSupport_eLpNorm_sub_le
       (by simp : (1 : ℝ≥0∞) ≠ ∞) hε2
   have hfg_int : Integrable (fun z ↦ f z - g z) volume :=
     hf.sub (hg_cont.integrable_of_hasCompactSupport hgc)
-  have hfg_le : ∫ z, |f z - g z| ≤ ε / 2 := by
-    have h_en : ENNReal.ofReal (∫ z, |f z - g z|) ≤ ENNReal.ofReal (ε / 2) := by
+  have hfg_le : ∫ z, |f z - g z| ≤ ε := by
+    have h_en : ENNReal.ofReal (∫ z, |f z - g z|) ≤ ENNReal.ofReal ε := by
       calc ENNReal.ofReal (∫ z, |f z - g z|)
           = ∫⁻ z, ENNReal.ofReal |f z - g z| :=
             ofReal_integral_eq_lintegral_ofReal hfg_int.abs (ae_of_all _ fun _ ↦ abs_nonneg _)
@@ -32,136 +35,158 @@ lemma exists_smooth_compact_nonneg_L1_close {f : ℂ → ℝ} (hf : Integrable f
             refine lintegral_congr fun z ↦ (Real.eNorm_eq_ofReal_abs _).symm
         _ = eLpNorm (f - g) 1 volume :=
             (eLpNorm_one_eq_lintegral_eNorm hfg_int.aestronglyMeasurable).symm
-        _ ≤ ENNReal.ofReal (ε / 2) := hg_norm
-    exact (ENNReal.ofReal_le_ofReal_iff (half_pos hε).le).mp h_en
-  let gp : ℂ → ℝ := fun z ↦ max (g z) 0
-  have hgp_cont : Continuous gp := hg_cont.max continuous_const
-  have hgp_cs : HasCompactSupport gp := by
+        _ ≤ ENNReal.ofReal ε := hg_norm
+    exact (ENNReal.ofReal_le_ofReal_iff hε.le).mp h_en
+  have hgp_cont : Continuous fun z ↦ max (g z) 0 := hg_cont.max continuous_const
+  have hgp_cs : HasCompactSupport fun z ↦ max (g z) 0 := by
     refine HasCompactSupport.of_support_subset_isCompact hgc.isCompact fun z hz ↦ ?_
     by_contra hnt
     have hgz : g z = 0 := image_eq_zero_of_notMem_tsupport hnt
-    exact hz (by simp [gp, hgz])
-  have hgp_nn : ∀ z, 0 ≤ gp z := fun z ↦ le_max_right _ _
-  have hfgp_int : Integrable (fun z ↦ |f z - gp z|) volume :=
-    (hf.sub (hgp_cont.integrable_of_hasCompactSupport hgp_cs)).abs
-  have hfgp_le : ∫ z, |f z - gp z| ≤ ε / 2 := by
-    refine (integral_mono hfgp_int hfg_int.abs fun z ↦ ?_).trans hfg_le
-    by_cases hgz : 0 ≤ g z
-    · simp [gp, max_eq_left hgz]
-    · push Not at hgz
-      simp only [gp, max_eq_right hgz.le, sub_zero, abs_of_nonneg (hf0 z)]
-      rw [abs_of_nonneg (by linarith [hf0 z])]
-      linarith
-  obtain ⟨R, hR⟩ := hgp_cs.isCompact.isBounded.subset_closedBall (0 : ℂ)
-  set R' : ℝ := max R 0 + 1
-  have hR_sub : tsupport gp ⊆ closedBall (0 : ℂ) R' :=
-    hR.trans (closedBall_subset_closedBall (le_trans (le_max_left R 0) (by linarith)))
-  let M_vol : ℝ := Real.pi * (R' + 1) ^ 2 + 1
-  have hM_vol : 0 < M_vol := by positivity
-  let τ : ℝ := (ε / 4) / M_vol
-  have hτ : 0 < τ := div_pos (by linarith) hM_vol
-  have huc := hgp_cs.uniformContinuous_of_continuous hgp_cont
-  obtain ⟨δ₀, hδ₀, hδ₀_uc⟩ := Metric.uniformContinuous_iff.mp huc τ hτ
-  let δ : ℝ := min 1 (δ₀ / 2)
-  have hδ1 : δ ≤ 1 := min_le_left _ _
-  have hδ_lt : δ < δ₀ := (min_le_right _ _).trans_lt (half_lt_self hδ₀)
+    exact hz (by simp [hgz])
+  refine ⟨fun z ↦ max (g z) 0, hgp_cont, hgp_cs, fun z ↦ le_max_right _ _, ?_⟩
+  refine (integral_mono (hf.sub (hgp_cont.integrable_of_hasCompactSupport hgp_cs)).abs
+    hfg_int.abs fun z ↦ ?_).trans hfg_le
+  change |f z - max (g z) 0| ≤ |f z - g z|
+  by_cases hgz : 0 ≤ g z
+  · simp [max_eq_left hgz]
+  · push Not at hgz
+    simp only [max_eq_right hgz.le, sub_zero, abs_of_nonneg (hf0 z)]
+    rw [abs_of_nonneg (by linarith [hf0 z])]
+    linarith
+
+/-- A smooth compactly supported nonnegative mollifier of integral one vanishing outside
+`B(0, δ)`. -/
+lemma exists_mollifier {δ : ℝ} (hδ : 0 < δ) :
+    ∃ η : ℂ → ℝ, ContDiff ℝ (⊤ : ℕ∞) η ∧ HasCompactSupport η ∧ (∀ u, 0 ≤ η u) ∧
+      ∫ u, η u = 1 ∧ ∀ u, δ ≤ ‖u‖ → η u = 0 := by
   have ha : 0 < (δ / 2) ^ 2 := by positivity
   have hab : (δ / 2) ^ 2 < δ ^ 2 := by nlinarith
-  set η : ℂ → ℝ := BOC.kernel ((δ / 2) ^ 2) (δ ^ 2)
-  have hη_cd : ContDiff ℝ (⊤ : ℕ∞) η := BOC.contDiff_kernel _ _
-  have hη_cs : HasCompactSupport η := hasCompactSupport_kernel hab
-  have hη_nn : ∀ u, 0 ≤ η u := BOC.kernel_nonneg ha hab
-  have hη_int1 : ∫ u, η u = 1 := BOC.integral_kernel ha hab
-  let χ : ℂ → ℝ := fun z ↦ ∫ w, gp w * η (z - w)
-  have hχ_eq : χ = MeasureTheory.convolution gp η (ContinuousLinearMap.lsmul ℝ ℝ) volume := by
-    ext z; simp [χ, MeasureTheory.convolution]
-  have hχ_cd : ContDiff ℝ (⊤ : ℕ∞) χ := by
-    rw [hχ_eq]
+  exact ⟨BOC.kernel ((δ / 2) ^ 2) (δ ^ 2), BOC.contDiff_kernel _ _, hasCompactSupport_kernel hab,
+    BOC.kernel_nonneg ha hab, BOC.integral_kernel ha hab,
+    fun u hu ↦ BOC.kernel_eq_zero hab (by gcongr)⟩
+
+/-- Mollification error: if `g` oscillates by at most `τ` at scale `δ`, then
+`|g z - ∫ g(w) η(z - w) dw| ≤ τ`. -/
+lemma abs_sub_integral_mul_le {g η : ℂ → ℝ} (hg : Continuous g) (hη : Continuous η)
+    (hη_cs : HasCompactSupport η) (hη_nn : ∀ u, 0 ≤ η u) (hη_int : ∫ u, η u = 1) {δ τ : ℝ}
+    (hηδ : ∀ u, δ ≤ ‖u‖ → η u = 0) (hgτ : ∀ z w, dist z w < δ → |g z - g w| ≤ τ) (z : ℂ) :
+    |g z - ∫ w, g w * η (z - w)| ≤ τ := by
+  have hη_int_z : ∫ w, η (z - w) = 1 := by rw [integral_sub_left_eq_self η volume z, hη_int]
+  have hcs : HasCompactSupport fun w ↦ η (z - w) := hasCompactSupport_sub_left hη_cs z
+  have hη_cont : Continuous fun w ↦ η (z - w) := hη.comp (continuous_const.sub continuous_id)
+  have h_int_p : Integrable (fun w ↦ g w * η (z - w)) volume :=
+    (hg.mul hη_cont).integrable_of_hasCompactSupport hcs.mul_left
+  have h_int_c : Integrable (fun w ↦ g z * η (z - w)) volume :=
+    (continuous_const.mul hη_cont).integrable_of_hasCompactSupport hcs.mul_left
+  have hτ_int : Integrable (fun w ↦ τ * η (z - w)) volume :=
+    (continuous_const.mul hη_cont).integrable_of_hasCompactSupport hcs.mul_left
+  have hdiff : g z - ∫ w, g w * η (z - w) = ∫ w, (g z - g w) * η (z - w) := by
+    conv_lhs => rw [← mul_one (g z), ← hη_int_z, ← integral_const_mul]
+    rw [← integral_sub h_int_c h_int_p]
+    congr 1; ext w; ring
+  rw [hdiff]
+  calc |∫ w, (g z - g w) * η (z - w)|
+      ≤ ∫ w, |(g z - g w) * η (z - w)| := abs_integral_le_integral_abs
+    _ ≤ ∫ w, τ * η (z - w) := by
+        refine integral_mono (by simpa [sub_mul] using (h_int_c.sub h_int_p).abs) hτ_int fun w ↦ ?_
+        rw [abs_mul, abs_of_nonneg (hη_nn _)]
+        by_cases hw : dist z w < δ
+        · exact mul_le_mul_of_nonneg_right (hgτ z w hw) (hη_nn _)
+        · rw [not_lt, dist_eq_norm] at hw
+          simp [hηδ _ hw]
+    _ = τ := by rw [integral_const_mul, hη_int_z, mul_one]
+
+/-- The mollification of `g` vanishes at distance `≥ 1` from the support of `g`. -/
+lemma integral_mul_eq_zero_of_far {g η : ℂ → ℝ} {R δ : ℝ} (hδ : δ ≤ 1)
+    (hgR : ∀ w, g w ≠ 0 → ‖w‖ ≤ R) (hηδ : ∀ u, δ ≤ ‖u‖ → η u = 0) {z : ℂ} (hz : R + 1 ≤ ‖z‖) :
+    ∫ w, g w * η (z - w) = 0 := by
+  have hzw : ∀ w, g w * η (z - w) = 0 := fun w ↦ by
+    by_cases hw : g w = 0
+    · simp [hw]
+    · have hnorm : δ ≤ ‖z - w‖ := by
+        have htri : ‖z‖ ≤ ‖z - w‖ + ‖w‖ := norm_le_norm_sub_add z w
+        linarith [hgR w hw]
+      simp [hηδ _ hnorm]
+  simp [hzw]
+
+/-- A continuous compactly supported nonnegative function is `L¹`-approximated by a smooth
+compactly supported nonnegative function (mollification). -/
+lemma exists_smooth_compact_nonneg_close_of_continuous {g : ℂ → ℝ} (hg : Continuous g)
+    (hgc : HasCompactSupport g) (hg0 : ∀ z, 0 ≤ g z) {ε : ℝ} (hε : 0 < ε) :
+    ∃ χ : ℂ → ℝ, ContDiff ℝ (⊤ : ℕ∞) χ ∧ HasCompactSupport χ ∧ (∀ z, 0 ≤ χ z) ∧
+      ∫ z, |g z - χ z| < ε := by
+  obtain ⟨R, hR⟩ := hgc.isCompact.isBounded.subset_closedBall (0 : ℂ)
+  set R' : ℝ := max R 0
+  have hgR : ∀ w, g w ≠ 0 → ‖w‖ ≤ R' := fun w hw ↦ by
+    have := mem_closedBall_zero_iff.mp (hR (subset_tsupport g (Function.mem_support.mpr hw)))
+    exact this.trans (le_max_left R 0)
+  have hM_vol : 0 < Real.pi * (R' + 1) ^ 2 + 1 := by positivity
+  set τ : ℝ := (ε / 2) / (Real.pi * (R' + 1) ^ 2 + 1)
+  have hτ : 0 < τ := div_pos (by linarith) hM_vol
+  obtain ⟨δ₀, hδ₀, hδ₀_uc⟩ := Metric.uniformContinuous_iff.mp
+    (hgc.uniformContinuous_of_continuous hg) τ hτ
+  obtain ⟨η, hη_cd, hη_cs, hη_nn, hη_int1, hηδ⟩ :=
+    exists_mollifier (lt_min one_pos (half_pos hδ₀))
+  have hδ1 : min 1 (δ₀ / 2) ≤ 1 := min_le_left _ _
+  have hδ_lt : min 1 (δ₀ / 2) < δ₀ := (min_le_right _ _).trans_lt (half_lt_self hδ₀)
+  have hpt : ∀ z, |g z - ∫ w, g w * η (z - w)| ≤ τ := fun z ↦
+    abs_sub_integral_mul_le hg hη_cd.continuous hη_cs hη_nn hη_int1 hηδ
+      (fun z w hzw ↦ by simpa [Real.dist_eq] using (hδ₀_uc (hzw.trans hδ_lt)).le) z
+  have hχ_cd : ContDiff ℝ (⊤ : ℕ∞) fun z ↦ ∫ w, g w * η (z - w) := by
+    have : (fun z ↦ ∫ w, g w * η (z - w)) =
+        MeasureTheory.convolution g η (ContinuousLinearMap.lsmul ℝ ℝ) volume := by
+      ext z; simp [MeasureTheory.convolution]
+    rw [this]
     exact hη_cs.contDiff_convolution_right (n := (⊤ : ℕ∞)) (ContinuousLinearMap.lsmul ℝ ℝ)
-      hgp_cont.locallyIntegrable hη_cd
-  have hχ_zero : ∀ z, z ∉ ball (0 : ℂ) (R' + 1) → χ z = 0 := fun z hz ↦ by
-    rw [mem_ball, dist_zero_right, not_lt] at hz
-    have hzw : ∀ w, gp w * η (z - w) = 0 := fun w ↦ by
-      by_cases hw : w ∈ tsupport gp
-      · have hwR : ‖w‖ ≤ R' := by simpa [mem_closedBall, dist_zero_right] using hR_sub hw
-        have hnorm : δ ≤ ‖z - w‖ := by
-          have htri : ‖z‖ ≤ ‖z - w‖ + ‖w‖ := norm_le_norm_sub_add z w
-          linarith
-        have hη0 : η (z - w) = 0 := BOC.kernel_eq_zero hab (by gcongr)
-        simp [hη0]
-      · simp [image_eq_zero_of_notMem_tsupport hw]
-    simp [χ, hzw]
-  have hχ_cs : HasCompactSupport χ :=
+      hg.locallyIntegrable hη_cd
+  have hχ_zero : ∀ z, z ∉ ball (0 : ℂ) (R' + 1) → ∫ w, g w * η (z - w) = 0 := fun z hz ↦
+    integral_mul_eq_zero_of_far hδ1 hgR hηδ (by simpa [mem_ball, dist_zero_right] using hz)
+  have hχ_cs : HasCompactSupport fun z ↦ ∫ w, g w * η (z - w) :=
     HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall (0 : ℂ) (R' + 1))
       fun z hz ↦ by
         by_contra hnb
         exact hz (hχ_zero z fun hb ↦ hnb (ball_subset_closedBall hb))
-  have hχ_nn : ∀ z, 0 ≤ χ z := fun z ↦ integral_nonneg fun w ↦ mul_nonneg (hgp_nn w) (hη_nn _)
-  have hgp_zero : ∀ z, z ∉ ball (0 : ℂ) (R' + 1) → gp z = 0 := fun z hz ↦ by
-    apply image_eq_zero_of_notMem_tsupport
-    intro hmem
-    exact hz (closedBall_subset_ball (by linarith : R' < R' + 1) (hR_sub hmem))
-  have hη_int_z : ∀ z : ℂ, ∫ w, η (z - w) = 1 := fun z ↦ by
-    have heq : (fun w ↦ η (z - w)) = fun w ↦ η (w - z) := by
-      ext w; simp [η, BOC.kernel, norm_sub_rev]
-    rw [heq, integral_sub_right_eq_self η z, hη_int1]
-  have h_pt : ∀ z, |gp z - χ z| ≤ (ball (0 : ℂ) (R' + 1)).indicator (fun _ ↦ τ) z := by
-    intro z
+  refine ⟨_, hχ_cd, hχ_cs, fun z ↦
+    integral_nonneg fun w ↦ mul_nonneg (hg0 w) (hη_nn _), ?_⟩
+  have h_pt : ∀ z, |g z - ∫ w, g w * η (z - w)| ≤
+      (ball (0 : ℂ) (R' + 1)).indicator (fun _ ↦ τ) z := fun z ↦ by
     by_cases hz : z ∈ ball (0 : ℂ) (R' + 1)
-    · rw [indicator_of_mem hz]
-      have h_int_p : Integrable (fun w ↦ gp w * η (z - w)) volume :=
-        (hgp_cont.mul (hη_cd.continuous.comp
-          (continuous_const.sub continuous_id))).integrable_of_hasCompactSupport
-          (hasCompactSupport_sub_left hη_cs z).mul_left
-      have h_int_c : Integrable (fun w ↦ gp z * η (z - w)) volume :=
-        (continuous_const.mul (hη_cd.continuous.comp
-          (continuous_const.sub continuous_id))).integrable_of_hasCompactSupport
-          (hasCompactSupport_sub_left hη_cs z).mul_left
-      have hdiff : gp z - χ z = ∫ w, (gp z - gp w) * η (z - w) := by
-        conv_lhs => rw [← mul_one (gp z), ← hη_int_z z, ← integral_const_mul]
-        rw [← integral_sub h_int_c h_int_p]
-        congr 1; ext w; ring
-      have hτ_int : Integrable (fun w ↦ τ * η (z - w)) volume :=
-        (continuous_const.mul (hη_cd.continuous.comp
-          (continuous_const.sub continuous_id))).integrable_of_hasCompactSupport
-          (hasCompactSupport_sub_left hη_cs z).mul_left
-      rw [hdiff]
-      calc |∫ w, (gp z - gp w) * η (z - w)|
-          ≤ ∫ w, |(gp z - gp w) * η (z - w)| := abs_integral_le_integral_abs
-        _ ≤ ∫ w, τ * η (z - w) := by
-            refine integral_mono (by simpa [sub_mul] using (h_int_c.sub h_int_p).abs)
-              hτ_int fun w ↦ ?_
-            rw [abs_mul, abs_of_nonneg (hη_nn _)]
-            by_cases hw : dist z w < δ
-            · exact mul_le_mul_of_nonneg_right (le_of_lt (hδ₀_uc (hw.trans hδ_lt))) (hη_nn _)
-            · rw [not_lt, dist_eq_norm] at hw
-              have hη0 : η (z - w) = 0 := BOC.kernel_eq_zero hab (by gcongr)
-              simp [hη0]
-        _ = τ := by rw [integral_const_mul, hη_int_z z, mul_one]
-    · rw [indicator_of_notMem hz, hgp_zero z hz, hχ_zero z hz, sub_self, abs_zero]
-  have hgpχ_int : Integrable (fun z ↦ |gp z - χ z|) volume :=
-    ((hgp_cont.sub hχ_cd.continuous).integrable_of_hasCompactSupport (hgp_cs.sub hχ_cs)).abs
+    · rw [indicator_of_mem hz]; exact hpt z
+    · have hgz : g z = 0 := by
+        by_contra hne
+        exact hz (mem_ball_zero_iff.mpr ((hgR z hne).trans_lt (by linarith)))
+      rw [indicator_of_notMem hz, hgz, hχ_zero z hz, sub_self, abs_zero]
+  have hgχ_int : Integrable (fun z ↦ |g z - ∫ w, g w * η (z - w)|) volume :=
+    ((hg.sub hχ_cd.continuous).integrable_of_hasCompactSupport (hgc.sub hχ_cs)).abs
   have hind_int : Integrable ((ball (0 : ℂ) (R' + 1)).indicator (fun _ ↦ τ)) volume :=
     (integrableOn_const (hs := measure_ball_lt_top.ne)).integrable_indicator measurableSet_ball
-  have hgpχ_le : ∫ z, |gp z - χ z| < ε / 2 := by
-    calc ∫ z, |gp z - χ z|
-        ≤ ∫ z, (ball (0 : ℂ) (R' + 1)).indicator (fun _ ↦ τ) z :=
-          integral_mono hgpχ_int hind_int h_pt
-      _ = (volume (ball (0 : ℂ) (R' + 1))).toReal * τ := by
-          rw [integral_indicator measurableSet_ball, setIntegral_const, smul_eq_mul, Measure.real]
-      _ = Real.pi * (R' + 1) ^ 2 * τ := by
-          rw [BOC.volume_ball_complex (0 : ℂ) (by positivity),
-            ENNReal.toReal_ofReal (by positivity)]
-      _ < M_vol * τ := by nlinarith [hτ]
-      _ = ε / 4 := by dsimp [τ]; field_simp [hM_vol.ne']
-      _ < ε / 2 := by linarith
-  have h_tri : Integrable (fun z ↦ |f z - gp z| + |gp z - χ z|) volume := hfgp_int.add hgpχ_int
+  calc ∫ z, |g z - ∫ w, g w * η (z - w)|
+      ≤ ∫ z, (ball (0 : ℂ) (R' + 1)).indicator (fun _ ↦ τ) z := integral_mono hgχ_int hind_int h_pt
+    _ = Real.pi * (R' + 1) ^ 2 * τ := by
+        rw [integral_indicator measurableSet_ball, setIntegral_const, smul_eq_mul, Measure.real,
+          BOC.volume_ball_complex (0 : ℂ) (by positivity), ENNReal.toReal_ofReal (by positivity)]
+    _ < (Real.pi * (R' + 1) ^ 2 + 1) * τ := by nlinarith [hτ]
+    _ = ε / 2 := by dsimp only [τ]; field_simp [hM_vol.ne']
+    _ < ε := by linarith
+
+lemma exists_smooth_compact_nonneg_L1_close {f : ℂ → ℝ} (hf : Integrable f volume)
+    (hf0 : ∀ z, 0 ≤ f z) {ε : ℝ} (hε : 0 < ε) :
+    ∃ χ : ℂ → ℝ, ContDiff ℝ (⊤ : ℕ∞) χ ∧ HasCompactSupport χ ∧ (∀ z, 0 ≤ χ z) ∧
+      ∫ z, |f z - χ z| < ε := by
+  obtain ⟨gp, hgp_cont, hgp_cs, hgp_nn, hfgp_le⟩ :=
+    exists_continuous_compact_nonneg_L1_close hf hf0 (half_pos hε)
+  obtain ⟨χ, hχ_cd, hχ_cs, hχ_nn, hgpχ_lt⟩ :=
+    exists_smooth_compact_nonneg_close_of_continuous hgp_cont hgp_cs hgp_nn (half_pos hε)
+  refine ⟨χ, hχ_cd, hχ_cs, hχ_nn, ?_⟩
+  have hfgp_int : Integrable (fun z ↦ |f z - gp z|) volume :=
+    (hf.sub (hgp_cont.integrable_of_hasCompactSupport hgp_cs)).abs
+  have hgpχ_int : Integrable (fun z ↦ |gp z - χ z|) volume :=
+    ((hgp_cont.sub hχ_cd.continuous).integrable_of_hasCompactSupport (hgp_cs.sub hχ_cs)).abs
   have hfχ_int : Integrable (fun z ↦ |f z - χ z|) volume :=
     (hf.sub (hχ_cd.continuous.integrable_of_hasCompactSupport hχ_cs)).abs
-  refine ⟨χ, hχ_cd, hχ_cs, hχ_nn, ?_⟩
   calc ∫ z, |f z - χ z|
       ≤ ∫ z, (|f z - gp z| + |gp z - χ z|) := by
-        refine integral_mono hfχ_int h_tri fun z ↦ ?_
+        refine integral_mono hfχ_int (hfgp_int.add hgpχ_int) fun z ↦ ?_
         calc |f z - χ z| = |(f z - gp z) + (gp z - χ z)| := by ring_nf
           _ ≤ |f z - gp z| + |gp z - χ z| := abs_add_le _ _
     _ = (∫ z, |f z - gp z|) + ∫ z, |gp z - χ z| := integral_add hfgp_int hgpχ_int
@@ -369,5 +394,30 @@ noncomputable def phiTransTailMap {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : �
   | d + 1 => phiTransTailMap hφ a N d ∘
       (phiTransClosedBallStep hφ (N + d + 1) (fun j ↦ a ((phiTransDiagBuild hφ a (N + d)).1 j))).1
 
+
+/-- Gluing: if `F k → g N` uniformly on `closedBall 0 (N + 1)` for every `N`, then `F k` converges
+locally uniformly to a function `ψ`. -/
+lemma exists_tendstoLocallyUniformly_of_closedBall {F g : ℕ → ℂ → ℝ}
+    (hg : ∀ N : ℕ, TendstoUniformlyOn (fun k ↦ F k) (g N) atTop (closedBall (0 : ℂ) (N + 1))) :
+    ∃ ψ : ℂ → ℝ, TendstoLocallyUniformly (fun k ↦ F k) ψ atTop := by
+  have hmem : ∀ z : ℂ, z ∈ closedBall (0 : ℂ) (Nat.floor ‖z‖ + 1) := fun z ↦ by
+    rw [mem_closedBall, dist_zero_right]; exact (Nat.lt_floor_add_one ‖z‖).le
+  have ht : ∀ (N : ℕ) (z : ℂ), z ∈ closedBall (0 : ℂ) (N + 1) →
+      Tendsto (fun k ↦ F k z) atTop (𝓝 (g N z)) := by
+    intro N z hz
+    rw [Metric.tendsto_atTop]
+    intro ε hε
+    obtain ⟨M₀, hM₀⟩ := eventually_atTop.mp (Metric.tendstoUniformlyOn_iff.mp (hg N) ε hε)
+    exact ⟨M₀, fun k hk ↦ by simpa [dist_comm] using hM₀ k hk z hz⟩
+  have hagree : ∀ (N : ℕ) (z : ℂ), z ∈ closedBall (0 : ℂ) (N + 1) →
+      g (Nat.floor ‖z‖) z = g N z := fun N z hz ↦
+    tendsto_nhds_unique (ht _ z (hmem z)) (ht N z hz)
+  refine ⟨fun z ↦ g (Nat.floor ‖z‖) z, fun u hu x ↦ ?_⟩
+  have hx_ball : x ∈ ball (0 : ℂ) (Nat.floor ‖x‖ + 1) := by
+    rw [mem_ball, dist_zero_right]; exact Nat.lt_floor_add_one ‖x‖
+  refine ⟨closedBall (0 : ℂ) (Nat.floor ‖x‖ + 1),
+    mem_of_superset (isOpen_ball.mem_nhds hx_ball) ball_subset_closedBall, ?_⟩
+  refine (hg (Nat.floor ‖x‖) u hu).mono fun k hk y hy ↦ ?_
+  simpa only [hagree _ y hy] using hk y hy
 
 end BD

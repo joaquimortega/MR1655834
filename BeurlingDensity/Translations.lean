@@ -373,42 +373,8 @@ theorem exists_subseq_phiTrans_tendsto {φ : ℂ → ℝ} {μ : Measure ℂ} {m 
     simp only [BoundedContinuousFunction.mkOfCompact_apply, ContinuousMap.coe_mk] at hpt
     rw [dite_eq_left hz, dist_comm, hσ_eq N k hNk]
     exact hpt
-  let ψ : ℂ → ℝ := fun z ↦ (build (Nat.floor ‖z‖)).2.1
-    ⟨z, by rw [mem_closedBall, dist_zero_right]; exact (Nat.lt_floor_add_one ‖z‖).le⟩
-  have hψ_agree : ∀ (N : ℕ) (z : ℂ) (hz : z ∈ closedBall (0 : ℂ) (N + 1)),
-      ψ z = (build N).2.1 ⟨z, hz⟩ := by
-    intro N z hz
-    have hz_fl : z ∈ closedBall (0 : ℂ) (Nat.floor ‖z‖ + 1) := by
-      rw [mem_closedBall, dist_zero_right]; exact (Nat.lt_floor_add_one ‖z‖).le
-    have ht1 : Tendsto (fun k ↦ phiTrans μ (a (σ k)) z) atTop (𝓝 (ψ z)) := by
-      have hu := Metric.tendstoUniformlyOn_iff.mp (h_unif_N (Nat.floor ‖z‖))
-      rw [Metric.tendsto_atTop]
-      intro ε hε
-      obtain ⟨M₀, hM₀⟩ := eventually_atTop.mp (hu ε hε)
-      refine ⟨M₀, fun k hk ↦ ?_⟩
-      have := hM₀ k hk z hz_fl
-      rw [dite_eq_left hz_fl, dist_comm] at this
-      exact this
-    have ht2 : Tendsto (fun k ↦ phiTrans μ (a (σ k)) z) atTop (𝓝 ((build N).2.1 ⟨z, hz⟩)) := by
-      have hu := Metric.tendstoUniformlyOn_iff.mp (h_unif_N N)
-      rw [Metric.tendsto_atTop]
-      intro ε hε
-      obtain ⟨M₀, hM₀⟩ := eventually_atTop.mp (hu ε hε)
-      refine ⟨M₀, fun k hk ↦ ?_⟩
-      have := hM₀ k hk z hz
-      rw [dite_eq_left hz, dist_comm] at this
-      exact this
-    exact tendsto_nhds_unique ht1 ht2
-  have hψ_tlu : TendstoLocallyUniformly (fun j ↦ phiTrans μ (a (σ j))) ψ atTop := by
-    intro u hu x
-    let N : ℕ := Nat.floor ‖x‖
-    have hx_ball : x ∈ ball (0 : ℂ) (N + 1) := by
-      rw [mem_ball, dist_zero_right]; exact Nat.lt_floor_add_one ‖x‖
-    refine ⟨closedBall (0 : ℂ) (N + 1),
-      mem_of_superset (isOpen_ball.mem_nhds hx_ball) ball_subset_closedBall, ?_⟩
-    have huN := h_unif_N N u hu
-    refine huN.mono fun k hk y hy ↦ ?_
-    simpa only [dite_eq_left hy, hψ_agree N y hy] using hk y hy
+  obtain ⟨ψ, hψ_tlu⟩ := exists_tendstoLocallyUniformly_of_closedBall (g := fun N z ↦
+    if hz : z ∈ closedBall (0 : ℂ) (N + 1) then (build N).2.1 ⟨z, hz⟩ else 0) h_unif_N
   obtain ⟨ν, hν⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly_aux hφ hψ_tlu
   exact ⟨σ, ψ, ν, hσ_mono, hψ_tlu, hν⟩
 

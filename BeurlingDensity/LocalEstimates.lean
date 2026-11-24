@@ -1050,7 +1050,6 @@ private lemma local_osc_gamma_step {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M
   set q := p.toReal
   have hq : 1 ≤ q := ENNReal.toReal_mono hp' hp
   have hq0 : 0 < q := by linarith
-  have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
   set Iγ := ∫⁻ ζ in ball γ 3, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q
   have hmM : ∀ u, |paperLap ψ u| ≤ M := fun u ↦ abs_le.mpr
     ⟨by linarith [(hψ_lap u).1, hφ.hm, hφ.hmM], (hψ_lap u).2⟩

@@ -564,7 +564,8 @@ theorem genWeight_annulus_upper {μ : Measure ℂ} {A₀ R₀ : ℝ} (hA₀ : 0 
         refine Finset.sum_le_sum fun p _ ↦ ?_
         have hsub : {w : ℂ | w - z ∈ halfCell p} ⊆ ball (z + cellCenter p) (1 / 2) :=
           fun w hw ↦ by
-            rw [mem_ball, dist_eq_norm, show w - (z + cellCenter p) = (w - z) - cellCenter p by ring]
+            rw [mem_ball, dist_eq_norm,
+              show w - (z + cellCenter p) = (w - z) - cellCenter p by ring]
             exact norm_sub_cellCenter_lt p hw
         exact (measure_mono hsub).trans (hhalf (z + cellCenter p))
     _ = ((annulusCells r R₀).card : ℝ≥0∞) * ENNReal.ofReal A₀ := by

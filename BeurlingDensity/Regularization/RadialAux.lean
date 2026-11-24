@@ -427,7 +427,8 @@ lemma ofReal_masterChi_eq_lintegral {p₁ p₂ : ℝ → ℝ} {R : ℝ} (hR : 0 
     by_cases hwt : ‖w - z‖ < t <;> simp [hwt]
   · by_cases hwt : t ∈ Ioi ‖w - z‖
     · rw [indicator_of_mem hwt]
-      exact masterDens_nonneg_of_pos hR.le hp₁ hp₂ hM (lt_of_le_of_lt (norm_nonneg _) (mem_Ioi.1 hwt))
+      exact masterDens_nonneg_of_pos hR.le hp₁ hp₂ hM
+        (lt_of_le_of_lt (norm_nonneg _) (mem_Ioi.1 hwt))
     · simp [indicator_of_notMem hwt]
 
 /-- The lower integral of a constant over the ball indicator. -/
@@ -463,7 +464,8 @@ lemma integral_masterChi_sub {p₁ p₂ : ℝ → ℝ} {R : ℝ} {μ : Measure �
   have hχz_cs : HasCompactSupport (fun w ↦ masterChi p₁ p₂ R (w - z)) :=
     hχ_cs.comp_homeomorph (Homeomorph.subRight z)
   have hg_nonneg : ∀ t ∈ Ioo 0 R, 0 ≤ masterDens p₁ p₂ t := fun t ht ↦ masterDens_nonneg hM ht
-  rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun w ↦ masterChi_nonneg hR hp₁ hp₂ hM (w - z))
+  rw [integral_eq_lintegral_of_nonneg_ae
+    (ae_of_all _ fun w ↦ masterChi_nonneg hR hp₁ hp₂ hM (w - z))
     (integrable_continuous_compactSupport hχz_cd.continuous hχz_cs).aestronglyMeasurable]
   simp_rw [ofReal_masterChi_eq_lintegral hR hp₁ hp₂ hM _ z]
   have hmeas_prod : Measurable (fun p : ℂ × ℝ ↦

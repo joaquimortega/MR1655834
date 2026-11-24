@@ -1117,9 +1117,6 @@ theorem general_weight_reduction {φ : ℂ → ℝ} {μ : Measure ℂ} (hφ : Is
       hφ.subharmonic.continuous.locallyIntegrable (hη_cd.of_le (by simp))
   have hψ_lap : ∀ z, paperLap ψ z = ∫ w, η (z - w) ∂μ := fun z ↦
     lap_conv_kernel hφ.subharmonic hη_cd hη_cs hη_rad z
-  have hη_int_μ : ∀ z, Integrable (fun w ↦ η (z - w)) μ := fun z ↦
-    (hη_cd.continuous.comp (continuous_const.sub continuous_id)).integrable_of_hasCompactSupport
-      (hasCompactSupport_sub_left hη_cs z)
   set m : ℝ := c / (Real.pi * b)
   set M : ℝ := (K₀ + 1) / (Real.pi * a)
   have hm : 0 < m := by positivity
@@ -1147,7 +1144,7 @@ theorem general_weight_reduction {φ : ℂ → ℝ} {μ : Measure ℂ} (hφ : Is
       ball_sandwiched_of_kernel hloc hη_cd.continuous hη_nonneg hη_supp hη_cs hη_int z hr)
       (fun c₀ hc₀ ↦ ?_) Γ
     obtain ⟨c₁, hc₁, hlow_quad⟩ := genWeight_lower_quad hR hc hR₀ hpos_ball
-    obtain ⟨C₂, hC₂, hann_up⟩ := genWeight_annulus_upper hA₀_nn hR₀ hhalf
+    obtain ⟨C₂, -, hann_up⟩ := genWeight_annulus_upper hA₀_nn hR₀ hhalf
     have htend : Tendsto (fun r : ℝ ↦ C₂ / (c₁ * r)) atTop (𝓝 0) := by
       have : (fun r : ℝ ↦ C₂ / (c₁ * r)) = fun r ↦ (C₂ / c₁) * (1 / r) := by
         ext r; ring

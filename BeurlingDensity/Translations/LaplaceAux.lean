@@ -97,247 +97,212 @@ lemma integrable_log_norm_sub_mul_compact (w : ℂ) {g : ℂ → ℝ} (hg : Cont
   · have hnt : z ∉ tsupport g := fun h ↦ hz (hR h)
     rw [indicator_of_notMem hz, image_eq_zero_of_notMem_tsupport hnt, abs_zero, mul_zero]
 
+/-- The regularized logarithm `½ log (‖z - w‖² + ε²)`. -/
+def regLog (w : ℂ) (ε : ℝ) (z : ℂ) : ℝ := (1 / 2 : ℝ) * Real.log (‖z - w‖ ^ 2 + ε ^ 2)
+
+/-- The rescaled Poisson-type kernel `1 / (2 (‖u‖² + 1)²)`. -/
+def bumpKernel (u : ℂ) : ℝ := 1 / (2 * (‖u‖ ^ 2 + 1) ^ 2)
+
+lemma contDiff_regLog (w : ℂ) {ε : ℝ} (hε : 0 < ε) : ContDiff ℝ 2 (regLog w ε) := by
+  have hn : ContDiff ℝ 2 (fun z : ℂ ↦ ‖z - w‖ ^ 2 + ε ^ 2) :=
+    ((contDiff_norm_sq ℝ).comp (contDiff_id.sub contDiff_const)).add contDiff_const
+  exact contDiff_const.mul (hn.log fun z ↦ (by positivity : 0 < ‖z - w‖ ^ 2 + ε ^ 2).ne')
+
+lemma lap_regLog (w : ℂ) {ε : ℝ} (hε : 0 < ε) (z : ℂ) :
+    BOC.lap (regLog w ε) z = ε ^ 2 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2) := by
+  let F : ℝ → ℝ := fun t ↦ (1 / 2 : ℝ) * Real.log (t + ε ^ 2)
+  have hne : ‖z - w‖ ^ 2 + ε ^ 2 ≠ 0 := by positivity
+  have hF_diff : ContDiffAt ℝ 2 F (‖z - w‖ ^ 2) :=
+    contDiffAt_const.mul ((contDiffAt_id.add contDiffAt_const).log hne)
+  have hLeq : regLog w ε = fun u ↦ F (‖u - w‖ ^ 2) := rfl
+  rw [hLeq, BOC.lap_comp_sub (fun u ↦ F (‖u‖ ^ 2)) w z, BOC.lap_comp_normSq hF_diff]
+  have hd1 : ∀ t, 0 < t + ε ^ 2 → HasDerivAt F ((1 / 2 : ℝ) * (t + ε ^ 2)⁻¹) t := fun t ht ↦ by
+    have h := ((hasDerivAt_id' t).add_const (ε ^ 2)).log ht.ne'
+    convert h.const_mul (1 / 2 : ℝ) using 1
+    ring
+  have hd2 : HasDerivAt (deriv F) (-(1 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2))) (‖z - w‖ ^ 2) := by
+    have hev : deriv F =ᶠ[𝓝 (‖z - w‖ ^ 2)] fun t ↦ (1 / 2 : ℝ) * (t + ε ^ 2)⁻¹ := by
+      have hopen : IsOpen {t : ℝ | 0 < t + ε ^ 2} :=
+        isOpen_lt continuous_const (continuous_id.add continuous_const)
+      filter_upwards [hopen.mem_nhds (by positivity : 0 < ‖z - w‖ ^ 2 + ε ^ 2)] with t ht
+      exact (hd1 t ht).deriv
+    have hd_inv : HasDerivAt (fun t : ℝ ↦ (1 / 2 : ℝ) * (t + ε ^ 2)⁻¹)
+        (-(1 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2))) (‖z - w‖ ^ 2) := by
+      have h := (((hasDerivAt_id' (‖z - w‖ ^ 2)).add_const (ε ^ 2)).inv hne).const_mul (1 / 2 : ℝ)
+      convert h using 1; field_simp
+    exact hd_inv.congr_of_eventuallyEq hev
+  rw [(hd1 (‖z - w‖ ^ 2) (by positivity)).deriv, hd2.deriv]; field_simp; ring
+
+/-- `∫ regLog_ε(z) Δχ(z) dz = ∫ χ(w + ε u) K(u) du`. -/
+lemma integral_regLog_mul_lap (w : ℂ) {χ : ℂ → ℝ} (hχ2 : ContDiff ℝ 2 χ)
+    (hχc : HasCompactSupport χ) {ε : ℝ} (hε : 0 < ε) :
+    ∫ z, regLog w ε z * paperLap χ z = ∫ u : ℂ, χ (w + ε • u) * bumpKernel u := by
+  have heq1 : ∫ z, regLog w ε z * paperLap χ z = ∫ z, χ z * BOC.lap (regLog w ε) z := by
+    simpa only [paperLap_eq_boc_lap, mul_comm (regLog w ε _)] using
+      (BOC.integral_mul_lap hχ2 hχc (contDiff_regLog w hε)).symm
+  rw [heq1]
+  simp_rw [lap_regLog w hε]
+  rw [← integral_add_right_eq_self (fun z ↦ χ z * (ε ^ 2 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2))) w]
+  simp_rw [add_sub_cancel_right]
+  have hsmul := Measure.integral_comp_smul_of_nonneg volume
+    (fun z : ℂ ↦ χ (z + w) * (ε ^ 2 / (2 * (‖z‖ ^ 2 + ε ^ 2) ^ 2))) ε (hR := hε.le)
+  rw [Complex.finrank_real_complex, smul_eq_mul] at hsmul
+  have hinv := congrArg (ε ^ 2 * ·) hsmul.symm
+  rw [← mul_assoc, mul_inv_cancel₀ (by positivity), one_mul] at hinv
+  rw [hinv, ← integral_const_mul]
+  congr 1; ext u
+  rw [add_comm (ε • u) w, norm_smul, Real.norm_of_nonneg hε.le, mul_pow, bumpKernel]
+  have hε0 : ε ≠ 0 := hε.ne'
+  field_simp [hε0]
+
+/-- The antiderivative `-1/(2(t+1))` of `1/(2(t+1)²)`. -/
+def negInvSucc (t : ℝ) : ℝ := -(1 / (2 * (t + 1)))
+
+lemma hasDerivAt_negInvSucc {t : ℝ} (ht : 0 < t) :
+    HasDerivAt negInvSucc (1 / (2 * (t + 1) ^ 2)) t := by
+  have ht1 : t + 1 ≠ 0 := by linarith
+  have h := (((hasDerivAt_id' t).add_const 1).const_mul 2).inv (by positivity)
+  convert h.neg using 1
+  · ext s; simp [negInvSucc, one_div]
+  · field_simp
+
+lemma continuousWithinAt_negInvSucc : ContinuousWithinAt negInvSucc (Ici 0) 0 := by
+  refine ContinuousAt.continuousWithinAt ?_
+  unfold negInvSucc
+  fun_prop (disch := norm_num)
+
+lemma tendsto_negInvSucc : Tendsto negInvSucc atTop (𝓝 0) := by
+  have h1 : Tendsto (fun t : ℝ ↦ 2 * (t + 1)) atTop atTop :=
+    Tendsto.const_mul_atTop zero_lt_two (tendsto_id.atTop_add tendsto_const_nhds)
+  have h2 := h1.inv_tendsto_atTop.neg
+  rw [neg_zero] at h2
+  refine h2.congr fun t ↦ ?_
+  simp [negInvSucc, one_div]
+
+lemma integral_Ioi_inv_sq_succ : ∫ t in Ioi (0 : ℝ), 1 / (2 * (t + 1) ^ 2) = 1 / 2 := by
+  simpa [negInvSucc] using integral_Ioi_of_hasDerivAt_of_nonneg continuousWithinAt_negInvSucc
+    (fun t ht ↦ hasDerivAt_negInvSucc ht) (fun t _ ↦ by positivity) tendsto_negInvSucc
+
+lemma integrableOn_Ioi_inv_sq_succ : IntegrableOn (fun t : ℝ ↦ 1 / (2 * (t + 1) ^ 2)) (Ioi 0) :=
+  integrableOn_Ioi_deriv_of_nonneg continuousWithinAt_negInvSucc
+    (fun t ht ↦ hasDerivAt_negInvSucc ht) (fun t _ ↦ by positivity) tendsto_negInvSucc
+
+lemma integrable_bumpKernel : Integrable bumpKernel volume := by
+  change Integrable (fun u : ℂ ↦ 1 / (2 * (‖u‖ ^ 2 + 1) ^ 2)) volume
+  simpa only [sub_zero] using BOC.integrable_comp_normSq_sub (0 : ℂ) integrableOn_Ioi_inv_sq_succ
+
+lemma integral_bumpKernel : ∫ u : ℂ, bumpKernel u = Real.pi / 2 := by
+  have h := BOC.integral_comp_normSq_sub (0 : ℂ) integrableOn_Ioi_inv_sq_succ
+  simp only [sub_zero] at h
+  rw [show bumpKernel = fun u : ℂ ↦ 1 / (2 * (‖u‖ ^ 2 + 1) ^ 2) from rfl, h,
+    integral_Ioi_inv_sq_succ]
+  ring
+
+lemma bumpKernel_pos (u : ℂ) : 0 < bumpKernel u := by unfold bumpKernel; positivity
+
+/-- Pointwise bound for the regularized logarithm on `‖z - w‖ ≤ R'`. -/
+lemma abs_regLog_le {w z : ℂ} {ε R' : ℝ} (hzw : z ≠ w) (hz : ‖z - w‖ ≤ R')
+    (hε : 0 < ε) (hε1 : ε ≤ 1) :
+    |regLog w ε z| ≤ |Real.log ‖z - w‖| + (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1) := by
+  have hzw_norm : 0 < ‖z - w‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hzw)
+  have hlow : Real.log ‖z - w‖ ≤ regLog w ε z := by
+    have : Real.log ‖z - w‖ = (1 / 2 : ℝ) * Real.log (‖z - w‖ ^ 2) := by
+      rw [Real.log_pow, Nat.cast_ofNat]; ring
+    rw [this]
+    exact mul_le_mul_of_nonneg_left
+      (Real.log_le_log (sq_pos_of_pos hzw_norm) (by linarith [sq_nonneg ε])) (by positivity)
+  have hhigh : regLog w ε z ≤ (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1) := by
+    refine mul_le_mul_of_nonneg_left (Real.log_le_log (by positivity) ?_) (by positivity)
+    have h1 : ‖z - w‖ ^ 2 ≤ R' ^ 2 := by gcongr
+    have h2 : ε ^ 2 ≤ 1 ^ 2 := by gcongr
+    linarith
+  have hlogpos : 0 ≤ (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1) :=
+    mul_nonneg (by positivity) (Real.log_nonneg (by nlinarith [sq_nonneg R']))
+  rw [abs_le]
+  constructor <;> linarith [neg_abs_le (Real.log ‖z - w‖), abs_nonneg (Real.log ‖z - w‖)]
+
+lemma tendsto_regLog {w z : ℂ} (hzw : z ≠ w) :
+    Tendsto (fun ε : ℝ ↦ regLog w ε z) (𝓝[>] (0 : ℝ)) (𝓝 (Real.log ‖z - w‖)) := by
+  have hzw_norm : 0 < ‖z - w‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hzw)
+  have ht1 : Tendsto (fun ε : ℝ ↦ ‖z - w‖ ^ 2 + ε ^ 2) (𝓝[>] (0 : ℝ))
+      (𝓝 (‖z - w‖ ^ 2 + 0 ^ 2)) :=
+    (continuous_const.add (continuous_id.pow 2)).continuousWithinAt
+  rw [zero_pow two_ne_zero, add_zero] at ht1
+  have hlim := ((Real.continuousAt_log (sq_pos_of_pos hzw_norm).ne').tendsto.comp ht1).const_mul
+    (1 / 2 : ℝ)
+  have heq : (1 / 2 : ℝ) * Real.log (‖z - w‖ ^ 2) = Real.log ‖z - w‖ := by
+    rw [Real.log_pow, Nat.cast_ofNat]; ring
+  rwa [heq] at hlim
+
+/-- `∫ regLog_ε g → ∫ log ‖· - w‖ g` as `ε → 0⁺`, for `g` continuous with compact support. -/
+lemma tendsto_integral_regLog_mul (w : ℂ) {g : ℂ → ℝ} (hg : Continuous g)
+    (hgc : HasCompactSupport g) :
+    Tendsto (fun ε : ℝ ↦ ∫ z, regLog w ε z * g z) (𝓝[>] (0 : ℝ))
+      (𝓝 (∫ z, Real.log ‖z - w‖ * g z)) := by
+  obtain ⟨R, hR⟩ := hgc.isCompact.isBounded.subset_closedBall (0 : ℂ)
+  set R' : ℝ := max 1 (max R 0 + ‖w‖ + 1)
+  set c : ℝ := (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1)
+  have hboundL_int : Integrable (fun z ↦ |Real.log ‖z - w‖ * g z| + c * |g z|) volume :=
+    (integrable_log_norm_sub_mul_compact w hg hgc).abs.add
+      ((hg.integrable_of_hasCompactSupport hgc).abs.const_mul c)
+  refine tendsto_integral_filter_of_dominated_convergence _ ?_ ?_ hboundL_int ?_
+  · filter_upwards [self_mem_nhdsWithin] with ε (hε : 0 < ε)
+    exact ((contDiff_regLog w hε).continuous.mul hg).aestronglyMeasurable
+  · filter_upwards [Ioo_mem_nhdsGT (zero_lt_one)] with ε ⟨hε0, hε1⟩
+    have hne_w : ({w} : Set ℂ)ᶜ ∈ ae volume := by
+      rw [mem_ae_iff, compl_compl]; exact measure_singleton w
+    filter_upwards [hne_w] with z hzw
+    have hzw_ne : z ≠ w := fun h ↦ hzw (mem_singleton_iff.mpr h)
+    rw [Real.norm_eq_abs, abs_mul, abs_mul]
+    by_cases hz : z ∈ tsupport g
+    · have hz' := mem_closedBall_zero_iff.mp (hR hz)
+      have hzR' : ‖z - w‖ ≤ R' := by
+        calc ‖z - w‖ ≤ ‖z‖ + ‖w‖ := norm_sub_le z w
+          _ ≤ max R 0 + ‖w‖ := by linarith [le_max_left R 0]
+          _ ≤ R' := by linarith [le_max_right 1 (max R 0 + ‖w‖ + 1)]
+      calc |regLog w ε z| * |g z|
+          ≤ (|Real.log ‖z - w‖| + c) * |g z| :=
+            mul_le_mul_of_nonneg_right (abs_regLog_le hzw_ne hzR' hε0 hε1.le) (abs_nonneg _)
+        _ = |Real.log ‖z - w‖| * |g z| + c * |g z| := by ring
+    · simp [image_eq_zero_of_notMem_tsupport hz]
+  · have hne_w : ({w} : Set ℂ)ᶜ ∈ ae volume := by
+      rw [mem_ae_iff, compl_compl]; exact measure_singleton w
+    filter_upwards [hne_w] with z hzw
+    exact (tendsto_regLog fun h ↦ hzw (mem_singleton_iff.mpr h)).mul_const (g z)
+
+/-- `∫ χ(w + ε u) K(u) du → χ(w) ∫ K` as `ε → 0⁺`. -/
+lemma tendsto_integral_comp_bumpKernel (w : ℂ) {χ : ℂ → ℝ} (hχ : Continuous χ)
+    (hχc : HasCompactSupport χ) :
+    Tendsto (fun ε : ℝ ↦ ∫ u : ℂ, χ (w + ε • u) * bumpKernel u) (𝓝[>] (0 : ℝ))
+      (𝓝 (∫ u : ℂ, χ w * bumpKernel u)) := by
+  obtain ⟨Kχ, hKχ⟩ := hχ.bounded_above_of_compact_support hχc
+  refine tendsto_integral_filter_of_dominated_convergence (fun u : ℂ ↦ Kχ * bumpKernel u) ?_ ?_
+    (integrable_bumpKernel.const_mul _) ?_
+  · filter_upwards with ε
+    exact ((hχ.comp (continuous_const.add (continuous_id.const_smul ε))).mul
+      (by unfold bumpKernel; fun_prop (disch := intros; positivity))).aestronglyMeasurable
+  · filter_upwards with ε; filter_upwards with u
+    rw [Real.norm_eq_abs, abs_mul, abs_of_pos (bumpKernel_pos u)]
+    exact mul_le_mul_of_nonneg_right (by simpa using hKχ _) (bumpKernel_pos u).le
+  · filter_upwards with u
+    have ht : Tendsto (fun ε : ℝ ↦ w + ε • u) (𝓝[>] (0 : ℝ)) (𝓝 (w + (0 : ℝ) • u)) :=
+      (continuous_const.add (continuous_id.smul continuous_const)).continuousWithinAt
+    rw [zero_smul, add_zero] at ht
+    exact (hχ.continuousAt.tendsto.comp ht).mul_const _
+
 lemma integral_log_norm_sub_mul_lap (w : ℂ) {χ : ℂ → ℝ} (hχ : ContDiff ℝ (⊤ : ℕ∞) χ)
     (hχc : HasCompactSupport χ) :
     (2 / Real.pi) * ∫ z, Real.log ‖z - w‖ * paperLap χ z = χ w := by
-  let L : ℝ → ℂ → ℝ := fun ε z ↦ (1 / 2 : ℝ) * Real.log (‖z - w‖ ^ 2 + ε ^ 2)
-  have hL_smooth : ∀ {ε : ℝ}, 0 < ε → ContDiff ℝ 2 (L ε) := fun {ε} hε ↦ by
-    have hn : ContDiff ℝ 2 (fun z : ℂ ↦ ‖z - w‖ ^ 2 + ε ^ 2) :=
-      ((contDiff_norm_sq ℝ).comp (contDiff_id.sub contDiff_const)).add contDiff_const
-    exact contDiff_const.mul (hn.log fun z ↦ (by positivity : 0 < ‖z - w‖ ^ 2 + ε ^ 2).ne')
-  have hL_lap : ∀ {ε : ℝ}, 0 < ε → ∀ z : ℂ,
-      BOC.lap (L ε) z = ε ^ 2 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2) := by
-    intro ε hε z
-    let F : ℝ → ℝ := fun t ↦ (1 / 2 : ℝ) * Real.log (t + ε ^ 2)
-    have hne : ‖z - w‖ ^ 2 + ε ^ 2 ≠ 0 := by positivity
-    have hF_diff : ContDiffAt ℝ 2 F (‖z - w‖ ^ 2) :=
-      contDiffAt_const.mul ((contDiffAt_id.add contDiffAt_const).log hne)
-    have hLeq : L ε = fun u ↦ F (‖u - w‖ ^ 2) := rfl
-    rw [hLeq, BOC.lap_comp_sub (fun u ↦ F (‖u‖ ^ 2)) w z, BOC.lap_comp_normSq hF_diff]
-    have hd1 : ∀ t, 0 < t + ε ^ 2 → HasDerivAt F ((1 / 2 : ℝ) * (t + ε ^ 2)⁻¹) t := fun t ht ↦ by
-      have h := ((hasDerivAt_id' t).add_const (ε ^ 2)).log ht.ne'
-      convert h.const_mul (1 / 2 : ℝ) using 1
-      ring
-    have hd2 : HasDerivAt (deriv F) (-(1 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2))) (‖z - w‖ ^ 2) := by
-      have hev : deriv F =ᶠ[𝓝 (‖z - w‖ ^ 2)] fun t ↦ (1 / 2 : ℝ) * (t + ε ^ 2)⁻¹ := by
-        have hopen : IsOpen {t : ℝ | 0 < t + ε ^ 2} :=
-          isOpen_lt continuous_const (continuous_id.add continuous_const)
-        filter_upwards [hopen.mem_nhds (by positivity : 0 < ‖z - w‖ ^ 2 + ε ^ 2)] with t ht
-        exact (hd1 t ht).deriv
-      have hd_inv : HasDerivAt (fun t : ℝ ↦ (1 / 2 : ℝ) * (t + ε ^ 2)⁻¹)
-          (-(1 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2))) (‖z - w‖ ^ 2) := by
-        have h := (((hasDerivAt_id' (‖z - w‖ ^ 2)).add_const (ε ^ 2)).inv hne).const_mul (1 / 2 : ℝ)
-        convert h using 1; field_simp
-      exact hd_inv.congr_of_eventuallyEq hev
-    rw [(hd1 (‖z - w‖ ^ 2) (by positivity)).deriv, hd2.deriv]; field_simp; ring
   have hχ2 : ContDiff ℝ 2 χ := hχ.of_le (by simp)
-  have hibp : ∀ {ε : ℝ}, 0 < ε →
-      ∫ z, L ε z * paperLap χ z =
-        ∫ u : ℂ, χ (w + ε • u) * (1 / (2 * (‖u‖ ^ 2 + 1) ^ 2)) := by
-    intro ε hε
-    have heq1 : ∫ z, L ε z * paperLap χ z = ∫ z, χ z * BOC.lap (L ε) z := by
-      simpa only [paperLap_eq_boc_lap, mul_comm (L ε _)] using
-        (BOC.integral_mul_lap hχ2 hχc (hL_smooth hε)).symm
-    rw [heq1]
-    simp_rw [hL_lap hε]
-    rw [← integral_add_right_eq_self (fun z ↦ χ z * (ε ^ 2 / (2 * (‖z - w‖ ^ 2 + ε ^ 2) ^ 2))) w]
-    simp_rw [add_sub_cancel_right]
-    have hsmul := Measure.integral_comp_smul_of_nonneg volume
-      (fun z : ℂ ↦ χ (z + w) * (ε ^ 2 / (2 * (‖z‖ ^ 2 + ε ^ 2) ^ 2))) ε (hR := hε.le)
-    rw [Complex.finrank_real_complex, smul_eq_mul] at hsmul
-    have hinv := congrArg (ε ^ 2 * ·) hsmul.symm
-    rw [← mul_assoc, mul_inv_cancel₀ (by positivity), one_mul] at hinv
-    rw [hinv, ← integral_const_mul]
-    congr 1; ext u
-    rw [add_comm (ε • u) w, norm_smul, Real.norm_of_nonneg hε.le, mul_pow]
-    have hε0 : ε ≠ 0 := hε.ne'
-    field_simp [hε0]
-  obtain ⟨R, hR⟩ := hχc.isCompact.isBounded.subset_closedBall (0 : ℂ)
-  let R' : ℝ := max 1 (max R 0 + ‖w‖ + 1)
-  have hR' : 1 ≤ R' := le_max_left 1 _
-  have hχlap_cont : Continuous (paperLap χ) := continuous_paperLap hχ2
-  have hχlap_csupp : HasCompactSupport (paperLap χ) := hasCompactSupport_paperLap hχc
-  have hχlap_supp : ∀ z, z ∉ closedBall (0 : ℂ) R → paperLap χ z = 0 := fun z hz ↦
-    paperLap_eq_zero_of_notMem_tsupport (fun h ↦ hz (hR h))
-  obtain ⟨Klap, _, hKlap_bd⟩ : ∃ K : ℝ, 0 ≤ K ∧ ∀ z : ℂ, |paperLap χ z| ≤ K := by
-    obtain ⟨K, hK⟩ := (isCompact_closedBall (0 : ℂ) R).exists_bound_of_continuousOn
-      hχlap_cont.continuousOn
-    refine ⟨max K 0, le_max_right K 0, fun z ↦ ?_⟩
-    by_cases hz : z ∈ closedBall (0 : ℂ) R
-    · have hKz : |paperLap χ z| ≤ K := by simpa [Real.norm_eq_abs] using hK z hz
-      exact hKz.trans (le_max_left K 0)
-    · rw [hχlap_supp z hz, abs_zero]; exact le_max_right K 0
-  let boundL : ℂ → ℝ := fun z ↦
-    |Real.log ‖z - w‖| * |paperLap χ z| +
-      (closedBall (0 : ℂ) R).indicator (fun _ ↦ Klap * ((1 / 2 : ℝ) * Real.log (R' ^ 2 + 1))) z
-  have hboundL_int : Integrable boundL volume := by
-    have h1 := (integrable_log_norm_sub_mul_compact w hχlap_cont hχlap_csupp).abs
-    have h1' : Integrable (fun z ↦ |Real.log ‖z - w‖| * |paperLap χ z|) volume := by
-      simpa only [abs_mul] using h1
-    have h2 : Integrable ((closedBall (0 : ℂ) R).indicator
-        (fun _ ↦ Klap * ((1 / 2 : ℝ) * Real.log (R' ^ 2 + 1)))) volume :=
-      (integrableOn_const (hs := measure_closedBall_lt_top.ne)).integrable_indicator
-        measurableSet_closedBall
-    exact h1'.add h2
-  have hL_tendsto : Tendsto (fun ε : ℝ ↦ ∫ z, L ε z * paperLap χ z) (𝓝[>] (0 : ℝ))
-      (𝓝 (∫ z, Real.log ‖z - w‖ * paperLap χ z)) := by
-    refine tendsto_integral_filter_of_dominated_convergence boundL ?_ ?_ hboundL_int ?_
-    · filter_upwards [self_mem_nhdsWithin] with ε (hε : 0 < ε)
-      exact (((hL_smooth hε).continuous).mul hχlap_cont).aestronglyMeasurable
-    · filter_upwards [Ioo_mem_nhdsGT (zero_lt_one)] with ε ⟨hε0, hε1⟩
-      have hne_w : ({w} : Set ℂ)ᶜ ∈ ae volume := by
-        rw [mem_ae_iff, compl_compl]; exact measure_singleton w
-      filter_upwards [hne_w] with z hzw
-      have hzw_ne : z ≠ w := fun h ↦ hzw (mem_singleton_iff.mpr h)
-      rw [Real.norm_eq_abs, abs_mul]
-      by_cases hz : z ∈ closedBall (0 : ℂ) R
-      · dsimp only [boundL]; rw [indicator_of_mem hz]
-        have hzw_norm : 0 < ‖z - w‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hzw_ne)
-        have hzR' : ‖z - w‖ ≤ R' := by
-          rw [mem_closedBall, dist_zero_right] at hz
-          have hle : max R 0 + ‖w‖ + 1 ≤ R' := le_max_right 1 _
-          calc ‖z - w‖ ≤ ‖z‖ + ‖w‖ := norm_sub_le z w
-            _ ≤ max R 0 + ‖w‖ := by linarith [le_max_left R 0]
-            _ ≤ R' := by linarith
-        have hlow : Real.log ‖z - w‖ ≤ L ε z := by
-          have : Real.log ‖z - w‖ = (1 / 2 : ℝ) * Real.log (‖z - w‖ ^ 2) := by
-            rw [Real.log_pow, Nat.cast_ofNat]; ring
-          rw [this]
-          exact mul_le_mul_of_nonneg_left
-            (Real.log_le_log (sq_pos_of_pos hzw_norm) (by linarith [sq_nonneg ε])) (by positivity)
-        have hhigh : L ε z ≤ (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1) := by
-          refine mul_le_mul_of_nonneg_left (Real.log_le_log (by positivity) ?_) (by positivity)
-          have h1 : ‖z - w‖ ^ 2 ≤ R' ^ 2 := by gcongr
-          have h2 : ε ^ 2 ≤ 1 ^ 2 := by gcongr
-          linarith
-        have hLabs : |L ε z| ≤ |Real.log ‖z - w‖| + (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1) := by
-          have hlogpos : 0 ≤ (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1) :=
-            mul_nonneg (by positivity) (Real.log_nonneg (by nlinarith [hR']))
-          rw [abs_le]
-          constructor <;>
-            linarith [neg_abs_le (Real.log ‖z - w‖), abs_nonneg (Real.log ‖z - w‖)]
-        calc |L ε z| * |paperLap χ z|
-            ≤ (|Real.log ‖z - w‖| + (1 / 2 : ℝ) * Real.log (R' ^ 2 + 1)) * |paperLap χ z| :=
-              mul_le_mul_of_nonneg_right hLabs (abs_nonneg _)
-          _ = |Real.log ‖z - w‖| * |paperLap χ z| +
-                |paperLap χ z| * ((1 / 2 : ℝ) * Real.log (R' ^ 2 + 1)) := by ring
-          _ ≤ |Real.log ‖z - w‖| * |paperLap χ z| +
-                Klap * ((1 / 2 : ℝ) * Real.log (R' ^ 2 + 1)) := by
-              gcongr
-              · exact mul_nonneg (by positivity) (Real.log_nonneg (by nlinarith [hR']))
-              · exact hKlap_bd z
-      · simp only [boundL]
-        rw [indicator_of_notMem hz, hχlap_supp z hz, abs_zero, mul_zero, mul_zero, add_zero]
-    · have hne_w : ({w} : Set ℂ)ᶜ ∈ ae volume := by
-        rw [mem_ae_iff, compl_compl]; exact measure_singleton w
-      filter_upwards [hne_w] with z hzw
-      have hzw_ne : z ≠ w := fun h ↦ hzw (mem_singleton_iff.mpr h)
-      have hzw_norm : 0 < ‖z - w‖ := norm_pos_iff.mpr (sub_ne_zero.mpr hzw_ne)
-      have ht1 : Tendsto (fun ε : ℝ ↦ ‖z - w‖ ^ 2 + ε ^ 2) (𝓝[>] (0 : ℝ))
-          (𝓝 (‖z - w‖ ^ 2 + 0 ^ 2)) :=
-        (continuous_const.add (continuous_id.pow 2)).continuousWithinAt
-      rw [zero_pow two_ne_zero, add_zero] at ht1
-      have ht2 : Tendsto (fun ε : ℝ ↦ L ε z) (𝓝[>] (0 : ℝ)) (𝓝 (Real.log ‖z - w‖)) := by
-        have hlim :=
-          ((Real.continuousAt_log (sq_pos_of_pos hzw_norm).ne').tendsto.comp ht1).const_mul
-            (1 / 2 : ℝ)
-        have heq : (1 / 2 : ℝ) * Real.log (‖z - w‖ ^ 2) = Real.log ‖z - w‖ := by
-          rw [Real.log_pow, Nat.cast_ofNat]; ring
-        rwa [heq] at hlim
-      exact ht2.mul_const (paperLap χ z)
-  obtain ⟨Kχ, hKχ⟩ := hχc.isCompact.exists_bound_of_continuousOn hχ.continuous.continuousOn
-  have hKχ_all : ∀ z : ℂ, |χ z| ≤ max Kχ 0 := fun z ↦ by
-    by_cases hz : z ∈ tsupport χ
-    · exact le_trans (by simpa [Real.norm_eq_abs] using hKχ z hz) (le_max_left Kχ 0)
-    · rw [image_eq_zero_of_notMem_tsupport hz, abs_zero]; exact le_max_right Kχ 0
-  let g : ℝ → ℝ := fun t ↦ -(1 / (2 * (t + 1)))
-  have hg_cont : ContinuousOn g (Ici 0) :=
-    ((continuousOn_const : ContinuousOn (fun _ : ℝ ↦ (1 : ℝ)) (Ici 0)).div₀
-      (Continuous.continuousOn (by fun_prop : Continuous fun t : ℝ ↦ 2 * (t + 1)))
-      fun t ht ↦ (by have : 0 ≤ t := mem_Ici.mp ht; positivity : 0 < 2 * (t + 1)).ne').neg
-  have hg_deriv : ∀ t ∈ Ioi (0 : ℝ), HasDerivAt g (1 / (2 * (t + 1) ^ 2)) t := fun t ht ↦ by
-    have ht1 : t + 1 ≠ 0 := by linarith [mem_Ioi.mp ht]
-    have h := (((hasDerivAt_id' t).add_const 1).const_mul 2).inv (by positivity)
-    convert h.neg using 1
-    · ext s; simp [g, one_div]
-    · field_simp
-  have hg_tend : Tendsto g atTop (𝓝 0) := by
-    have h1 : Tendsto (fun t : ℝ ↦ 2 * (t + 1)) atTop atTop :=
-      Tendsto.const_mul_atTop zero_lt_two (tendsto_id.atTop_add tendsto_const_nhds)
-    simpa [g, one_div] using h1.inv_tendsto_atTop.neg
-  have hF_int_val : ∫ t in Ioi (0 : ℝ), 1 / (2 * (t + 1) ^ 2) = 1 / 2 := by
-    simpa [g] using integral_Ioi_of_hasDerivAt_of_nonneg (hg_cont.continuousWithinAt self_mem_Ici)
-      hg_deriv (fun t _ ↦ by positivity) hg_tend
-  have hF_int : IntegrableOn (fun t : ℝ ↦ 1 / (2 * (t + 1) ^ 2)) (Ioi 0) volume := by
-    refine integrableOn_Ioi_of_intervalIntegral_norm_tendsto (1 / 2 : ℝ) 0
-      (fun b : ℕ ↦ ?_) tendsto_natCast_atTop_atTop ?_
-    · refine (ContinuousOn.intervalIntegrable ?_).1
-      refine ContinuousOn.div
-        (continuousOn_const : ContinuousOn (fun _ : ℝ ↦ (1 : ℝ)) (uIcc 0 (b : ℝ)))
-        ((continuousOn_const : ContinuousOn (fun _ : ℝ ↦ (2 : ℝ)) (uIcc 0 (b : ℝ))).mul
-          (((continuousOn_id : ContinuousOn id (uIcc 0 (b : ℝ))).add continuousOn_const).pow 2))
-        fun t ht ↦ ?_
-      rw [uIcc_of_le (Nat.cast_nonneg b)] at ht
-      exact (by have : 0 ≤ t := ht.1; positivity : 0 < 2 * (t + 1) ^ 2).ne'
-    · have heq : (fun b : ℕ ↦ ∫ x in (0 : ℝ)..b, ‖1 / (2 * (x + 1) ^ 2)‖) =
-          fun b : ℕ ↦ g b - g 0 := by
-        ext b
-        have hderiv' : ∀ t ∈ uIcc (0 : ℝ) b, HasDerivAt g (1 / (2 * (t + 1) ^ 2)) t := fun t ht ↦ by
-          rw [uIcc_of_le (Nat.cast_nonneg b)] at ht
-          have ht1 : t + 1 ≠ 0 := by linarith [ht.1]
-          have h := (((hasDerivAt_id' t).add_const 1).const_mul 2).inv (by positivity)
-          convert h.neg using 1
-          · ext s; simp [g, one_div]
-          · field_simp
-        have hint' : IntervalIntegrable (fun t : ℝ ↦ 1 / (2 * (t + 1) ^ 2)) volume 0 b := by
-          refine ContinuousOn.intervalIntegrable ?_
-          refine ContinuousOn.div
-            (continuousOn_const : ContinuousOn (fun _ : ℝ ↦ (1 : ℝ)) (uIcc 0 (b : ℝ)))
-            ((continuousOn_const : ContinuousOn (fun _ : ℝ ↦ (2 : ℝ)) (uIcc 0 (b : ℝ))).mul
-              (((continuousOn_id : ContinuousOn id (uIcc 0 (b : ℝ))).add
-                continuousOn_const).pow 2))
-            fun t ht ↦ ?_
-          rw [uIcc_of_le (Nat.cast_nonneg b)] at ht
-          exact (by have : 0 ≤ t := ht.1; positivity : 0 < 2 * (t + 1) ^ 2).ne'
-        have hnn : ∀ x : ℝ, ‖1 / (2 * (x + 1) ^ 2)‖ = 1 / (2 * (x + 1) ^ 2) := fun x ↦
-          Real.norm_of_nonneg (by positivity)
-        simp_rw [hnn]
-        exact intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv' hint'
-      rw [heq]
-      have h0 : (0 : ℝ) - g 0 = 1 / 2 := by simp [g]
-      simpa [h0] using (hg_tend.comp tendsto_natCast_atTop_atTop).sub_const (g 0)
-  have hkernel_int : Integrable (fun u : ℂ ↦ 1 / (2 * (‖u‖ ^ 2 + 1) ^ 2)) volume := by
-    simpa only [sub_zero] using BOC.integrable_comp_normSq_sub (0 : ℂ) hF_int
-  have hkernel_val : ∫ u : ℂ, 1 / (2 * (‖u‖ ^ 2 + 1) ^ 2) = Real.pi / 2 := by
-    have h := BOC.integral_comp_normSq_sub (0 : ℂ) hF_int
-    simp only [sub_zero] at h; rw [h, hF_int_val]; ring
-  have hR_tendsto : Tendsto (fun ε : ℝ ↦ ∫ u : ℂ, χ (w + ε • u) * (1 / (2 * (‖u‖ ^ 2 + 1) ^ 2)))
-      (𝓝[>] (0 : ℝ)) (𝓝 (∫ u : ℂ, χ w * (1 / (2 * (‖u‖ ^ 2 + 1) ^ 2)))) := by
-    refine tendsto_integral_filter_of_dominated_convergence
-      (fun u : ℂ ↦ max Kχ 0 * (1 / (2 * (‖u‖ ^ 2 + 1) ^ 2))) ?_ ?_ (hkernel_int.const_mul _) ?_
-    · filter_upwards with ε
-      have hcont_u : Continuous (fun u : ℂ ↦
-          χ (w + ε • u) * (1 / (2 * (‖u‖ ^ 2 + 1) ^ 2))) :=
-        (hχ.continuous.comp (continuous_const.add (continuous_id.const_smul ε))).mul
-          ((continuous_const : Continuous fun _ : ℂ ↦ (1 : ℝ)).div
-            ((continuous_const : Continuous fun _ : ℂ ↦ (2 : ℝ)).mul
-              (((continuous_norm.pow 2).add continuous_const).pow 2))
-            fun u ↦ (by positivity : 0 < 2 * (‖u‖ ^ 2 + 1) ^ 2).ne')
-      exact hcont_u.aestronglyMeasurable
-    · filter_upwards with ε; filter_upwards with u
-      rw [Real.norm_eq_abs, abs_mul,
-        abs_of_nonneg (by positivity : 0 ≤ 1 / (2 * (‖u‖ ^ 2 + 1) ^ 2))]
-      exact mul_le_mul_of_nonneg_right (hKχ_all _) (by positivity)
-    · filter_upwards with u
-      have ht : Tendsto (fun ε : ℝ ↦ w + ε • u) (𝓝[>] (0 : ℝ)) (𝓝 (w + (0 : ℝ) • u)) :=
-        (continuous_const.add (continuous_id.smul continuous_const)).continuousWithinAt
-      rw [zero_smul, add_zero] at ht
-      exact (hχ.continuous.continuousAt.tendsto.comp ht).mul_const _
-  have heq_fn : (fun ε : ℝ ↦ ∫ z, L ε z * paperLap χ z) =ᶠ[𝓝[>] (0 : ℝ)]
-      (fun ε : ℝ ↦ ∫ u : ℂ, χ (w + ε • u) * (1 / (2 * (‖u‖ ^ 2 + 1) ^ 2))) := by
-    filter_upwards [self_mem_nhdsWithin] with ε hε; exact hibp hε
-  have hRHS_val : ∫ u : ℂ, χ w * (1 / (2 * (‖u‖ ^ 2 + 1) ^ 2)) = (Real.pi / 2) * χ w := by
-    rw [integral_const_mul, hkernel_val, mul_comm]
+  have hL_tendsto := tendsto_integral_regLog_mul w (continuous_paperLap hχ2)
+    (hasCompactSupport_paperLap hχc)
+  have hR_tendsto := tendsto_integral_comp_bumpKernel w hχ.continuous hχc
+  have heq_fn : (fun ε : ℝ ↦ ∫ z, regLog w ε z * paperLap χ z) =ᶠ[𝓝[>] (0 : ℝ)]
+      (fun ε : ℝ ↦ ∫ u : ℂ, χ (w + ε • u) * bumpKernel u) := by
+    filter_upwards [self_mem_nhdsWithin] with ε hε
+    exact integral_regLog_mul_lap w hχ2 hχc hε
+  have hRHS_val : ∫ u : ℂ, χ w * bumpKernel u = (Real.pi / 2) * χ w := by
+    rw [integral_const_mul, integral_bumpKernel, mul_comm]
   rw [hRHS_val] at hR_tendsto
   have hlim_eq := tendsto_nhds_unique (hL_tendsto.congr' heq_fn) hR_tendsto
   rw [hlim_eq]; field_simp [Real.pi_pos.ne']
@@ -639,97 +604,187 @@ lemma conv_kernel_comm {u : ℂ → ℝ} (hu : Continuous u) {δ₁ δ₂ : ℝ}
 
 /-! ### Quadratic normalization & weak-limit helpers -/
 
+/-- On the circle of radius `r`, `phiKernel z` is a logarithm plus a harmonic polynomial part. -/
+lemma phiKernel_eventuallyEq_log_add_poly {z : ℂ} {r : ℝ} (hr : 0 < r) :
+    ∀ᶠ w in codiscreteWithin (sphere (0 : ℂ) |r|),
+      phiKernel z w = (Real.log ‖w - z‖ - Real.log r) +
+        (if 1 ≤ r then (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re else 0) := by
+  have h_cod : {w : ℂ | w ≠ z} ∈ codiscreteWithin (sphere (0 : ℂ) |r|) := by
+    rw [codiscreteWithin_iff_locallyFiniteComplementWithin]
+    intro w _
+    refine ⟨Set.univ, univ_mem, (Set.finite_singleton z).subset ?_⟩
+    intro y hy
+    exact not_not.mp hy.2.2
+  filter_upwards [h_cod, self_mem_codiscreteWithin (sphere (0 : ℂ) |r|)] with w hwz hw_sph
+  rw [mem_sphere_zero_iff_norm, abs_of_pos hr] at hw_sph
+  have hw0 : w ≠ 0 := norm_pos_iff.mp (by linarith)
+  unfold phiKernel
+  rw [hw_sph]
+  have h1 : 1 - z / w = (w - z) / w := by field_simp [hw0]
+  rw [h1, norm_div, hw_sph, Real.log_div (norm_pos_iff.mpr (sub_ne_zero.mpr hwz)).ne' hr.ne']
+
+/-- The circle average of the real part of the polynomial part vanishes. -/
+lemma circleAverage_re_poly {z : ℂ} {r : ℝ} (hr : 0 < r) :
+    Real.circleAverage (fun w ↦ (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re) 0 r = 0 := by
+  let P : ℂ → ℂ := fun w ↦
+    conj (z / (r ^ 2 : ℂ)) * w + (1 / 2 : ℂ) * (conj (z / (r ^ 2 : ℂ)) * w) ^ 2
+  have hP : Differentiable ℂ P :=
+    ((differentiable_const _).mul differentiable_id).add
+      ((((differentiable_const _).mul differentiable_id).pow 2).const_mul _)
+  have hP_re : EqOn (fun w ↦ (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re)
+      (fun w ↦ (P w).re) (sphere 0 |r|) := by
+    intro w hw
+    rw [mem_sphere_zero_iff_norm, abs_of_pos hr] at hw
+    have hw_conj : w * conj w = (r ^ 2 : ℂ) := by
+      rw [Complex.mul_conj', hw]
+    have hw0 : w ≠ 0 := norm_pos_iff.mp (by linarith)
+    have hconj0 : conj w ≠ 0 := by
+      intro h; apply hw0; simpa using congrArg conj h
+    have hzw : z / w = (z / (r ^ 2 : ℂ)) * conj w := by
+      rw [← hw_conj]
+      field_simp [hw0, hconj0]
+    have hP_conj : (P w).re = (conj (P w)).re := (Complex.conj_re _).symm
+    dsimp only
+    rw [hP_conj]
+    congr 1
+    simp only [P, map_add, map_mul, map_pow, conj_conj, hzw]
+    have hhalf : conj (1 / 2 : ℂ) = (1 / 2 : ℂ) := by
+      apply Complex.ext <;> simp
+    rw [hhalf]
+  rw [Real.circleAverage_congr_sphere hP_re]
+  have hci_P : CircleIntegrable P 0 r := hP.continuous.continuousOn.circleIntegrable'
+  have h1 : Real.circleAverage (fun w ↦ (P w).re) 0 r =
+      Complex.reCLM (Real.circleAverage P 0 r) := by
+    change Real.circleAverage (Complex.reCLM ∘ P) 0 r = _
+    exact Complex.reCLM.circleAverage_comp_comm hci_P
+  rw [h1, hP.differentiableOn.diffContOnCl.circleAverage]
+  simp [P]
+
+lemma circleIntegrable_ite_poly (z : ℂ) {r : ℝ} (hr : 0 < r) :
+    CircleIntegrable (fun w ↦ if 1 ≤ r then (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re else 0) 0 r := by
+  split_ifs
+  · refine ContinuousOn.circleIntegrable hr.le fun w hw ↦ ?_
+    rw [mem_sphere_zero_iff_norm] at hw
+    have hw0 : w ≠ 0 := norm_pos_iff.mp (by linarith)
+    exact (Complex.continuous_re.continuousAt.comp
+      (((continuousAt_const.div continuousAt_id hw0).add
+        (continuousAt_const.mul
+          ((continuousAt_const.div continuousAt_id hw0).pow 2))))).continuousWithinAt
+  · exact circleIntegrable_const 0 0 r
+
+/-- Circle averages of `phiKernel z`: `Φ(z, ·)` averages to `log⁺ (|z| / r)` on `|w| = r`. -/
+lemma circleAverage_phiKernel (z : ℂ) {r : ℝ} (hr : 0 < r) :
+    Real.circleAverage (phiKernel z) 0 r = Real.posLog (r⁻¹ * ‖z‖) := by
+  have hci_log : CircleIntegrable (fun w ↦ Real.log ‖w - z‖ - Real.log r) 0 r :=
+    (MeromorphicOn.circleIntegrable_log_norm
+      (fun _ _ ↦ (analyticAt_id.sub analyticAt_const).meromorphicAt)).sub
+      (circleIntegrable_const _ 0 r)
+  have hpoly_if : Real.circleAverage
+      (fun w ↦ if 1 ≤ r then (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re else 0) 0 r = 0 := by
+    split_ifs
+    · exact circleAverage_re_poly hr
+    · exact Real.circleAverage_const 0 0 r
+  rw [Real.circleAverage_congr_codiscreteWithin (phiKernel_eventuallyEq_log_add_poly hr) hr.ne',
+    Real.circleAverage_fun_add hci_log (circleIntegrable_ite_poly z hr),
+    Real.circleAverage_fun_sub
+      (MeromorphicOn.circleIntegrable_log_norm (f := fun w : ℂ ↦ w - z)
+        fun _ _ ↦ (analyticAt_id.sub analyticAt_const).meromorphicAt)
+      (circleIntegrable_const _ 0 r),
+    Real.circleAverage_const, circleAverage_log_norm_sub_const_eq_log_radius_add_posLog hr.ne',
+    hpoly_if, add_zero, add_sub_cancel_left]
+  simp
+
+/-- The antiderivative of `2π r log (a / r)`. -/
+def radialF (a r : ℝ) : ℝ := 2 * Real.pi * ((r ^ 2 / 2) * Real.log (a / r) + r ^ 2 / 4)
+
+lemma hasDerivAt_radialF {a : ℝ} (ha : 0 < a) {r : ℝ} (hr0 : 0 < r) :
+    HasDerivAt (radialF a) (2 * Real.pi * r * Real.log (a / r)) r := by
+  change HasDerivAt (fun r ↦ 2 * Real.pi * ((r ^ 2 / 2) * Real.log (a / r) + r ^ 2 / 4)) _ r
+  have hlog : HasDerivAt (fun x ↦ Real.log (a / x)) (-r⁻¹) r := by
+    have hdiv : HasDerivAt (fun x : ℝ ↦ a / x) (-a / r ^ 2) r := by
+      convert (hasDerivAt_inv hr0.ne').const_mul a using 1
+      · ext x; simp [div_eq_mul_inv]
+      · field_simp
+    convert hdiv.log (div_pos ha hr0).ne' using 1
+    field_simp [ha.ne', hr0.ne']
+  have hr2 : HasDerivAt (fun x : ℝ ↦ x ^ 2 / 2) r r := by
+    convert (hasDerivAt_pow 2 r).div_const 2 using 1; ring
+  have h1 := hr2.mul hlog
+  have h2 : HasDerivAt (fun x : ℝ ↦ x ^ 2 / 4) (r / 2) r := by
+    convert (hasDerivAt_pow 2 r).div_const 4 using 1; ring
+  convert (h1.add h2).const_mul (2 * Real.pi) using 1
+  field_simp [hr0.ne']
+  ring
+
+lemma tendsto_radialF_zero {a : ℝ} (ha : 0 < a) : Tendsto (radialF a) (𝓝[>] 0) (𝓝 0) := by
+  have hlog_sub : ∀ᶠ r in 𝓝[>] (0 : ℝ), radialF a r =
+      2 * Real.pi *
+        ((r ^ 2 / 2) * Real.log a - (1 / 2 : ℝ) * (Real.log r * r ^ 2) + r ^ 2 / 4) := by
+    filter_upwards [self_mem_nhdsWithin] with r (hr : 0 < r)
+    simp only [radialF]
+    rw [Real.log_div ha.ne' hr.ne']
+    ring
+  have hlim_log : Tendsto (fun r : ℝ ↦ Real.log r * r ^ 2) (𝓝[>] 0) (𝓝 0) := by
+    simpa [Real.rpow_two] using tendsto_log_mul_rpow_nhdsGT_zero two_pos
+  have hlim0 : Tendsto (fun r : ℝ ↦ 2 * Real.pi *
+      ((r ^ 2 / 2) * Real.log a - (1 / 2 : ℝ) * (Real.log r * r ^ 2) + r ^ 2 / 4))
+      (𝓝[>] 0) (𝓝 (2 * Real.pi * ((0 ^ 2 / 2) * Real.log a - (1 / 2 : ℝ) * 0 + 0 ^ 2 / 4))) := by
+    refine Tendsto.const_mul _ (((((tendsto_nhdsWithin_of_tendsto_nhds
+      ((continuous_id.pow 2).div_const 2).continuousAt).mul_const _).sub
+      (hlim_log.const_mul _)).add
+      (tendsto_nhdsWithin_of_tendsto_nhds ((continuous_id.pow 2).div_const 4).continuousAt)))
+  simp only [zero_pow two_ne_zero, zero_div, zero_mul, mul_zero, sub_zero, add_zero] at hlim0
+  exact hlim0.congr' (hlog_sub.mono fun _ hr ↦ hr.symm)
+
+lemma tendsto_radialF_self {a : ℝ} (ha : 0 < a) :
+    Tendsto (radialF a) (𝓝[<] a) (𝓝 (2 * Real.pi * (a ^ 2 / 4))) := by
+  have hcont : ContinuousAt (radialF a) a := by
+    refine ContinuousAt.mul continuousAt_const
+      (ContinuousAt.add ?_ ((continuous_id.pow 2).div_const 4).continuousAt)
+    refine ContinuousAt.mul ((continuous_id.pow 2).div_const 2).continuousAt ?_
+    exact (Real.continuousAt_log (div_pos ha ha).ne').comp
+      (continuousAt_const.div continuousAt_id ha.ne')
+  have hval : radialF a a = 2 * Real.pi * (a ^ 2 / 4) := by simp [radialF, div_self ha.ne']
+  rw [← hval]
+  exact hcont.tendsto.mono_left nhdsWithin_le_nhds
+
+lemma intervalIntegrable_radial {a : ℝ} (ha : 0 < a) :
+    IntervalIntegrable (fun r : ℝ ↦ 2 * Real.pi * r * Real.log (a / r)) volume 0 a := by
+  rw [intervalIntegrable_iff_integrableOn_Ioo_of_le ha.le]
+  have hmeas : AEStronglyMeasurable (fun r : ℝ ↦ 2 * Real.pi * r * Real.log (a / r))
+      (volume.restrict (Ioo 0 a)) :=
+    ((continuous_const.mul continuous_id).measurable.mul
+      (Real.measurable_log.comp (measurable_const.div measurable_id))).aestronglyMeasurable
+  have hfin : volume (Ioo (0 : ℝ) a) ≠ ⊤ := by simp [Real.volume_Ioo]
+  refine Integrable.mono' (integrableOn_const (hs := hfin) (C := 2 * Real.pi * a)) hmeas ?_
+  filter_upwards [ae_restrict_mem measurableSet_Ioo] with r hr
+  have hr0 : 0 < r := hr.1
+  have h1ar : 1 ≤ a / r := (one_le_div hr0).mpr hr.2.le
+  have hlog_nn : 0 ≤ Real.log (a / r) := Real.log_nonneg h1ar
+  have hlog_le : Real.log (a / r) ≤ a / r - 1 := Real.log_le_sub_one_of_pos (div_pos ha hr0)
+  rw [Real.norm_of_nonneg (mul_nonneg (mul_nonneg Real.two_pi_pos.le hr0.le) hlog_nn)]
+  have hr_le : r * Real.log (a / r) ≤ a := by
+    calc r * Real.log (a / r) ≤ r * (a / r - 1) := by gcongr
+      _ = a - r := by field_simp [hr0.ne']
+      _ ≤ a := by linarith
+  calc 2 * Real.pi * r * Real.log (a / r)
+      = 2 * Real.pi * (r * Real.log (a / r)) := by ring
+    _ ≤ 2 * Real.pi * a := by gcongr
+
+lemma integral_radial_log {a : ℝ} (ha : 0 < a) :
+    ∫ r in (0 : ℝ)..a, 2 * Real.pi * r * Real.log (a / r) = 2 * Real.pi * (a ^ 2 / 4) := by
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt_of_tendsto ha
+    (fun r hr ↦ hasDerivAt_radialF ha hr.1) (intervalIntegrable_radial ha)
+    (tendsto_radialF_zero ha) (tendsto_radialF_self ha), sub_zero]
+
 lemma phiTrans_volume_zero (z : ℂ) : (2 / Real.pi) * ∫ w, phiKernel z w = ‖z‖ ^ 2 := by
   by_cases hz : z = 0
   · subst hz; simp [phiKernel]
   set a : ℝ := ‖z‖
   have ha : 0 < a := norm_pos_iff.mpr hz
-  have hint := integrable_phiKernel_volume z
-  have havg : ∀ r : ℝ, 0 < r → Real.circleAverage (phiKernel z) 0 r = Real.posLog (r⁻¹ * a) := by
-    intro r hr
-    have hlog_eq_cod : ∀ᶠ w in codiscreteWithin (sphere (0 : ℂ) |r|),
-        phiKernel z w = (Real.log ‖w - z‖ - Real.log r) +
-          (if 1 ≤ r then (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re else 0) := by
-      have h_cod : {w : ℂ | w ≠ z} ∈ codiscreteWithin (sphere (0 : ℂ) |r|) := by
-        rw [codiscreteWithin_iff_locallyFiniteComplementWithin]
-        intro w _
-        refine ⟨Set.univ, univ_mem, (Set.finite_singleton z).subset ?_⟩
-        intro y hy
-        exact not_not.mp hy.2.2
-      filter_upwards [h_cod, self_mem_codiscreteWithin (sphere (0 : ℂ) |r|)] with w hwz hw_sph
-      rw [mem_sphere_zero_iff_norm, abs_of_pos hr] at hw_sph
-      have hw0 : w ≠ 0 := norm_pos_iff.mp (by linarith)
-      unfold phiKernel
-      rw [hw_sph]
-      have h1 : 1 - z / w = (w - z) / w := by field_simp [hw0]
-      rw [h1, norm_div, hw_sph,
-        Real.log_div (norm_pos_iff.mpr (sub_ne_zero.mpr hwz)).ne' hr.ne']
-    have hci_log : CircleIntegrable (fun w ↦ Real.log ‖w - z‖ - Real.log r) 0 r :=
-      (MeromorphicOn.circleIntegrable_log_norm
-        (fun _ _ ↦ (analyticAt_id.sub analyticAt_const).meromorphicAt)).sub
-        (circleIntegrable_const _ 0 r)
-    have hpoly_avg :
-        Real.circleAverage (fun w ↦ (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re) 0 r = 0 := by
-      let P : ℂ → ℂ := fun w ↦
-        conj (z / (r ^ 2 : ℂ)) * w + (1 / 2 : ℂ) * (conj (z / (r ^ 2 : ℂ)) * w) ^ 2
-      have hP : Differentiable ℂ P :=
-        ((differentiable_const _).mul differentiable_id).add
-          ((((differentiable_const _).mul differentiable_id).pow 2).const_mul _)
-      have hP_re : EqOn (fun w ↦ (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re)
-          (fun w ↦ (P w).re) (sphere 0 |r|) := by
-        intro w hw
-        rw [mem_sphere_zero_iff_norm, abs_of_pos hr] at hw
-        have hw_conj : w * conj w = (r ^ 2 : ℂ) := by
-          rw [Complex.mul_conj', hw]
-        have hw0 : w ≠ 0 := norm_pos_iff.mp (by linarith)
-        have hconj0 : conj w ≠ 0 := by
-          intro h; apply hw0; simpa using congrArg conj h
-        have hzw : z / w = (z / (r ^ 2 : ℂ)) * conj w := by
-          rw [← hw_conj]
-          field_simp [hw0, hconj0]
-        have hP_conj : (P w).re = (conj (P w)).re := (Complex.conj_re _).symm
-        dsimp only
-        rw [hP_conj]
-        congr 1
-        simp only [P, map_add, map_mul, map_pow, conj_conj, hzw]
-        have hhalf : conj (1 / 2 : ℂ) = (1 / 2 : ℂ) := by
-          apply Complex.ext <;> simp
-        rw [hhalf]
-      rw [Real.circleAverage_congr_sphere hP_re]
-      have hci_P : CircleIntegrable P 0 r := hP.continuous.continuousOn.circleIntegrable'
-      have h1 : Real.circleAverage (fun w ↦ (P w).re) 0 r =
-          Complex.reCLM (Real.circleAverage P 0 r) := by
-        change Real.circleAverage (Complex.reCLM ∘ P) 0 r = _
-        exact Complex.reCLM.circleAverage_comp_comm hci_P
-      rw [h1, hP.differentiableOn.diffContOnCl.circleAverage]
-      simp [P]
-    have hci_poly : CircleIntegrable
-        (fun w ↦ if 1 ≤ r then (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re else 0) 0 r := by
-      split_ifs
-      · refine ContinuousOn.circleIntegrable hr.le fun w hw ↦ ?_
-        rw [mem_sphere_zero_iff_norm] at hw
-        have hw0 : w ≠ 0 := norm_pos_iff.mp (by linarith)
-        exact (Complex.continuous_re.continuousAt.comp
-          (((continuousAt_const.div continuousAt_id hw0).add
-            (continuousAt_const.mul
-              ((continuousAt_const.div continuousAt_id hw0).pow 2))))).continuousWithinAt
-      · exact circleIntegrable_const 0 0 r
-    rw [Real.circleAverage_congr_codiscreteWithin hlog_eq_cod hr.ne',
-      Real.circleAverage_fun_add hci_log hci_poly,
-      Real.circleAverage_fun_sub
-        (MeromorphicOn.circleIntegrable_log_norm (f := fun w : ℂ ↦ w - z)
-          fun _ _ ↦ (analyticAt_id.sub analyticAt_const).meromorphicAt)
-        (circleIntegrable_const _ 0 r),
-      Real.circleAverage_const,
-      circleAverage_log_norm_sub_const_eq_log_radius_add_posLog hr.ne']
-    have hpoly_if : Real.circleAverage
-        (fun w ↦ if 1 ≤ r then (z / w + (1 / 2 : ℂ) * (z / w) ^ 2).re else 0) 0 r = 0 := by
-      split_ifs
-      · exact hpoly_avg
-      · exact Real.circleAverage_const 0 0 r
-    rw [hpoly_if, add_zero, add_sub_cancel_left]
-    simp [a]
-  rw [BOC.integral_eq_integral_circleAverage (0 : ℂ) hint]
+  have havg : ∀ r : ℝ, 0 < r → Real.circleAverage (phiKernel z) 0 r = Real.posLog (r⁻¹ * a) :=
+    fun r hr ↦ circleAverage_phiKernel z hr
+  rw [BOC.integral_eq_integral_circleAverage (0 : ℂ) (integrable_phiKernel_volume z)]
   have hcongr : EqOn (fun r ↦ (2 * Real.pi * r) • Real.circleAverage (phiKernel z) 0 r)
       (fun r ↦ (Ioo 0 a).indicator (fun r ↦ 2 * Real.pi * r * Real.log (a / r)) r) (Ioi 0) := by
     intro r hr
@@ -747,82 +802,8 @@ lemma phiTrans_volume_zero (z : ℂ) : (2 / Real.pi) * ∫ w, phiKernel z w = �
       exact inv_mul_le_one_of_le₀ hra hr0.le
   rw [setIntegral_congr_fun measurableSet_Ioi hcongr,
     setIntegral_indicator measurableSet_Ioo, inter_eq_right.mpr Ioo_subset_Ioi_self,
-    ← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le ha.le]
-  let F : ℝ → ℝ := fun r ↦ 2 * Real.pi * ((r ^ 2 / 2) * Real.log (a / r) + r ^ 2 / 4)
-  have hderiv : ∀ r ∈ Ioo 0 a, HasDerivAt F (2 * Real.pi * r * Real.log (a / r)) r := by
-    intro r hr
-    have hr0 : 0 < r := hr.1
-    have hlog : HasDerivAt (fun x ↦ Real.log (a / x)) (-r⁻¹) r := by
-      have hdiv : HasDerivAt (fun x : ℝ ↦ a / x) (-a / r ^ 2) r := by
-        convert (hasDerivAt_inv hr0.ne').const_mul a using 1
-        · ext x; simp [div_eq_mul_inv]
-        · field_simp
-      convert hdiv.log (div_pos ha hr0).ne' using 1
-      field_simp [ha.ne', hr0.ne']
-    have hr2 : HasDerivAt (fun x : ℝ ↦ x ^ 2 / 2) r r := by
-      convert (hasDerivAt_pow 2 r).div_const 2 using 1; ring
-    have h1 := hr2.mul hlog
-    have h2 : HasDerivAt (fun x : ℝ ↦ x ^ 2 / 4) (r / 2) r := by
-      convert (hasDerivAt_pow 2 r).div_const 4 using 1; ring
-    convert (h1.add h2).const_mul (2 * Real.pi) using 1
-    field_simp [hr0.ne']
-    ring
-  have h_tend0 : Tendsto F (𝓝[>] 0) (𝓝 0) := by
-    have hlog_sub : ∀ᶠ r in 𝓝[>] (0 : ℝ), F r =
-        2 * Real.pi * ((r ^ 2 / 2) * Real.log a -
-          (1 / 2 : ℝ) * (Real.log r * r ^ 2) + r ^ 2 / 4) := by
-      filter_upwards [self_mem_nhdsWithin] with r (hr : 0 < r)
-      simp only [F]
-      rw [Real.log_div ha.ne' hr.ne']
-      ring
-    have hlim_log : Tendsto (fun r : ℝ ↦ Real.log r * r ^ 2) (𝓝[>] 0) (𝓝 0) := by
-      simpa [Real.rpow_two] using tendsto_log_mul_rpow_nhdsGT_zero two_pos
-    have hlim0 : Tendsto (fun r : ℝ ↦ 2 * Real.pi *
-        ((r ^ 2 / 2) * Real.log a - (1 / 2 : ℝ) * (Real.log r * r ^ 2) + r ^ 2 / 4))
-        (𝓝[>] 0) (𝓝 (2 * Real.pi * ((0 ^ 2 / 2) * Real.log a - (1 / 2 : ℝ) * 0 + 0 ^ 2 / 4))) := by
-      refine Tendsto.const_mul _ (((((tendsto_nhdsWithin_of_tendsto_nhds
-        ((continuous_id.pow 2).div_const 2).continuousAt).mul_const _).sub
-        (hlim_log.const_mul _)).add
-        (tendsto_nhdsWithin_of_tendsto_nhds ((continuous_id.pow 2).div_const 4).continuousAt)))
-    simp only [zero_pow two_ne_zero, zero_div, zero_mul, mul_zero, sub_zero, add_zero] at hlim0
-    exact hlim0.congr' (hlog_sub.mono fun _ hr ↦ hr.symm)
-  have h_tenda : Tendsto F (𝓝[<] a) (𝓝 (2 * Real.pi * (a ^ 2 / 4))) := by
-    have hcont : ContinuousAt F a := by
-      refine ContinuousAt.mul continuousAt_const
-        (ContinuousAt.add ?_ ((continuous_id.pow 2).div_const 4).continuousAt)
-      refine ContinuousAt.mul ((continuous_id.pow 2).div_const 2).continuousAt ?_
-      exact (Real.continuousAt_log (div_pos ha ha).ne').comp
-        (continuousAt_const.div continuousAt_id ha.ne')
-    have hval : F a = 2 * Real.pi * (a ^ 2 / 4) := by simp [F, div_self ha.ne']
-    rw [← hval]
-    exact hcont.tendsto.mono_left nhdsWithin_le_nhds
-  have hint_ab :
-      IntervalIntegrable (fun r : ℝ ↦ 2 * Real.pi * r * Real.log (a / r)) volume 0 a := by
-    rw [intervalIntegrable_iff_integrableOn_Ioo_of_le ha.le]
-    have hmeas : AEStronglyMeasurable (fun r : ℝ ↦ 2 * Real.pi * r * Real.log (a / r))
-        (volume.restrict (Ioo 0 a)) :=
-      ((continuous_const.mul continuous_id).measurable.mul
-        (Real.measurable_log.comp (measurable_const.div measurable_id))).aestronglyMeasurable
-    have hfin : volume (Ioo (0 : ℝ) a) ≠ ⊤ := by simp [Real.volume_Ioo]
-    refine Integrable.mono' (integrableOn_const (hs := hfin) (C := 2 * Real.pi * a)) hmeas ?_
-    filter_upwards [ae_restrict_mem measurableSet_Ioo] with r hr
-    have hr0 : 0 < r := hr.1
-    have h1ar : 1 ≤ a / r := (one_le_div hr0).mpr hr.2.le
-    have hlog_nn : 0 ≤ Real.log (a / r) := Real.log_nonneg h1ar
-    have hlog_le : Real.log (a / r) ≤ a / r - 1 := Real.log_le_sub_one_of_pos (div_pos ha hr0)
-    rw [Real.norm_of_nonneg (mul_nonneg (mul_nonneg Real.two_pi_pos.le hr0.le) hlog_nn)]
-    have hr_le : r * Real.log (a / r) ≤ a := by
-      calc r * Real.log (a / r) ≤ r * (a / r - 1) := by gcongr
-        _ = a - r := by field_simp [hr0.ne']
-        _ ≤ a := by linarith
-    calc 2 * Real.pi * r * Real.log (a / r)
-        = 2 * Real.pi * (r * Real.log (a / r)) := by ring
-      _ ≤ 2 * Real.pi * a := by gcongr
-  have hint_val : ∫ r in (0 : ℝ)..a, 2 * Real.pi * r * Real.log (a / r) =
-      2 * Real.pi * (a ^ 2 / 4) := by
-    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt_of_tendsto ha hderiv hint_ab h_tend0 h_tenda,
-      sub_zero]
-  rw [hint_val]
+    ← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le ha.le,
+    integral_radial_log ha]
   have ha2 : a ^ 2 = ‖z‖ ^ 2 := rfl
   rw [ha2]
   field_simp [Real.pi_pos.ne']

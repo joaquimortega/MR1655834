@@ -1080,16 +1080,16 @@ private lemma eq_sub_sum_at_center {ι : Type*} (I : Finset ι) (u_fn H_fn : ι 
 each `u_k` is in `L²(e^{-2φ})` and agrees near `z₀` with a holomorphic `H_k`, then
 `|P q(z₀) - q(z₀)| ≤ #I (c₁ + c₂)` when `|P u_k(z₀)| ≤ c₁` and `|H_k(z₀)| ≤ c₂`. -/
 private lemma bergmanProj_sub_self_le_of_pieces {ι : Type*} (I : Finset ι)
-    (u_fn H_fn : ι → ℂ → ℂ) {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ} (hφc : Continuous φ)
+    (u_fn : ι → ℂ → ℂ) {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ} (hφc : Continuous φ)
     (hK : IsBergmanKernel φ K) {q F : ℂ → ℂ} {z₀ : ℂ} {c₁ c₂ : ℝ} (hq_cont : Continuous q)
     (hq_lp : MemLp (fun w ↦ q w * (Real.exp (-φ w) : ℂ)) 2 volume)
     (hF_diff : DifferentiableOn ℂ F univ) (hF_ae : F =ᵐ[volume] (fun w ↦ q w) - ∑ k ∈ I, u_fn k)
     (hu_lp : ∀ k ∈ I, MemLp (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) 2 volume)
-    (hH_diff : ∀ k ∈ I, DifferentiableOn ℂ (H_fn k) (ball z₀ 1))
-    (hH_ae : ∀ k ∈ I, u_fn k =ᵐ[volume.restrict (ball z₀ 1)] H_fn k)
-    (hH_bd : ∀ k ∈ I, ‖H_fn k z₀‖ ≤ c₂)
+    (hH : ∀ k ∈ I, ∃ H : ℂ → ℂ, DifferentiableOn ℂ H (ball z₀ 1) ∧
+      u_fn k =ᵐ[volume.restrict (ball z₀ 1)] H ∧ ‖H z₀‖ ≤ c₂)
     (hP_bd : ∀ k ∈ I, ‖bergmanProj φ K (u_fn k) z₀‖ ≤ c₁) :
     ‖bergmanProj φ K q z₀ - q z₀‖ ≤ (I.card : ℝ) * (c₁ + c₂) := by
+  choose! H_fn hH_diff hH_ae hH_bd using hH
   have hF_lp : MemLp (fun w ↦ F w * (Real.exp (-φ w) : ℂ)) 2 volume := by
     have hu_sum_lp : MemLp (fun w ↦ (∑ k ∈ I, u_fn k) w * (Real.exp (-φ w) : ℂ)) 2 volume := by
       rw [show (fun w ↦ (∑ k ∈ I, u_fn k) w * (Real.exp (-φ w) : ℂ)) =
@@ -1145,7 +1145,6 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
     {R : ℝ} (hRn : ‖z₀‖ + 4 < R) :
     ‖bergmanProj φ K (fun w ↦ (projBump (w / (R : ℂ)) : ℂ) * f w) z₀ - f z₀‖ ≤
       C_tot * ((4 * R + 5) ^ 2 / R) * Real.exp (-(min ε ε₁ / 2) * (R - 2 - ‖z₀‖)) := by
-  classical
   have hφc := hφ.subharmonic.continuous
   have hR0 : 0 < R := by linarith [norm_nonneg z₀]
   set B_f : ℝ := (fockNorm φ ∞ f).toReal
@@ -1183,15 +1182,7 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
       (fun w _ ↦ by simp) |>.exists_holomorphic isOpen_univ
   rw [Measure.restrict_univ] at hF_ae
   have hF_ae' : F_n =ᵐ[volume] (fun w ↦ χ w * f w) - u_sum := hF_ae.mono fun _ hw ↦ hw.symm
-  have hpiece : ∀ k (hk : k ∈ I_n),
-      MemLp (fun w ↦ u_k k hk w * (Real.exp (-φ w) : ℂ)) 2 volume ∧
-      ∃ H : ℂ → ℂ, DifferentiableOn ℂ H (ball z₀ 1) ∧
-        H =ᵐ[volume.restrict (ball z₀ 1)] u_k k hk ∧
-        ‖H z₀‖ ≤ Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
-          Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) ∧
-        ‖bergmanProj φ K (u_k k hk) z₀‖ ≤ Real.exp (φ z₀) *
-          (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root * (1 / R) *
-            Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := fun k hk ↦
+  have hpiece := fun k (hk : k ∈ I_n) ↦
     proj_piece_loc_and_bergman_bd hφ hC_B hC_pt hε₀ (min_le_left _ _) (min_le_right _ _)
       hCr0 hR0 hK_bd hpt (hI_dist k hk z₀) hRn (hu_sol k hk) (hu_dec k hk)
   have hχf_lp := memLp_cutoff_mul_exp (φ := φ) hR0 hφc hf.1.continuous
@@ -1200,31 +1191,22 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
       rw [show (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) =
           fun w ↦ u_k k hk w * (Real.exp (-φ w) : ℂ) by ext w; simp [u_fn, hk]]
       exact (hpiece k hk).1
-  let H_k : ∀ k ∈ I_n, ℂ → ℂ := fun k hk ↦ Classical.choose (hpiece k hk).2
-  have hH_spec : ∀ k (hk : k ∈ I_n), DifferentiableOn ℂ (H_k k hk) (ball z₀ 1) ∧
-      H_k k hk =ᵐ[volume.restrict (ball z₀ 1)] u_k k hk ∧
-      ‖H_k k hk z₀‖ ≤ Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
-        Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) ∧
-      ‖bergmanProj φ K (u_k k hk) z₀‖ ≤ Real.exp (φ z₀) *
-        (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root * (1 / R) *
-          Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := fun k hk ↦
-    Classical.choose_spec (hpiece k hk).2
-  let H_fn : (ℤ × ℤ) → ℂ → ℂ := fun k w ↦ if hk : k ∈ I_n then H_k k hk w else 0
-  have hHfn_eq : ∀ k (hk : k ∈ I_n), H_fn k = H_k k hk := fun k hk ↦ by
-    ext w; simp [H_fn, hk]
+  have hu_fn_eq : ∀ k (hk : k ∈ I_n), u_fn k = u_k k hk := fun k hk ↦ by
+    ext w; simp [u_fn, hk]
   have hχz₀ : (projBump (z₀ / (R : ℂ)) : ℂ) = 1 :=
     projBump_div_eq_one hR0 (by linarith [norm_nonneg z₀])
-  have hbd := bergmanProj_sub_self_le_of_pieces I_n u_fn H_fn hφc hK hχf_cd.continuous hχf_lp
-    hF_diff hF_ae' hu_fn_lp (fun k hk ↦ by rw [hHfn_eq k hk]; exact (hH_spec k hk).1)
-    (fun k hk ↦ (hH_spec k hk).2.1.mono fun w hw ↦ by simp [u_fn, H_fn, hk, hw])
+  have hbd := bergmanProj_sub_self_le_of_pieces I_n u_fn hφc hK hχf_cd.continuous hχf_lp
+    hF_diff hF_ae' hu_fn_lp
     (c₁ := Real.exp (φ z₀) * (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root *
         (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))))
     (c₂ := Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
         Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))))
-    (fun k hk ↦ by rw [hHfn_eq k hk]; exact (hH_spec k hk).2.2.1)
     (fun k hk ↦ by
-      rw [show u_fn k = u_k k hk by ext w; simp [u_fn, hk]]
-      exact (hH_spec k hk).2.2.2)
+      obtain ⟨H, h1, h2, h3, _⟩ := (hpiece k hk).2
+      exact ⟨H, h1, by rw [hu_fn_eq k hk]; exact h2.symm, h3⟩)
+    (fun k hk ↦ by
+      obtain ⟨H, _, _, _, h4⟩ := (hpiece k hk).2
+      rw [hu_fn_eq k hk]; exact h4)
   simp only [hχz₀, one_mul] at hbd
   have hexp_nneg : 0 ≤ C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) := by
     rw [hCt]; positivity

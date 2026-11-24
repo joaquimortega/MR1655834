@@ -100,8 +100,8 @@ private lemma cutProfile_deriv_shift_scale (a b t : ℝ) :
     (hβ_diff ((t - a) / (b - a))).hasDerivAt.comp t hd_aff
   rw [hfn', hcomp.deriv, mul_one_div]
 
-/-- Properties of the radial cutoff `χ(z) = β((R-1)², R²; |z|²)`: smooth, `0 ≤ χ ≤ 1`, equal to `1` on
-`|z| ≤ R-1`, `0` on `|z| ≥ R`, with `∂̄χ` supported in the annulus and bounded by `B₀`. -/
+/-- Properties of the radial cutoff `χ(z) = β((R-1)², R²; |z|²)`: smooth, `0 ≤ χ ≤ 1`, equal to
+`1` on `|z| ≤ R-1`, `0` on `|z| ≥ R`, with `∂̄χ` supported in the annulus and bounded by `B₀`. -/
 lemma radialCutoff_props {R B₀ : ℝ} (hR : 2 < R) (hB₀ : 0 ≤ B₀)
     (hderiv : ∀ s : ℝ, |deriv (BOC.cutProfile 0 1) s| ≤ B₀) :
     let χ : ℂ → ℝ := fun z ↦ BOC.cutProfile ((R - 1) ^ 2) (R ^ 2) (‖z‖ ^ 2)

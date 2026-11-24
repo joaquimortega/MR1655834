@@ -66,7 +66,9 @@ private lemma norm_dbar_term_top_le {φ' ψ : ℂ → ℝ} {f : ℂ → ℂ} {R 
       simp only [norm_mul, norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
       calc ‖f z‖ * ‖dbar (BOC.cplx χ) z‖ * Real.exp (-φ' z)
           ≤ ‖f z‖ * Cχ * ((4 / 3) * Real.exp (-ψ z)) := by
-            gcongr; exact hdχ_bd z; exact hφψ z hzD
+            gcongr
+            · exact hdχ_bd z
+            · exact hφψ z hzD
         _ = Cχ * (4 / 3) * (‖f z‖ * Real.exp (-ψ z)) := by ring
         _ ≤ Cχ * (4 / 3) * ε := by gcongr; exact hfar z hz_in
         _ ≤ 2 * Cχ * ε := by
@@ -91,7 +93,8 @@ private lemma exists_correction_top {φ' ψ : ℂ → ℝ} {C_A Cχ ε R : ℝ} 
     rw [eLpNorm_exponent_top hF_aesm, eLpNormEssSup_eq_essSup_eNorm]
     exact essSup_le_of_ae_le _
       (ae_of_all _ (norm_dbar_term_top_le hχ hCχ hε hφψ hfar))
-  obtain ⟨g, hg, hnorm⟩ := exists_dbar_correction hA hχ.1 hf (hF_norm.trans_lt ENNReal.ofReal_lt_top)
+  obtain ⟨g, hg, hnorm⟩ :=
+    exists_dbar_correction hA hχ.1 hf (hF_norm.trans_lt ENNReal.ofReal_lt_top)
   have hnorm_le : eLpNorm (fun z ↦ ((χ z : ℂ) * f z - g z) * (Real.exp (-φ' z) : ℂ)) ∞ volume ≤
       ENNReal.ofReal (2 * C_A * Cχ * ε) := by
     refine hnorm.trans ?_
@@ -263,8 +266,9 @@ lemma lemma3_top_unit {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   have hρ_pos : 0 < ρ := lt_min hρ₀ (by norm_num)
   obtain ⟨j, hj_phi, hj_frechet⟩ := exists_index_phi_frechet (r₁ := R + 1) (r₂ := R + 1)
     hΓ_conv hφ_conv (Real.log_pos (by norm_num : (1 : ℝ) < 4 / 3)) hρ_pos
-  have hφψ : ∀ z ∈ closedBall (0 : ℂ) (R + 1), 3 / 4 * Real.exp (-ψ z) ≤ Real.exp (-phiTrans μ (a j) z) ∧
-      Real.exp (-phiTrans μ (a j) z) ≤ 4 / 3 * Real.exp (-ψ z) := fun z hz ↦
+  have hφψ : ∀ z ∈ closedBall (0 : ℂ) (R + 1),
+      3 / 4 * Real.exp (-ψ z) ≤ Real.exp (-phiTrans μ (a j) z) ∧
+        Real.exp (-phiTrans μ (a j) z) ≤ 4 / 3 * Real.exp (-ψ z) := fun z hz ↦
     exp_neg_comparison (by norm_num) (by norm_num) (hj_phi z hz)
   have hφ'c := (phiTrans_isBoundedLapWeight hφ (a j)).subharmonic.continuous
   obtain ⟨χ, hχ⟩ : ∃ χ, IsCutoff R C_χ χ := ⟨_, isCutoff_radial (by linarith) hCχ_pos.le hderiv⟩

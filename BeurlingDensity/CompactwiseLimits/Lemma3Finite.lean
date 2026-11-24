@@ -94,7 +94,8 @@ lemma ofReal_mul_le_two_mul_add {x s t y e : ℝ} (hs : s ≤ 2 * t) (hx : 0 ≤
 /-- Existence of an injective map from the points of `Q` in `closedBall 0 (R-2)` to `Λ ∩ D'`
 moving points by less than `ρ`, from Fréchet closeness of `Q` and `Λ` on `D' = closedBall 0 (R-1)`
 (`2ρ < δ₀`, `ρ ≤ 1/2`, `Q` is `δ₀`-separated). -/
-lemma exists_injective_close_map {Q Λ : Set ℂ} {R ρ δ₀ : ℝ} (hρ_pos : 0 < ρ) (hρ : 2 * ρ < δ₀) (hρ1 : ρ ≤ 1 / 2)
+lemma exists_injective_close_map {Q Λ : Set ℂ} {R ρ δ₀ : ℝ} (hρ_pos : 0 < ρ)
+    (hρ : 2 * ρ < δ₀) (hρ1 : ρ ≤ 1 / 2)
     (hQsep : ∀ u ∈ Q, ∀ v ∈ Q, u ≠ v → δ₀ ≤ dist u v)
     (hfr : frechetDist ((Q ∩ closedBall 0 (R - 1)) ∪ frontier (closedBall 0 (R - 1)))
       ((Λ ∩ closedBall 0 (R - 1)) ∪ frontier (closedBall 0 (R - 1))) < ENNReal.ofReal ρ)
@@ -516,7 +517,9 @@ private lemma norm_dbar_term_le {φ' ψ : ℂ → ℝ} {f : ℂ → ℂ} {R Cχ 
         abs_of_pos hCχ, abs_of_pos (by norm_num : (0 : ℝ) < 8 / 7)]
       calc ‖f z‖ * ‖dbar (BOC.cplx χ) z‖ * Real.exp (-φ' z)
           ≤ ‖f z‖ * Cχ * ((8 / 7) * Real.exp (-ψ z)) := by
-            gcongr; exact hdχ_bd z; exact hφψ z hz_ball
+            gcongr
+            · exact hdχ_bd z
+            · exact hφψ z hz_ball
         _ = Cχ * (8 / 7) * (‖f z‖ * Real.exp (-ψ z)) := by ring
 
 /-- `L^p` bound for the `∂̄`-datum `f ∂̄χ e^{-φ'}`. -/
@@ -556,7 +559,8 @@ private lemma eLpNorm_dbar_term_le {φ' ψ : ℂ → ℝ} {p : ℝ≥0∞} {f : 
 
 /-- The corrected function `g = χ f - ũ` lies in `𝓕^p_{φ'}` (`1 ≤ p`): `χ f` has compact support
 and `ũ e^{-φ'}` is in `L^p`. -/
-lemma memFock_of_correction {φ' : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞) (hφ'c : Continuous φ')
+lemma memFock_of_correction {φ' : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)
+    (hφ'c : Continuous φ')
     {R Cχ : ℝ} {χ : ℂ → ℝ} (hχ : IsCutoff R Cχ χ) {f g : ℂ → ℂ} (hf : Differentiable ℂ f)
     (hg : Differentiable ℂ g)
     (hũ : eLpNorm (fun z ↦ ((χ z : ℂ) * f z - g z) * (Real.exp (-φ' z) : ℂ)) p volume < ∞) :
@@ -818,7 +822,8 @@ lemma lemma3_finite_unit {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   obtain ⟨g, hg_mem, hg_low, hg_seq⟩ := exists_small_sampled_function
     (phiTrans_isBoundedLapWeight hφ (a j)) hp hp' hCA_pos hCχ_pos hCloc_pos (le_max_left _ _)
     hε hε4 hεA hδ₀ (hA _ _ (phiTrans_isBoundedLapWeight hφ (a j)) p hp) hloc hderiv hR4
-    hΓj_sep hf.1 hψc hlt hout hin (fun z hz ↦ exp_neg_comparison (by norm_num) (by norm_num) (hj_phi z hz)) hρ_pos
+    hΓj_sep hf.1 hψc hlt hout hin
+    (fun z hz ↦ exp_neg_comparison (by norm_num) (by norm_num) (hj_phi z hz)) hρ_pos
     (min_le_left _ _) ((min_le_right _ _).trans (min_le_left _ _))
     ((min_le_right _ _).trans (min_le_right _ _)) hj_frechet huc
   have hcontra : ENNReal.ofReal (1 / 2) ≤ ENNReal.ofReal (1 / 4) := by

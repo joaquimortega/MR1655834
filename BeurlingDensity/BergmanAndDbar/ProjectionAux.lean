@@ -1076,6 +1076,45 @@ private lemma eq_sub_sum_at_center {ι : Type*} (I : Finset ι) (u_fn H_fn : ι 
   exact Measure.eqOn_open_of_ae_eq hae_ball isOpen_ball
     (hF_diff.continuousOn.mono (subset_univ _)) hdiff_cont (mem_ball_self one_pos)
 
+/-- Abstract error estimate for the truncated Bergman projection: if `F = q - ∑ u_k` is entire,
+each `u_k` is in `L²(e^{-2φ})` and agrees near `z₀` with a holomorphic `H_k`, then
+`|P q(z₀) - q(z₀)| ≤ #I (c₁ + c₂)` when `|P u_k(z₀)| ≤ c₁` and `|H_k(z₀)| ≤ c₂`. -/
+private lemma bergmanProj_sub_self_le_of_pieces {ι : Type*} (I : Finset ι)
+    (u_fn H_fn : ι → ℂ → ℂ) {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ} (hφc : Continuous φ)
+    (hK : IsBergmanKernel φ K) {q F : ℂ → ℂ} {z₀ : ℂ} {c₁ c₂ : ℝ} (hq_cont : Continuous q)
+    (hq_lp : MemLp (fun w ↦ q w * (Real.exp (-φ w) : ℂ)) 2 volume)
+    (hF_diff : DifferentiableOn ℂ F univ) (hF_ae : F =ᵐ[volume] (fun w ↦ q w) - ∑ k ∈ I, u_fn k)
+    (hu_lp : ∀ k ∈ I, MemLp (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) 2 volume)
+    (hH_diff : ∀ k ∈ I, DifferentiableOn ℂ (H_fn k) (ball z₀ 1))
+    (hH_ae : ∀ k ∈ I, u_fn k =ᵐ[volume.restrict (ball z₀ 1)] H_fn k)
+    (hH_bd : ∀ k ∈ I, ‖H_fn k z₀‖ ≤ c₂)
+    (hP_bd : ∀ k ∈ I, ‖bergmanProj φ K (u_fn k) z₀‖ ≤ c₁) :
+    ‖bergmanProj φ K q z₀ - q z₀‖ ≤ (I.card : ℝ) * (c₁ + c₂) := by
+  have hF_lp : MemLp (fun w ↦ F w * (Real.exp (-φ w) : ℂ)) 2 volume := by
+    have hu_sum_lp : MemLp (fun w ↦ (∑ k ∈ I, u_fn k) w * (Real.exp (-φ w) : ℂ)) 2 volume := by
+      rw [show (fun w ↦ (∑ k ∈ I, u_fn k) w * (Real.exp (-φ w) : ℂ)) =
+          ∑ k ∈ I, fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ) by
+        ext w; simp [Finset.sum_apply, Finset.sum_mul]]
+      exact memLp_finsetSum' I hu_lp
+    exact (hq_lp.sub hu_sum_lp).ae_eq (hF_ae.mono fun w hw ↦ by
+      dsimp only [Pi.sub_apply] at hw ⊢; rw [hw, sub_mul])
+  have hF_rep : F z₀ = bergmanProj φ K F z₀ := (hK.2.2 F
+    ⟨differentiableOn_univ.mp hF_diff, by
+      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]; exact hF_lp.eLpNorm_lt_top⟩
+    z₀).trans (integral_congr_ae (ae_of_all _ fun w ↦ by ring))
+  have hP := bergmanProj_sub_finsetSum I u_fn hφc hK z₀ hq_lp hF_ae hu_lp
+  have hz := eq_sub_sum_at_center I u_fn H_fn hq_cont hF_diff hF_ae hH_diff hH_ae
+  have hdiff : bergmanProj φ K q z₀ - q z₀ =
+      (∑ k ∈ I, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I, H_fn k z₀ := by
+    linear_combination hz - hF_rep - hP
+  rw [hdiff]
+  calc ‖(∑ k ∈ I, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I, H_fn k z₀‖
+      ≤ ‖∑ k ∈ I, bergmanProj φ K (u_fn k) z₀‖ + ‖∑ k ∈ I, H_fn k z₀‖ := norm_sub_le _ _
+    _ ≤ (I.card : ℝ) * c₁ + (I.card : ℝ) * c₂ :=
+        add_le_add (norm_sum_le_card_mul_of_forall I _ hP_bd)
+          (norm_sum_le_card_mul_of_forall I _ hH_bd)
+    _ = _ := by ring
+
 lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) (hψ_cd : ContDiff ℝ (⊤ : ℕ∞) ψ)
     (hψ_lap : ∀ z, m ≤ paperLap ψ z ∧ paperLap ψ z ≤ M)
@@ -1161,19 +1200,6 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
       rw [show (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) =
           fun w ↦ u_k k hk w * (Real.exp (-φ w) : ℂ) by ext w; simp [u_fn, hk]]
       exact (hpiece k hk).1
-  have hF_lp : MemLp (fun w ↦ F_n w * (Real.exp (-φ w) : ℂ)) 2 volume := by
-    have hu_sum_lp : MemLp (fun w ↦ u_sum w * (Real.exp (-φ w) : ℂ)) 2 volume := by
-      rw [show (fun w ↦ u_sum w * (Real.exp (-φ w) : ℂ)) =
-          ∑ k ∈ I_n, fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ) by
-        ext w; simp [u_sum, Finset.sum_apply, Finset.sum_mul]]
-      exact memLp_finsetSum' I_n hu_fn_lp
-    exact (hχf_lp.sub hu_sum_lp).ae_eq (hF_ae.mono fun w hw ↦ by
-      dsimp only [Pi.sub_apply] at hw ⊢; rw [← hw, sub_mul])
-  have hF_rep : F_n z₀ = bergmanProj φ K F_n z₀ := (hK.2.2 F_n
-    ⟨differentiableOn_univ.mp hF_diff, by
-      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]; exact hF_lp.eLpNorm_lt_top⟩
-    z₀).trans (integral_congr_ae (ae_of_all _ fun w ↦ by ring))
-  have hP_F_eq := bergmanProj_sub_finsetSum I_n u_fn hφc hK z₀ hχf_lp hF_ae' hu_fn_lp
   let H_k : ∀ k ∈ I_n, ℂ → ℂ := fun k hk ↦ Classical.choose (hpiece k hk).2
   have hH_spec : ∀ k (hk : k ∈ I_n), DifferentiableOn ℂ (H_k k hk) (ball z₀ 1) ∧
       H_k k hk =ᵐ[volume.restrict (ball z₀ 1)] u_k k hk ∧
@@ -1186,34 +1212,25 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
   let H_fn : (ℤ × ℤ) → ℂ → ℂ := fun k w ↦ if hk : k ∈ I_n then H_k k hk w else 0
   have hHfn_eq : ∀ k (hk : k ∈ I_n), H_fn k = H_k k hk := fun k hk ↦ by
     ext w; simp [H_fn, hk]
-  have hχz₀ : (projBump (z₀ / (R : ℂ)) : ℂ) = 1 := projBump_div_eq_one hR0 (by linarith [norm_nonneg z₀])
-  have hF_z0_eq : F_n z₀ = f z₀ - ∑ k ∈ I_n, H_fn k z₀ := by
-    have hz_val := eq_sub_sum_at_center I_n u_fn H_fn hχf_cd.continuous hF_diff hF_ae'
-      (fun k hk ↦ by rw [hHfn_eq k hk]; exact (hH_spec k hk).1)
-      (fun k hk ↦ (hH_spec k hk).2.1.mono fun w hw ↦ by simp [u_fn, H_fn, hk, hw])
-    simp only [hχz₀, one_mul] at hz_val
-    exact hz_val
-  have hz := hP_F_eq.symm.trans (hF_rep.symm.trans hF_z0_eq)
-  rw [show bergmanProj φ K (fun w ↦ χ w * f w) z₀ - f z₀ =
-      (∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I_n, H_fn k z₀ by
-    linear_combination hz]
-  have hsum1 : ‖∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀‖ ≤
-      (I_n.card : ℝ) * (Real.exp (φ z₀) * (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root *
-        (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)))) :=
-    norm_sum_le_card_mul_of_forall I_n _ fun k hk ↦ by
+  have hχz₀ : (projBump (z₀ / (R : ℂ)) : ℂ) = 1 :=
+    projBump_div_eq_one hR0 (by linarith [norm_nonneg z₀])
+  have hbd := bergmanProj_sub_self_le_of_pieces I_n u_fn H_fn hφc hK hχf_cd.continuous hχf_lp
+    hF_diff hF_ae' hu_fn_lp (fun k hk ↦ by rw [hHfn_eq k hk]; exact (hH_spec k hk).1)
+    (fun k hk ↦ (hH_spec k hk).2.1.mono fun w hw ↦ by simp [u_fn, H_fn, hk, hw])
+    (c₁ := Real.exp (φ z₀) * (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root *
+        (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))))
+    (c₂ := Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
+        Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))))
+    (fun k hk ↦ by rw [hHfn_eq k hk]; exact (hH_spec k hk).2.2.1)
+    (fun k hk ↦ by
       rw [show u_fn k = u_k k hk by ext w; simp [u_fn, hk]]
-      exact (hH_spec k hk).2.2.2
-  have hsum2 : ‖∑ k ∈ I_n, H_fn k z₀‖ ≤
-      (I_n.card : ℝ) * (Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
-        Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)))) :=
-    norm_sum_le_card_mul_of_forall I_n _ fun k hk ↦ by
-      rw [hHfn_eq k hk]; exact (hH_spec k hk).2.2.1
+      exact (hH_spec k hk).2.2.2)
+  simp only [hχz₀, one_mul] at hbd
   have hexp_nneg : 0 ≤ C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) := by
     rw [hCt]; positivity
-  calc ‖(∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I_n, H_fn k z₀‖
-      ≤ ‖∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀‖ + ‖∑ k ∈ I_n, H_fn k z₀‖ := norm_sub_le _ _
-    _ ≤ (I_n.card : ℝ) * (C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) :=
-        (add_le_add hsum1 hsum2).trans_eq (by rw [hCt]; ring)
+  calc _ ≤ _ := hbd
+    _ = (I_n.card : ℝ) * (C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := by
+        rw [hCt]; ring
     _ ≤ (4 * R + 5) ^ 2 * (C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := by gcongr
     _ = C_tot * ((4 * R + 5) ^ 2 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) := by ring
 

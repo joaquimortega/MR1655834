@@ -41,13 +41,25 @@ editorial differences found by page-by-page visual inspection are:
   spaces of analytic functions* in the PDF (both print pages `109–120`, though the actual journal
   pagination of Crelle 464 is `109–128`); `[8]` fixes `B Ya. Levin` to `B. Ya. Levin`; `[10]` has
   `\toappear` and `$A_p$` in TeX versus `13 (1997), 361–376` and `$(A_p)$` in the PDF.
-- **P-09 (Additional minor copy-edits TeX → PDF):** TeX line 455 `neigborhood` → PDF p. 253
-  `neighborhood`; TeX lines 709/727/729 `holds` / `We obtain now` / `we will give` → PDF p. 258
+- **P-09 (Additional minor copy-edits TeX → PDF):** TeX lines 709/727/729 `holds` / `We obtain now` / `we will give` → PDF p. 258
   `holds:` / `We now obtain` / `we shall give`; TeX lines 846/871 `and moreover` → PDF p. 260
   `and, moreover,` (twice); TeX line 1009 `By Lemma 5 and 6` → PDF p. 262 `By Lemmas 5 and 6`;
   PDF p. 266 adds `(Received January 14, 1998 and in revised form May 17, 1998)`. *(Note: visual
   inspection at 3× zoom of PDF p. 256 line 2 confirms the subscript typo `_{\phi_{a_j,p}}` is
   still present in the printed PDF; it is recorded under N-11 below.)*
+
+  *(Correction: an earlier version of this entry listed "neigborhood → neighborhood" (TeX line 455,
+  p. 253); a 400-dpi render shows that the print still reads "neigborhood", so it is a misprint of the
+  print, corrected only in `fixed/paper.tex`.)*
+- **P-10 (Further print copy-edits, found while building `fixed/original.tex`):** left running head
+  "J. Ortega-Cerdà and K. Seip"; no keywords or subject classification in the print; "Department of
+  Mathematical Sciences" in Seip's address (p. 266); reference styles of [2], [6], [11], [12], [14];
+  punctuation: "(see [12, 13, 9]) all rest" (p. 247), "Moreover, the first and second condition"
+  (p. 250), "1, |z| ≥ 1," in both definitions of Ω (pp. 251, 254), "i.e., for any" (p. 251),
+  "Moreover, the dual" (p. 252), "instead of 𝓕^∞_ψ is at the beginning" (p. 256), "and, for any b_m"
+  (p. 260), "Take, for instance," (p. 263), "small ε > 0, Γ is sampling" (p. 264). P-02 also covers
+  the hand-written references "(1)", "(4)", "(5)" and `\thetag{1}` (twice, e.g. "a priori
+  assumption (2.1)", p. 250). Details: `fixed/CHANGES.md`.
 
 ---
 
@@ -401,6 +413,9 @@ editorial differences found by page-by-page visual inspection are:
   2. For the second sentence (switching from `γ_0` to any `γ_1 ∈ Γ`), if `γ_1` is a zero of `f`
      of multiplicity `k ≥ 1`, one must divide by `(z - γ_1)^k` (not just `z - γ_1`), forming
      `g(z) = ((z - γ_0) / (z - γ_1)^k) f(z) ∈ 𝓕^p_φ`.
+     *(Simplification (S), found while correcting the TeX: multiple zeros cannot occur. If `f` had a
+     zero of order `≥ 2` at `γ_1`, then `g(z) = f(z)(z - γ_0)/(z - γ_1) ∈ 𝓕^p_φ` would vanish on all of
+     `Γ` without being `≡ 0`, contradicting that `Γ` is sampling; so dividing by `z - γ_1` suffices.)*
   3. In the final paragraph, picking three distinct points `λ_1, λ_2, λ_3 ∈ Λ` requires knowing
      `#Λ ≥ 3`, which follows from `D^-_ψ(Λ) ≥ 2/π > 0` (Corollary 2).
   4. *Simplification (S):* closedness of `Y + ℂ e_{γ_0}` can be avoided altogether: either

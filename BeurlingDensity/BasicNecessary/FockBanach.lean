@@ -18,14 +18,14 @@ noncomputable section
 namespace BD
 
 /-- The weighted norm of the zero function vanishes. -/
-lemma fockNorm_zero_fn (φ : ℂ → ℝ) (p : ℝ≥0∞) : fockNorm φ p 0 = 0 := by
+lemma fockNorm_zero (φ : ℂ → ℝ) (p : ℝ≥0∞) : fockNorm φ p 0 = 0 := by
   by_cases hp' : p = ∞
   · subst hp'
     simp [fockNorm]
   · simp [fockNorm, hp']
 
 /-- Triangle inequality for `fockNorm` (`1 ≤ p`). -/
-lemma fockNorm_add_fn_le (φ : ℂ → ℝ) {p : ℝ≥0∞} (hp : 1 ≤ p) (f g : ℂ → ℂ) :
+lemma fockNorm_add_le (φ : ℂ → ℝ) {p : ℝ≥0∞} (hp : 1 ≤ p) (f g : ℂ → ℂ) :
     fockNorm φ p (f + g) ≤ fockNorm φ p f + fockNorm φ p g := by
   by_cases hp' : p = ∞
   · subst hp'
@@ -48,7 +48,7 @@ lemma fockNorm_add_fn_le (φ : ℂ → ℝ) {p : ℝ≥0∞} (hp : 1 ≤ p) (f g
     exact eLpNorm_add_le hp
 
 /-- Homogeneity of `fockNorm`. -/
-lemma fockNorm_smul_fn (φ : ℂ → ℝ) (p : ℝ≥0∞) (c : ℂ) (f : ℂ → ℂ) :
+lemma fockNorm_smul (φ : ℂ → ℝ) (p : ℝ≥0∞) (c : ℂ) (f : ℂ → ℂ) :
     fockNorm φ p (c • f) = ENNReal.ofReal ‖c‖ * fockNorm φ p f := by
   by_cases hp' : p = ∞
   · subst hp'
@@ -79,20 +79,20 @@ lemma FockSpaceElt.ext {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
 instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) :
     Zero (FockSpaceElt hφ hp) :=
-  ⟨⟨0, differentiable_const 0, by rw [fockNorm_zero_fn]; exact ENNReal.zero_lt_top⟩⟩
+  ⟨⟨0, differentiable_const 0, by rw [fockNorm_zero]; exact ENNReal.zero_lt_top⟩⟩
 
 instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) :
     Add (FockSpaceElt hφ hp) :=
   ⟨fun f g ↦ ⟨f.toFun + g.toFun, f.mem.1.add g.mem.1,
-    (fockNorm_add_fn_le φ hp f.toFun g.toFun).trans_lt (ENNReal.add_lt_top.mpr ⟨f.mem.2, g.mem.2⟩)⟩⟩
+    (fockNorm_add_le φ hp f.toFun g.toFun).trans_lt (ENNReal.add_lt_top.mpr ⟨f.mem.2, g.mem.2⟩)⟩⟩
 
 instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) :
     Neg (FockSpaceElt hφ hp) :=
   ⟨fun f ↦ ⟨-f.toFun, f.mem.1.neg, by
     have heq : -f.toFun = (-1 : ℂ) • f.toFun := by ext z; simp
-    rw [heq, fockNorm_smul_fn]
+    rw [heq, fockNorm_smul]
     simp [f.mem.2]⟩⟩
 
 instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
@@ -101,8 +101,8 @@ instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   sub f g := ⟨f.toFun - g.toFun, f.mem.1.sub g.mem.1, by
     have heq : f.toFun - g.toFun = f.toFun + (-1 : ℂ) • g.toFun := by ext z; simp [sub_eq_add_neg]
     rw [heq]
-    refine (fockNorm_add_fn_le φ hp _ _).trans_lt (ENNReal.add_lt_top.mpr ⟨f.mem.2, ?_⟩)
-    rw [fockNorm_smul_fn]
+    refine (fockNorm_add_le φ hp _ _).trans_lt (ENNReal.add_lt_top.mpr ⟨f.mem.2, ?_⟩)
+    rw [fockNorm_smul]
     simp [g.mem.2]⟩
   add_assoc _ _ _ := FockSpaceElt.ext (add_assoc _ _ _)
   zero_add _ := FockSpaceElt.ext (zero_add _)
@@ -117,7 +117,7 @@ instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) :
     Module ℂ (FockSpaceElt hφ hp) where
   smul c f := ⟨c • f.toFun, f.mem.1.const_smul c, by
-    rw [fockNorm_smul_fn]; exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top f.mem.2⟩
+    rw [fockNorm_smul]; exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top f.mem.2⟩
   one_smul _ := FockSpaceElt.ext (one_smul _ _)
   mul_smul _ _ _ := FockSpaceElt.ext (mul_smul _ _ _)
   smul_zero _ := FockSpaceElt.ext (smul_zero _)
@@ -137,14 +137,14 @@ lemma FockSpaceElt.normedSpaceCore {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : 
   norm_nonneg _ := ENNReal.toReal_nonneg
   norm_smul c f := by
     change (fockNorm φ p (c • f.toFun)).toReal = ‖c‖ * (fockNorm φ p f.toFun).toReal
-    rw [fockNorm_smul_fn, ENNReal.toReal_mul, ENNReal.toReal_ofReal (norm_nonneg c)]
+    rw [fockNorm_smul, ENNReal.toReal_mul, ENNReal.toReal_ofReal (norm_nonneg c)]
   norm_triangle f g := by
     change (fockNorm φ p (f.toFun + g.toFun)).toReal ≤
       (fockNorm φ p f.toFun).toReal + (fockNorm φ p g.toFun).toReal
     calc (fockNorm φ p (f.toFun + g.toFun)).toReal
         ≤ (fockNorm φ p f.toFun + fockNorm φ p g.toFun).toReal :=
           ENNReal.toReal_mono (ENNReal.add_lt_top.mpr ⟨f.mem.2, g.mem.2⟩).ne
-            (fockNorm_add_fn_le φ hp f.toFun g.toFun)
+            (fockNorm_add_le φ hp f.toFun g.toFun)
       _ = (fockNorm φ p f.toFun).toReal + (fockNorm φ p g.toFun).toReal :=
           ENNReal.toReal_add f.mem.2.ne g.mem.2.ne
   norm_eq_zero_iff f := by
@@ -160,7 +160,7 @@ lemma FockSpaceElt.normedSpaceCore {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : 
       exact norm_le_zero_iff.mp (nonpos_of_mul_nonpos_left hle0 (Real.exp_pos _))
     · subst h
       change (fockNorm φ p 0).toReal = 0
-      simp [fockNorm_zero_fn]
+      simp [fockNorm_zero]
 
 instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) :

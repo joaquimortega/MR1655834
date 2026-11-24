@@ -232,12 +232,12 @@ private lemma memFock_mul_sub_of_pow {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
 private lemma memFock_smul {φ : ℂ → ℝ} {p : ℝ≥0∞} {f : ℂ → ℂ} (hf : MemFock φ p f) (c : ℂ) :
     MemFock φ p (c • f) :=
   ⟨hf.1.const_smul c, by
-    rw [fockNorm_smul_fn]; exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hf.2⟩
+    rw [fockNorm_smul]; exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hf.2⟩
 
 private lemma memFock_add {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) {f g : ℂ → ℂ}
     (hf : MemFock φ p f) (hg : MemFock φ p g) : MemFock φ p (f + g) :=
   ⟨hf.1.add hg.1,
-    (fockNorm_add_fn_le φ hp f g).trans_lt (ENNReal.add_lt_top.mpr ⟨hf.2, hg.2⟩)⟩
+    (fockNorm_add_le φ hp f g).trans_lt (ENNReal.add_lt_top.mpr ⟨hf.2, hg.2⟩)⟩
 
 private lemma memFock_sub {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) {f g : ℂ → ℂ}
     (hf : MemFock φ p f) (hg : MemFock φ p g) : MemFock φ p (f - g) := by
@@ -250,7 +250,7 @@ private lemma memFock_finset_sum {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤
     MemFock φ p (∑ i ∈ s, F i) := by
   classical
   induction s using Finset.induction_on with
-  | empty => exact ⟨by simp, by simp [fockNorm_zero_fn]⟩
+  | empty => exact ⟨by simp, by simp [fockNorm_zero]⟩
   | insert a s ha ih =>
     rw [Finset.sum_insert ha]
     exact memFock_add hp (hF a (Finset.mem_insert_self _ _))

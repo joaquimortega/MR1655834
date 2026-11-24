@@ -100,122 +100,86 @@ theorem genWeight_ball_le {μ : Measure ℂ} {A₀ ρ : ℝ} (hA₀ : 0 ≤ A₀
         rw [Finset.sum_const, nsmul_eq_mul, ENNReal.ofReal_mul (Nat.cast_nonneg _),
           ENNReal.ofReal_natCast]
 
-theorem genWeight_logIntegral_bound {φ : ℂ → ℝ} {μ : Measure ℂ}
-    (hφ : IsGenSubharmonicWeight φ μ) {R₀ K₀ : ℝ} (hR₀ : 0 < R₀) (hK₀_nn : 0 ≤ K₀)
-    (hK₀ : ∀ z : ℂ, μ (ball z R₀) ≤ ENNReal.ofReal K₀) :
-    ∃ B : ℝ, 0 ≤ B ∧ ∀ z : ℂ,
-      IntegrableOn (fun t : ℝ ↦ (μ (ball z t)).toReal / t) (Ioo 0 R₀) ∧
-      (2 / Real.pi) * ∫ t in Ioo 0 R₀, (μ (ball z t)).toReal / t ≤ B := by
-  have : IsLocallyFiniteMeasure μ := hφ.subharmonic.locallyFinite
-  obtain ⟨C₀', hlogPot⟩ := hφ.bdd_logPot
-  set C₀ : ℝ := max C₀' 0
-  have hC₀ : 0 ≤ C₀ := le_max_right _ _
-  set B₀ : ℝ := max (Real.log R₀) 0 * K₀ + C₀
-  have hB₀ : 0 ≤ B₀ := add_nonneg (mul_nonneg (le_max_right _ _) hK₀_nn) hC₀
-  refine ⟨(2 / Real.pi) * B₀, mul_nonneg (by positivity) hB₀, fun z ↦ ?_⟩
-  have hμR_fin : μ (ball z R₀) < ∞ := (hK₀ z).trans_lt ENNReal.ofReal_lt_top
-  have : IsFiniteMeasure (μ.restrict (ball z R₀)) :=
-    ⟨by rw [Measure.restrict_apply_univ]; exact hμR_fin⟩
-  have hmono := monotone_toReal_measure_ball (μ := μ) z
+/-- Layer-cake identity: `μ(D(z,t))/t` as a lower integral of `t⁻¹` over the ball of radius `R₀`. -/
+private lemma ofReal_toReal_div_eq_lintegral {μ : Measure ℂ} (z : ℂ) {R₀ t : ℝ}
+    (hμR_fin : μ (ball z R₀) < ∞) (ht : t ∈ Ioo 0 R₀) :
+    ENNReal.ofReal ((μ (ball z t)).toReal / t) =
+      ∫⁻ ζ in ball z R₀, (if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) ∂μ := by
+  have hfin_t : μ (ball z t) ≠ ∞ :=
+    ((measure_mono (ball_subset_ball ht.2.le)).trans_lt hμR_fin).ne
+  rw [div_eq_mul_inv, ENNReal.ofReal_mul ENNReal.toReal_nonneg, ENNReal.ofReal_toReal hfin_t]
+  have hset : (fun ζ : ℂ ↦ if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) =
+      (ball z t).indicator (fun _ ↦ ENNReal.ofReal t⁻¹) := by
+    ext ζ; by_cases hζ : ζ ∈ ball z t
+    · have hlt : dist z ζ < t := by simpa [mem_ball, dist_comm] using hζ
+      simp [hζ, hlt]
+    · have hnot : ¬ dist z ζ < t := fun h ↦ hζ (by simpa [mem_ball, dist_comm] using h)
+      simp [hζ, hnot]
+  rw [setLIntegral_congr_fun measurableSet_ball (fun ζ _ ↦ congrFun hset ζ),
+    lintegral_indicator measurableSet_ball, Measure.restrict_restrict measurableSet_ball,
+    inter_eq_left.2 (ball_subset_ball ht.2.le), setLIntegral_const, mul_comm]
+
+/-- `∫₀^{R₀} 1_{d < t} t⁻¹ dt = log R₀ + log d⁻¹` for `0 < d < R₀`. -/
+private lemma lintegral_Ioo_ite_inv {d R₀ : ℝ} (hd : 0 < d) (hR₀ : 0 < R₀) (hdR : d < R₀) :
+    (∫⁻ t in Ioo 0 R₀, if d < t then ENNReal.ofReal t⁻¹ else 0) =
+      ENNReal.ofReal (Real.log R₀ + Real.log d⁻¹) := by
+  have hsplit : (∫⁻ t in Ioo 0 R₀, if d < t then ENNReal.ofReal t⁻¹ else 0) =
+      ∫⁻ t in Ioo d R₀, ENNReal.ofReal t⁻¹ := by
+    rw [← lintegral_indicator measurableSet_Ioo, ← lintegral_indicator measurableSet_Ioo]
+    congr 1; ext t
+    by_cases ht1 : t ∈ Ioo d R₀
+    · have ht0 : t ∈ Ioo 0 R₀ := ⟨hd.trans ht1.1, ht1.2⟩
+      simp [ht1, ht0, ht1.1]
+    · by_cases ht0 : t ∈ Ioo 0 R₀
+      · have hnot : ¬ d < t := fun h ↦ ht1 ⟨h, ht0.2⟩
+        simp [ht1, ht0, hnot]
+      · simp [ht1, ht0]
+  have hint_inv : IntegrableOn (fun t : ℝ ↦ t⁻¹) (Ioo d R₀) :=
+    ((continuousOn_id (s := Icc d R₀)).inv₀ fun t ht ↦
+      (hd.trans_le ht.1).ne').integrableOn_Icc.mono_set Ioo_subset_Icc_self
+  have hval : ∫ t in Ioo d R₀, t⁻¹ = Real.log R₀ + Real.log d⁻¹ := by
+    rw [← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le hdR.le,
+      integral_inv_of_pos hd hR₀, div_eq_mul_inv, Real.log_mul hR₀.ne' (inv_ne_zero hd.ne')]
+  rw [hsplit, ← hval]
+  exact (ofReal_integral_eq_lintegral_ofReal hint_inv (by
+    filter_upwards [ae_restrict_mem measurableSet_Ioo] with t ht
+    exact inv_nonneg.2 (hd.trans ht.1).le)).symm
+
+/-- Pointwise bound of `log R₀ + log d⁻¹` by the logarithmic potential integrand. -/
+private lemma ofReal_log_add_le_indicator {z ζ : ℂ} (R₀ : ℝ) (hζz : ζ ≠ z) :
+    ENNReal.ofReal (Real.log R₀ + Real.log (dist z ζ)⁻¹) ≤
+      ENNReal.ofReal (max (Real.log R₀) 0) + (ball z 1).indicator
+        (fun ζ ↦ if ζ = z then ∞ else ENNReal.ofReal (Real.log (dist z ζ)⁻¹)) ζ := by
+  have hd : 0 < dist z ζ := dist_pos.2 hζz.symm
+  by_cases hζ1 : ζ ∈ ball z 1
+  · have hd1 : dist z ζ < 1 := by simpa [mem_ball, dist_comm] using hζ1
+    have hlog_inv_nn : 0 ≤ Real.log (dist z ζ)⁻¹ :=
+      Real.log_nonneg ((one_lt_inv₀ hd).2 hd1).le
+    calc ENNReal.ofReal (Real.log R₀ + Real.log (dist z ζ)⁻¹)
+        ≤ ENNReal.ofReal (max (Real.log R₀) 0 + Real.log (dist z ζ)⁻¹) :=
+          ENNReal.ofReal_le_ofReal (add_le_add (le_max_left _ _) le_rfl)
+      _ = ENNReal.ofReal (max (Real.log R₀) 0) + ENNReal.ofReal (Real.log (dist z ζ)⁻¹) :=
+          ENNReal.ofReal_add (le_max_right _ _) hlog_inv_nn
+      _ = _ := by simp [hζ1, hζz]
+  · have hd1 : 1 ≤ dist z ζ := by
+      rw [mem_ball, dist_comm, not_lt] at hζ1; exact hζ1
+    have hlog_inv_np : Real.log (dist z ζ)⁻¹ ≤ 0 :=
+      Real.log_nonpos (inv_nonneg.2 hd.le) (inv_le_one_of_one_le₀ hd1)
+    calc ENNReal.ofReal (Real.log R₀ + Real.log (dist z ζ)⁻¹)
+        ≤ ENNReal.ofReal (max (Real.log R₀) 0) :=
+          ENNReal.ofReal_le_ofReal (by linarith [le_max_left (Real.log R₀) 0])
+      _ ≤ _ := le_self_add
+
+/-- From a lower-integral bound on `μ(D(z,t))/t` to integrability and a bound on the integral. -/
+private lemma integrableOn_div_and_le_of_lintegral_le {μ : Measure ℂ} [IsLocallyFiniteMeasure μ]
+    (z : ℂ) {R₀ B₀ : ℝ} (hB₀ : 0 ≤ B₀)
+    (hlint_le : ∫⁻ t in Ioo 0 R₀, ENNReal.ofReal ((μ (ball z t)).toReal / t) ≤
+      ENNReal.ofReal B₀) :
+    IntegrableOn (fun t : ℝ ↦ (μ (ball z t)).toReal / t) (Ioo 0 R₀) ∧
+      ∫ t in Ioo 0 R₀, (μ (ball z t)).toReal / t ≤ B₀ := by
   have haesm : AEStronglyMeasurable (fun t : ℝ ↦ (μ (ball z t)).toReal / t)
       (volume.restrict (Ioo 0 R₀)) :=
-    (hmono.measurable.div measurable_id).aestronglyMeasurable
-  let g : ℂ → ℝ≥0∞ := fun ζ ↦ if ζ = z then ∞ else ENNReal.ofReal (Real.log (dist z ζ)⁻¹)
-  have hlint_le : ∫⁻ t in Ioo 0 R₀, ENNReal.ofReal ((μ (ball z t)).toReal / t) ≤
-      ENNReal.ofReal B₀ := by
-    have heq_inner : ∀ t ∈ Ioo 0 R₀, ENNReal.ofReal ((μ (ball z t)).toReal / t) =
-        ∫⁻ ζ in ball z R₀, (if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) ∂μ := fun t ht ↦ by
-      have hfin_t : μ (ball z t) ≠ ∞ :=
-        ((measure_mono (ball_subset_ball ht.2.le)).trans_lt hμR_fin).ne
-      rw [div_eq_mul_inv, ENNReal.ofReal_mul ENNReal.toReal_nonneg,
-        ENNReal.ofReal_toReal hfin_t]
-      have hset : (fun ζ : ℂ ↦ if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) =
-          (ball z t).indicator (fun _ ↦ ENNReal.ofReal t⁻¹) := by
-        ext ζ; by_cases hζ : ζ ∈ ball z t
-        · have hlt : dist z ζ < t := by simpa [mem_ball, dist_comm] using hζ
-          simp [hζ, hlt]
-        · have hnot : ¬ dist z ζ < t := fun h ↦ hζ (by simpa [mem_ball, dist_comm] using h)
-          simp [hζ, hnot]
-      rw [setLIntegral_congr_fun measurableSet_ball (fun ζ _ ↦ congrFun hset ζ),
-        lintegral_indicator measurableSet_ball, Measure.restrict_restrict measurableSet_ball,
-        inter_eq_left.2 (ball_subset_ball ht.2.le), setLIntegral_const, mul_comm]
-    have hm_prod : Measurable (fun p : ℝ × ℂ ↦
-        if dist z p.2 < p.1 then ENNReal.ofReal p.1⁻¹ else 0) :=
-      Measurable.ite (isOpen_lt (continuous_dist.comp (continuous_const.prodMk continuous_snd))
-        continuous_fst).measurableSet
-        (ENNReal.measurable_ofReal.comp measurable_fst.inv) measurable_const
-    rw [setLIntegral_congr_fun measurableSet_Ioo heq_inner,
-      lintegral_lintegral_swap hm_prod.aemeasurable]
-    have hlog_le : ∫⁻ ζ in ball z 1, g ζ ∂μ ≤ ENNReal.ofReal C₀ :=
-      (hlogPot z).trans (ENNReal.ofReal_le_ofReal (le_max_left _ _))
-    have hae_bound : ∀ᵐ ζ ∂(μ.restrict (ball z R₀)),
-        (∫⁻ t in Ioo 0 R₀, if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) ≤
-          ENNReal.ofReal (max (Real.log R₀) 0) + (ball z 1).indicator g ζ := by
-      have hne : ∀ᵐ ζ ∂(μ.restrict (ball z R₀)), ζ ≠ z :=
-        ae_restrict_of_ae (ae_iff.2 (by simpa using genWeight_singleton_zero hφ z))
-      filter_upwards [ae_restrict_mem measurableSet_ball, hne] with ζ hζR hζz
-      have hd : 0 < dist z ζ := dist_pos.2 hζz.symm
-      have hdR : dist z ζ < R₀ := by simpa [mem_ball, dist_comm] using hζR
-      have hsplit : (∫⁻ t in Ioo 0 R₀, if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) =
-          ∫⁻ t in Ioo (dist z ζ) R₀, ENNReal.ofReal t⁻¹ := by
-        rw [← lintegral_indicator measurableSet_Ioo, ← lintegral_indicator measurableSet_Ioo]
-        congr 1; ext t
-        by_cases ht1 : t ∈ Ioo (dist z ζ) R₀
-        · have ht0 : t ∈ Ioo 0 R₀ := ⟨hd.trans ht1.1, ht1.2⟩
-          simp [ht1, ht0, ht1.1]
-        · by_cases ht0 : t ∈ Ioo 0 R₀
-          · have hnot : ¬ dist z ζ < t := fun h ↦ ht1 ⟨h, ht0.2⟩
-            simp [ht1, ht0, hnot]
-          · simp [ht1, ht0]
-      have hint_inv : IntegrableOn (fun t : ℝ ↦ t⁻¹) (Ioo (dist z ζ) R₀) :=
-        ((continuousOn_id (s := Icc (dist z ζ) R₀)).inv₀ fun t ht ↦
-          (hd.trans_le ht.1).ne').integrableOn_Icc.mono_set Ioo_subset_Icc_self
-      have hval : ∫ t in Ioo (dist z ζ) R₀, t⁻¹ = Real.log R₀ + Real.log (dist z ζ)⁻¹ := by
-        rw [← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le hdR.le,
-          integral_inv_of_pos hd hR₀, div_eq_mul_inv, Real.log_mul hR₀.ne' (inv_ne_zero hd.ne')]
-      have hofReal_eq : (∫⁻ t in Ioo (dist z ζ) R₀, ENNReal.ofReal t⁻¹) =
-          ENNReal.ofReal (Real.log R₀ + Real.log (dist z ζ)⁻¹) := by
-        rw [← hval]
-        exact (ofReal_integral_eq_lintegral_ofReal hint_inv (by
-          filter_upwards [ae_restrict_mem measurableSet_Ioo] with t ht
-          exact inv_nonneg.2 (hd.trans ht.1).le)).symm
-      rw [hsplit, hofReal_eq]
-      by_cases hζ1 : ζ ∈ ball z 1
-      · have hd1 : dist z ζ < 1 := by simpa [mem_ball, dist_comm] using hζ1
-        have hlog_inv_nn : 0 ≤ Real.log (dist z ζ)⁻¹ :=
-          Real.log_nonneg ((one_lt_inv₀ hd).2 hd1).le
-        calc ENNReal.ofReal (Real.log R₀ + Real.log (dist z ζ)⁻¹)
-            ≤ ENNReal.ofReal (max (Real.log R₀) 0 + Real.log (dist z ζ)⁻¹) :=
-              ENNReal.ofReal_le_ofReal (add_le_add (le_max_left _ _) le_rfl)
-          _ = ENNReal.ofReal (max (Real.log R₀) 0) + ENNReal.ofReal (Real.log (dist z ζ)⁻¹) :=
-              ENNReal.ofReal_add (le_max_right _ _) hlog_inv_nn
-          _ = ENNReal.ofReal (max (Real.log R₀) 0) + (ball z 1).indicator g ζ := by
-              simp [g, hζ1, hζz]
-      · have hd1 : 1 ≤ dist z ζ := by
-          rw [mem_ball, dist_comm, not_lt] at hζ1; exact hζ1
-        have hlog_inv_np : Real.log (dist z ζ)⁻¹ ≤ 0 :=
-          Real.log_nonpos (inv_nonneg.2 hd.le) (inv_le_one_of_one_le₀ hd1)
-        calc ENNReal.ofReal (Real.log R₀ + Real.log (dist z ζ)⁻¹)
-            ≤ ENNReal.ofReal (max (Real.log R₀) 0) :=
-              ENNReal.ofReal_le_ofReal (by linarith [le_max_left (Real.log R₀) 0])
-          _ ≤ ENNReal.ofReal (max (Real.log R₀) 0) + (ball z 1).indicator g ζ :=
-              le_self_add
-    calc ∫⁻ ζ in ball z R₀, (∫⁻ t in Ioo 0 R₀, if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) ∂μ
-        ≤ ∫⁻ ζ in ball z R₀, (ENNReal.ofReal (max (Real.log R₀) 0) + (ball z 1).indicator g ζ) ∂μ :=
-          lintegral_mono_ae hae_bound
-      _ = (∫⁻ _ in ball z R₀, ENNReal.ofReal (max (Real.log R₀) 0) ∂μ) +
-            ∫⁻ ζ in ball z R₀, (ball z 1).indicator g ζ ∂μ :=
-          lintegral_add_left measurable_const _
-      _ ≤ ENNReal.ofReal (max (Real.log R₀) 0) * μ (ball z R₀) + ∫⁻ ζ in ball z 1, g ζ ∂μ := by
-          rw [setLIntegral_const (ball z R₀) (ENNReal.ofReal (max (Real.log R₀) 0))]
-          refine add_le_add le_rfl ?_
-          conv_rhs => rw [← lintegral_indicator measurableSet_ball]
-          exact setLIntegral_le_lintegral (ball z R₀) ((ball z 1).indicator g)
-      _ ≤ ENNReal.ofReal (max (Real.log R₀) 0) * ENNReal.ofReal K₀ + ENNReal.ofReal C₀ :=
-          add_le_add (mul_le_mul_of_nonneg_left (hK₀ z) bot_le) hlog_le
-      _ = ENNReal.ofReal B₀ := by
-          rw [← ENNReal.ofReal_mul (le_max_right _ _),
-            ← ENNReal.ofReal_add (mul_nonneg (le_max_right _ _) hK₀_nn) hC₀]
+    ((monotone_toReal_measure_ball (μ := μ) z).measurable.div measurable_id).aestronglyMeasurable
   have hint : IntegrableOn (fun t : ℝ ↦ (μ (ball z t)).toReal / t) (Ioo 0 R₀) := by
     refine ⟨haesm, ?_⟩
     rw [HasFiniteIntegral]
@@ -233,9 +197,65 @@ theorem genWeight_logIntegral_bound {φ : ℂ → ℝ} {μ : Measure ℂ}
         rcases le_or_gt t 0 with ht0 | ht0
         · simp [ball_eq_empty.2 ht0]
         · exact div_nonneg ENNReal.toReal_nonneg ht0.le))
-  have hint_le : ∫ t in Ioo 0 R₀, (μ (ball z t)).toReal / t ≤ B₀ :=
-    (ENNReal.ofReal_le_ofReal_iff hB₀).1 (hofReal_int.symm ▸ hlint_le)
-  exact mul_le_mul_of_nonneg_left hint_le (by positivity)
+  exact (ENNReal.ofReal_le_ofReal_iff hB₀).1 (hofReal_int.symm ▸ hlint_le)
+
+theorem genWeight_logIntegral_bound {φ : ℂ → ℝ} {μ : Measure ℂ}
+    (hφ : IsGenSubharmonicWeight φ μ) {R₀ K₀ : ℝ} (hR₀ : 0 < R₀) (hK₀_nn : 0 ≤ K₀)
+    (hK₀ : ∀ z : ℂ, μ (ball z R₀) ≤ ENNReal.ofReal K₀) :
+    ∃ B : ℝ, 0 ≤ B ∧ ∀ z : ℂ,
+      IntegrableOn (fun t : ℝ ↦ (μ (ball z t)).toReal / t) (Ioo 0 R₀) ∧
+      (2 / Real.pi) * ∫ t in Ioo 0 R₀, (μ (ball z t)).toReal / t ≤ B := by
+  have : IsLocallyFiniteMeasure μ := hφ.subharmonic.locallyFinite
+  obtain ⟨C₀', hlogPot⟩ := hφ.bdd_logPot
+  set C₀ : ℝ := max C₀' 0
+  have hC₀ : 0 ≤ C₀ := le_max_right _ _
+  set B₀ : ℝ := max (Real.log R₀) 0 * K₀ + C₀
+  have hB₀ : 0 ≤ B₀ := add_nonneg (mul_nonneg (le_max_right _ _) hK₀_nn) hC₀
+  refine ⟨(2 / Real.pi) * B₀, mul_nonneg (by positivity) hB₀, fun z ↦ ?_⟩
+  have hμR_fin : μ (ball z R₀) < ∞ := (hK₀ z).trans_lt ENNReal.ofReal_lt_top
+  have : IsFiniteMeasure (μ.restrict (ball z R₀)) :=
+    ⟨by rw [Measure.restrict_apply_univ]; exact hμR_fin⟩
+  let g : ℂ → ℝ≥0∞ := fun ζ ↦ if ζ = z then ∞ else ENNReal.ofReal (Real.log (dist z ζ)⁻¹)
+  have hlint_le : ∫⁻ t in Ioo 0 R₀, ENNReal.ofReal ((μ (ball z t)).toReal / t) ≤
+      ENNReal.ofReal B₀ := by
+    rw [setLIntegral_congr_fun measurableSet_Ioo
+      (fun t ht ↦ ofReal_toReal_div_eq_lintegral z hμR_fin ht)]
+    have hm_prod : Measurable (fun p : ℝ × ℂ ↦
+        if dist z p.2 < p.1 then ENNReal.ofReal p.1⁻¹ else 0) :=
+      Measurable.ite (isOpen_lt (continuous_dist.comp (continuous_const.prodMk continuous_snd))
+        continuous_fst).measurableSet
+        (ENNReal.measurable_ofReal.comp measurable_fst.inv) measurable_const
+    rw [lintegral_lintegral_swap hm_prod.aemeasurable]
+    have hlog_le : ∫⁻ ζ in ball z 1, g ζ ∂μ ≤ ENNReal.ofReal C₀ :=
+      (hlogPot z).trans (ENNReal.ofReal_le_ofReal (le_max_left _ _))
+    have hae_bound : ∀ᵐ ζ ∂(μ.restrict (ball z R₀)),
+        (∫⁻ t in Ioo 0 R₀, if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) ≤
+          ENNReal.ofReal (max (Real.log R₀) 0) + (ball z 1).indicator g ζ := by
+      have hne : ∀ᵐ ζ ∂(μ.restrict (ball z R₀)), ζ ≠ z :=
+        ae_restrict_of_ae (ae_iff.2 (by simpa using genWeight_singleton_zero hφ z))
+      filter_upwards [ae_restrict_mem measurableSet_ball, hne] with ζ hζR hζz
+      have hd : 0 < dist z ζ := dist_pos.2 hζz.symm
+      have hdR : dist z ζ < R₀ := by simpa [mem_ball, dist_comm] using hζR
+      rw [lintegral_Ioo_ite_inv hd hR₀ hdR]
+      exact ofReal_log_add_le_indicator R₀ hζz
+    calc ∫⁻ ζ in ball z R₀, (∫⁻ t in Ioo 0 R₀, if dist z ζ < t then ENNReal.ofReal t⁻¹ else 0) ∂μ
+        ≤ ∫⁻ ζ in ball z R₀, (ENNReal.ofReal (max (Real.log R₀) 0) + (ball z 1).indicator g ζ) ∂μ :=
+          lintegral_mono_ae hae_bound
+      _ = (∫⁻ _ in ball z R₀, ENNReal.ofReal (max (Real.log R₀) 0) ∂μ) +
+            ∫⁻ ζ in ball z R₀, (ball z 1).indicator g ζ ∂μ :=
+          lintegral_add_left measurable_const _
+      _ ≤ ENNReal.ofReal (max (Real.log R₀) 0) * μ (ball z R₀) + ∫⁻ ζ in ball z 1, g ζ ∂μ := by
+          rw [setLIntegral_const (ball z R₀) (ENNReal.ofReal (max (Real.log R₀) 0))]
+          refine add_le_add le_rfl ?_
+          conv_rhs => rw [← lintegral_indicator measurableSet_ball]
+          exact setLIntegral_le_lintegral (ball z R₀) ((ball z 1).indicator g)
+      _ ≤ ENNReal.ofReal (max (Real.log R₀) 0) * ENNReal.ofReal K₀ + ENNReal.ofReal C₀ :=
+          add_le_add (mul_le_mul_of_nonneg_left (hK₀ z) bot_le) hlog_le
+      _ = ENNReal.ofReal B₀ := by
+          rw [← ENNReal.ofReal_mul (le_max_right _ _),
+            ← ENNReal.ofReal_add (mul_nonneg (le_max_right _ _) hK₀_nn) hC₀]
+  obtain ⟨hint, hint_le⟩ := integrableOn_div_and_le_of_lintegral_le z hB₀ hlint_le
+  exact ⟨hint, mul_le_mul_of_nonneg_left hint_le (by positivity)⟩
 
 theorem genWeight_lower_quad {μ : Measure ℂ} {R c R₀ : ℝ}
     (hR : 0 < R) (hc : 0 < c) (hR₀ : 0 < R₀)

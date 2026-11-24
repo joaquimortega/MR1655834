@@ -114,6 +114,59 @@ theorem bergmanProj_projects {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     exact bergmanProj_eq_self_of_memFock_top hφ hK hC_B hε hK_bd
       (memFock_top_of_memFock hφ hp hf) z₀
 
+/-- Pointwise exponential decay of the Bergman projection of the truncation of a function in
+`𝓕^∞_φ` to a ball. -/
+private lemma bergmanProj_ball_indicator_bound {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ} {C_B ε B R : ℝ}
+    (hC_B : 0 < C_B) (hε : 0 < ε) (hB : 0 ≤ B) (hR : 0 < R)
+    (hK_bd : ∀ z ζ : ℂ, ‖K z ζ‖ ≤ C_B * Real.exp (φ z + φ ζ - ε * dist z ζ)) {f : ℂ → ℂ}
+    (hf_bd : ∀ w : ℂ, ‖f w‖ * Real.exp (-φ w) ≤ B) (z : ℂ) :
+    ‖bergmanProj φ K ((ball 0 R).indicator f) z‖ * Real.exp (-φ z) ≤
+      (C_B * B * (Real.pi * R ^ 2) * Real.exp (ε * R)) * Real.exp (-ε * ‖z‖) := by
+  have he_le : ‖bergmanProj φ K ((ball 0 R).indicator f) z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
+      ENNReal.ofReal ((C_B * B * (Real.pi * R ^ 2) * Real.exp (ε * R)) * Real.exp (-ε * ‖z‖)) := by
+    calc ‖bergmanProj φ K ((ball 0 R).indicator f) z‖ₑ * ENNReal.ofReal (Real.exp (-φ z))
+        ≤ (∫⁻ ζ, ‖((ball 0 R).indicator f) ζ * K z ζ * (Real.exp (-2 * φ ζ) : ℂ)‖ₑ) *
+            ENNReal.ofReal (Real.exp (-φ z)) := by
+          gcongr; exact eNorm_integral_le_lintegral_eNorm _
+      _ = ∫⁻ ζ, ‖((ball 0 R).indicator f) ζ * K z ζ * (Real.exp (-2 * φ ζ) : ℂ)‖ₑ *
+            ENNReal.ofReal (Real.exp (-φ z)) :=
+          (lintegral_mul_const' _ _ ENNReal.ofReal_ne_top).symm
+      _ = ∫⁻ ζ in ball (0 : ℂ) R, ‖f ζ * K z ζ * (Real.exp (-2 * φ ζ) : ℂ)‖ₑ *
+            ENNReal.ofReal (Real.exp (-φ z)) := by
+          rw [← lintegral_indicator measurableSet_ball]
+          exact lintegral_congr fun ζ ↦ by by_cases hζ : ζ ∈ ball (0 : ℂ) R <;> simp [hζ]
+      _ ≤ ∫⁻ _ζ in ball (0 : ℂ) R,
+            ENNReal.ofReal (C_B * B * Real.exp (-ε * (‖z‖ - R))) := by
+          refine setLIntegral_mono' measurableSet_ball fun ζ hζ ↦ ?_
+          rw [← ofReal_norm, ← ENNReal.ofReal_mul (norm_nonneg _)]
+          refine ENNReal.ofReal_le_ofReal ?_
+          have hζR : ‖ζ‖ < R := mem_ball_zero_iff.mp hζ
+          have hdist : ‖z‖ - R ≤ dist z ζ := by
+            have := dist_triangle z ζ 0; simp only [dist_zero_right] at this; linarith
+          have h1 := mul_le_mul_of_nonneg_right (norm_mul_bergmanKernel_exp_le hK_bd f z ζ)
+            (Real.exp_pos (-φ z)).le
+          refine h1.trans ?_
+          have he1 : Real.exp (φ z) * Real.exp (-φ z) = 1 := by
+            rw [← Real.exp_add, add_neg_cancel, Real.exp_zero]
+          have he2 : Real.exp (-ε * dist ζ z) ≤ Real.exp (-ε * (‖z‖ - R)) :=
+            Real.exp_le_exp.mpr (by rw [dist_comm]; nlinarith [hε.le])
+          calc C_B * Real.exp (φ z) * (‖f ζ‖ * Real.exp (-φ ζ) * Real.exp (-ε * dist ζ z)) *
+                Real.exp (-φ z)
+              = C_B * (Real.exp (φ z) * Real.exp (-φ z)) * (‖f ζ‖ * Real.exp (-φ ζ)) *
+                  Real.exp (-ε * dist ζ z) := by ring
+            _ ≤ C_B * 1 * B * Real.exp (-ε * (‖z‖ - R)) := by
+                rw [he1]; gcongr; exact hf_bd ζ
+            _ = _ := by ring
+      _ = ENNReal.ofReal (C_B * B * Real.exp (-ε * (‖z‖ - R))) * volume (ball (0 : ℂ) R) :=
+          setLIntegral_const _ _
+      _ = ENNReal.ofReal ((C_B * B * (Real.pi * R ^ 2) * Real.exp (ε * R)) *
+            Real.exp (-ε * ‖z‖)) := by
+          rw [BOC.volume_ball_complex 0 hR.le, ← ENNReal.ofReal_mul (by positivity)]
+          congr 1; rw [show Real.exp (-ε * (‖z‖ - R)) = Real.exp (ε * R) * Real.exp (-ε * ‖z‖)
+            by rw [← Real.exp_add]; congr 1; ring]; ring
+  rw [← ofReal_norm, ← ENNReal.ofReal_mul (norm_nonneg _)] at he_le
+  exact (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp he_le
+
 /-- Truncated Bergman projections approximate `f ∈ 𝓕^∞_φ` pointwise by functions in `𝓕^{∞,0}_φ`
 with uniformly bounded `𝓕^∞_φ` norm. -/
 theorem bergmanProj_indicator_approx {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
@@ -149,50 +202,8 @@ theorem bergmanProj_indicator_approx {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
     refine ⟨⟨hmem, ?_⟩, hnorm.trans (mul_le_mul_of_nonneg_left hfR_lp zero_le)⟩
     let A_R : ℝ := C_B * B_f * (Real.pi * R ^ 2) * Real.exp (ε * R)
     have hbd_z : ∀ z : ℂ,
-        ‖bergmanProj φ K fR_in z‖ * Real.exp (-φ z) ≤ A_R * Real.exp (-ε * ‖z‖) := fun z ↦ by
-      have he_le : ‖bergmanProj φ K fR_in z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
-          ENNReal.ofReal (A_R * Real.exp (-ε * ‖z‖)) := by
-        calc ‖bergmanProj φ K fR_in z‖ₑ * ENNReal.ofReal (Real.exp (-φ z))
-            ≤ (∫⁻ ζ, ‖fR_in ζ * K z ζ * (Real.exp (-2 * φ ζ) : ℂ)‖ₑ) *
-                ENNReal.ofReal (Real.exp (-φ z)) := by
-              gcongr; exact eNorm_integral_le_lintegral_eNorm _
-          _ = ∫⁻ ζ, ‖fR_in ζ * K z ζ * (Real.exp (-2 * φ ζ) : ℂ)‖ₑ *
-                ENNReal.ofReal (Real.exp (-φ z)) :=
-              (lintegral_mul_const' _ _ ENNReal.ofReal_ne_top).symm
-          _ = ∫⁻ ζ in ball (0 : ℂ) R, ‖f ζ * K z ζ * (Real.exp (-2 * φ ζ) : ℂ)‖ₑ *
-                ENNReal.ofReal (Real.exp (-φ z)) := by
-              rw [← lintegral_indicator measurableSet_ball]
-              exact lintegral_congr fun ζ ↦ by by_cases hζ : ζ ∈ ball (0 : ℂ) R <;> simp [fR_in, hζ]
-          _ ≤ ∫⁻ _ζ in ball (0 : ℂ) R,
-                ENNReal.ofReal (C_B * B_f * Real.exp (-ε * (‖z‖ - R))) := by
-              refine setLIntegral_mono' measurableSet_ball fun ζ hζ ↦ ?_
-              rw [← ofReal_norm, ← ENNReal.ofReal_mul (norm_nonneg _)]
-              refine ENNReal.ofReal_le_ofReal ?_
-              have hζR : ‖ζ‖ < R := mem_ball_zero_iff.mp hζ
-              have hdist : ‖z‖ - R ≤ dist z ζ := by
-                have := dist_triangle z ζ 0; simp only [dist_zero_right] at this; linarith
-              have h1 := mul_le_mul_of_nonneg_right (norm_mul_bergmanKernel_exp_le hK_bd f z ζ)
-                (Real.exp_pos (-φ z)).le
-              refine h1.trans ?_
-              have he1 : Real.exp (φ z) * Real.exp (-φ z) = 1 := by
-                rw [← Real.exp_add, add_neg_cancel, Real.exp_zero]
-              have he2 : Real.exp (-ε * dist ζ z) ≤ Real.exp (-ε * (‖z‖ - R)) :=
-                Real.exp_le_exp.mpr (by rw [dist_comm]; nlinarith [hε.le])
-              calc C_B * Real.exp (φ z) * (‖f ζ‖ * Real.exp (-φ ζ) * Real.exp (-ε * dist ζ z)) *
-                    Real.exp (-φ z)
-                  = C_B * (Real.exp (φ z) * Real.exp (-φ z)) * (‖f ζ‖ * Real.exp (-φ ζ)) *
-                      Real.exp (-ε * dist ζ z) := by ring
-                _ ≤ C_B * 1 * B_f * Real.exp (-ε * (‖z‖ - R)) := by
-                    rw [he1]; gcongr; exact hf_bd ζ
-                _ = _ := by ring
-          _ = ENNReal.ofReal (C_B * B_f * Real.exp (-ε * (‖z‖ - R))) * volume (ball (0 : ℂ) R) :=
-              setLIntegral_const _ _
-          _ = ENNReal.ofReal (A_R * Real.exp (-ε * ‖z‖)) := by
-              rw [BOC.volume_ball_complex 0 hR.le, ← ENNReal.ofReal_mul (by positivity)]
-              congr 1; rw [show Real.exp (-ε * (‖z‖ - R)) = Real.exp (ε * R) * Real.exp (-ε * ‖z‖)
-                by rw [← Real.exp_add]; congr 1; ring]; dsimp only [A_R]; ring
-      rw [← ofReal_norm, ← ENNReal.ofReal_mul (norm_nonneg _)] at he_le
-      exact (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp he_le
+        ‖bergmanProj φ K fR_in z‖ * Real.exp (-φ z) ≤ A_R * Real.exp (-ε * ‖z‖) := fun z ↦
+      bergmanProj_ball_indicator_bound hC_B hε (by positivity) hR hK_bd hf_bd z
     have hlim : Tendsto (fun z : ℂ ↦ A_R * Real.exp (-ε * ‖z‖)) (cocompact ℂ) (𝓝 0) := by
       have h1 : Tendsto (fun z : ℂ ↦ -ε * ‖z‖) (cocompact ℂ) atBot := by
         simp only [neg_mul]

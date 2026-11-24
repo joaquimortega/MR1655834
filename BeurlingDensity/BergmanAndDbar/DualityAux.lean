@@ -33,12 +33,16 @@ lemma memFockZero_smul {φ : ℂ → ℝ} (c : ℂ) {f : ℂ → ℂ} (hf : MemF
     funext fun z ↦ by rw [norm_mul, mul_assoc]]
   simpa only [mul_zero] using hf.2.const_mul ‖c‖
 
+/-- The `ℂ`-submodule of entire functions `f` with `MemFockZero φ f` (finite weighted sup norm and
+vanishing weighted values at infinity). -/
 def memFockZeroSubmodule (φ : ℂ → ℝ) : Submodule ℂ (ℂ → ℂ) where
   carrier := {f | MemFockZero φ f}
   zero_mem' := ⟨⟨differentiable_const 0, by simp [fockNorm]⟩, by simp⟩
   add_mem' hf hg := memFockZero_add hf hg
   smul_mem' c _ hf := memFockZero_smul c hf
 
+/-- The linear map sending `f` in the zero-Fock space to its weighted restriction
+`γ ↦ f γ e^{-φ γ}` on a locally finite set `Γ`, as an element of `C₀(Γ, ℂ)`. -/
 def memFockZeroToC0 (φ : ℂ → ℝ) {Γ : Set ℂ} [TopologicalSpace Γ] [DiscreteTopology Γ]
     (hfin : ∀ R : ℝ, (Γ ∩ ball 0 R).Finite) :
     memFockZeroSubmodule φ →ₗ[ℂ] C₀(Γ, ℂ) where

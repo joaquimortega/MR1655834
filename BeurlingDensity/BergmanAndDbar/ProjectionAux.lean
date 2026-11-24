@@ -414,9 +414,11 @@ lemma memFock_infty_pointwise_le {φ : ℂ → ℝ} {f : ℂ → ℂ} (hf : MemF
   rw [← ENNReal.ofReal_toReal hf.2.ne] at h1
   exact (ENNReal.ofReal_le_ofReal_iff ENNReal.toReal_nonneg).mp h1
 
+/-- The half-open unit square `[k₁, k₁+1) × [k₂, k₂+1)` in `ℂ` indexed by `k ∈ ℤ²`. -/
 def projSq (k : ℤ × ℤ) : Set ℂ :=
   {z : ℂ | (k.1 : ℝ) ≤ z.re ∧ z.re < k.1 + 1 ∧ (k.2 : ℝ) ≤ z.im ∧ z.im < k.2 + 1}
 
+/-- The center of the unit square `projSq k`. -/
 def projSqC (k : ℤ × ℤ) : ℂ := ⟨(k.1 : ℝ) + 1 / 2, (k.2 : ℝ) + 1 / 2⟩
 
 lemma projSq_sub_ball (k : ℤ × ℤ) : projSq k ⊆ ball (projSqC k) 1 := by
@@ -545,6 +547,144 @@ lemma proj_cutoff_unit_square_cover (g : ℂ → ℂ) {R : ℝ} (hR : 0 < R)
         (Set.disjoint_left.mp (pairwise_disjoint_projSq hkne.symm) hwk₀) g)
         (fun h ↦ absurd hk₀_mem h)).trans (indicator_of_mem hwk₀ g)
 
+/-- `L²(e^{-2φ})`-membership of the solution on a piece, from its exponential decay bound. -/
+private lemma proj_piece_memLp {φ : ℂ → ℝ} {ε₀ ε₁ C_root R : ℝ} {k : ℤ × ℤ} {u : ℂ → ℂ}
+    (hφc : Continuous φ) (hu_meas : AEStronglyMeasurable u volume) (hε₀ : 0 < ε₀)
+    (hε₀ε₁ : ε₀ ≤ ε₁)
+    (hu_dec : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) ≤
+      ENNReal.ofReal ((C_root * (1 / R)) ^ 2)) :
+    MemLp (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 volume := by
+  rw [memLp_two_mul_exp_iff hφc hu_meas]
+  refine (lintegral_mono fun w ↦ ENNReal.ofReal_le_ofReal ?_).trans_lt
+    (hu_dec.trans_lt ENNReal.ofReal_lt_top)
+  have hε1 : 0 ≤ ε₁ := hε₀.le.trans hε₀ε₁
+  gcongr; linarith [mul_nonneg (by positivity : 0 ≤ 2 * ε₁)
+    (dist_nonneg (x := w) (y := projSqC k))]
+
+/-- Local `L²` bound on the unit ball around `z₀` for a solution `u` with exponential decay
+away from the square `projSqC k`. -/
+private lemma proj_piece_local_L2_bound {φ : ℂ → ℝ} {ε₀ ε₁ C_root R : ℝ} {z₀ : ℂ} {k : ℤ × ℤ}
+    {u : ℂ → ℂ} (hφc : Continuous φ) (hu_meas : AEStronglyMeasurable u volume)
+    (hε₀ : 0 < ε₀) (hε₀ε₁ : ε₀ ≤ ε₁) (hC_root : 0 ≤ C_root) (hR : 0 < R)
+    (hdist : R - 1 - ‖z₀‖ ≤ dist z₀ (projSqC k))
+    (hu_dec : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) ≤
+      ENNReal.ofReal ((C_root * (1 / R)) ^ 2)) :
+    eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 (volume.restrict (ball z₀ 1)) ≤
+      ENNReal.ofReal (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) := by
+  have hu_w_meas : AEStronglyMeasurable (fun w ↦ u w * (Real.exp (-φ w) : ℂ))
+      (volume.restrict (ball z₀ 1)) :=
+    (hu_meas.mul (Complex.continuous_ofReal.comp hφc.neg.rexp).aestronglyMeasurable).mono_measure
+      Measure.restrict_le_self
+  have hexp2 : Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2 =
+      (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2 := by
+    calc Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2
+        = Real.exp (ε₀ * (2 + ‖z₀‖ - R)) ^ 2 * (C_root * (1 / R)) ^ 2 := by
+          rw [← Real.exp_nat_mul]; congr 2; ring
+      _ = _ := (mul_pow _ _ 2).symm
+  have hsq_le : ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ) ≤
+      ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
+    calc ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ)
+        = ∫⁻ w in ball z₀ 1, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w)) :=
+          setLIntegral_congr_fun measurableSet_ball fun w _ ↦ eNorm_mul_exp_sq w
+      _ ≤ ∫⁻ w in ball z₀ 1, ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
+            ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) := by
+          refine setLIntegral_mono_ae' measurableSet_ball (ae_of_all _ fun w hw ↦ ?_)
+          rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]; refine ENNReal.ofReal_le_ofReal ?_
+          have hdw : dist w z₀ < 1 := hw
+          have htri := dist_triangle z₀ w (projSqC k); rw [dist_comm z₀ w] at htri
+          have _hdw_k : R - 2 - ‖z₀‖ ≤ dist w (projSqC k) := by linarith
+          have hexp : Real.exp (-2 * φ w) ≤ Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) *
+              Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k)) := by
+            rw [← Real.exp_add]; refine Real.exp_le_exp.mpr ?_
+            nlinarith [hε₀.le, (dist_nonneg : 0 ≤ dist w (projSqC k))]
+          exact (mul_le_mul_of_nonneg_left hexp (sq_nonneg _)).trans_eq (by ring)
+      _ = ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) * ∫⁻ w in ball z₀ 1,
+            ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) :=
+          lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
+      _ ≤ ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
+            ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
+          gcongr; exact (setLIntegral_le_lintegral _ _).trans hu_dec
+      _ = ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
+          rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, hexp2]
+  have hL2_le : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
+      (volume.restrict (ball z₀ 1)) ≤
+      ENNReal.ofReal (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) := by
+    have h1 : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
+        (volume.restrict (ball z₀ 1)) ^ 2 ≤
+        ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
+      rwa [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by norm_num) hu_w_meas,
+        ENNReal.toReal_ofNat, one_div, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul,
+        Nat.cast_ofNat, inv_mul_cancel₀ (by norm_num), ENNReal.rpow_one]
+    have h2 := ENNReal.rpow_le_rpow h1 (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    rwa [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, Nat.cast_ofNat,
+      mul_one_div_cancel (by norm_num), ENNReal.rpow_one,
+      ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
+      ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at h2
+  exact hL2_le
+
+/-- Pointwise bound for the Bergman integrand `u K(z₀, ·) e^{-2φ}`. -/
+private lemma proj_piece_kernel_pointwise_bound {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ}
+    {C_B ε ε₀ R : ℝ} (hC_B : 0 < C_B) (hε₀ : 0 < ε₀) (hε₀ε : ε₀ ≤ ε)
+    (hK_bd : ∀ z ζ : ℂ, ‖K z ζ‖ ≤ C_B * Real.exp (φ z + φ ζ - ε * dist z ζ))
+    {z₀ : ℂ} {k : ℤ × ℤ} (hdist : R - 1 - ‖z₀‖ ≤ dist z₀ (projSqC k)) {u : ℂ → ℂ} (w : ℂ) :
+    ‖u w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)‖ₑ ≤
+      ENNReal.ofReal (C_B * Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) *
+        (ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) *
+          ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w))) := by
+  rw [← ofReal_norm, ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
+  have htri : R - 2 - ‖z₀‖ ≤ dist z₀ w + dist w (projSqC k) := by
+    linarith [dist_triangle z₀ w (projSqC k)]
+  have hexp1 : Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w) ≤
+      Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
+        Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w) := by
+    rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
+    refine Real.exp_le_exp.mpr ?_
+    have hd1 : 0 ≤ dist z₀ w := dist_nonneg; have hd2 : 0 ≤ dist w (projSqC k) := dist_nonneg
+    nlinarith [hε₀.le]
+  calc ‖u w‖ * ‖K z₀ w‖ * Real.exp (-2 * φ w)
+      ≤ ‖u w‖ * (C_B * Real.exp (φ z₀ + φ w - ε * dist z₀ w)) * Real.exp (-2 * φ w) := by
+        gcongr; exact hK_bd z₀ w
+    _ = C_B * ‖u w‖ * (Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w)) := by ring
+    _ ≤ C_B * ‖u w‖ * (Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
+          Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w)) := by
+        gcongr
+    _ = _ := by ring
+
+/-- The `L²` norm of the decaying factor `‖u‖ e^{-φ + ε₀ d(·, c)}`. -/
+private lemma lintegral_sq_decay_factor_le {φ : ℂ → ℝ} {ε₀ ε₁ C_root R : ℝ} {k : ℤ × ℤ}
+    {u : ℂ → ℂ} (hε₀ε₁ : ε₀ ≤ ε₁) (hC_root : 0 ≤ C_root) (hR : 0 < R)
+    (hu_dec : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) ≤
+      ENNReal.ofReal ((C_root * (1 / R)) ^ 2)) :
+    (∫⁻ w, ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) ^ (2 : ℝ)) ^
+      (1 / 2 : ℝ) ≤ ENNReal.ofReal (C_root * (1 / R)) := by
+  have hle : ∫⁻ w, ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) ^
+      (2 : ℝ) ≤ ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
+    refine (lintegral_mono fun w ↦ ?_).trans hu_dec
+    rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), Real.rpow_two]
+    refine ENNReal.ofReal_le_ofReal ?_
+    rw [mul_pow, ← Real.exp_nat_mul, Nat.cast_ofNat]
+    have hd : 0 ≤ dist w (projSqC k) := dist_nonneg
+    gcongr; nlinarith [hε₀ε₁]
+  have hr := ENNReal.rpow_le_rpow hle (by norm_num : (0 : ℝ) ≤ 1 / 2)
+  rwa [ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
+    ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at hr
+
+/-- The `L²` norm of the kernel decay factor `e^{-(ε₀/2) d(z₀, ·)}`. -/
+private lemma lintegral_sq_kernel_decay {ε₀ : ℝ} (hε₀ : 0 < ε₀) (z₀ : ℂ) :
+    (∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ)) ^ (1 / 2 : ℝ) =
+      ENNReal.ofReal (Real.sqrt (2 * Real.pi / ε₀ ^ 2)) := by
+  have heq : ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ) =
+      ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := by
+    calc ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ)
+        = ∫⁻ w, ENNReal.ofReal (Real.exp (-ε₀ * dist w z₀)) := by
+          refine lintegral_congr fun w ↦ ?_
+          rw [ENNReal.ofReal_rpow_of_nonneg (Real.exp_pos _).le (by norm_num), Real.rpow_two,
+            sq, ← Real.exp_add, dist_comm w z₀]; congr 2; ring
+      _ = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := lintegral_exp_neg_mul_dist z₀ hε₀
+  rw [heq, ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), ← Real.sqrt_eq_rpow]
+
 lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {K : ℂ → ℂ → ℂ}
     {C_B ε C_pt ε₁ ε₀ C_root R : ℝ}
@@ -571,13 +711,7 @@ lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M :
   have hφc := hφ.subharmonic.continuous
   have hu_meas : AEStronglyMeasurable u volume := by
     have := hu_sol.1.aestronglyMeasurable; rwa [Measure.restrict_univ] at this
-  have hu_lp : MemLp (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 volume := by
-    rw [memLp_two_mul_exp_iff hφc hu_meas]
-    refine (lintegral_mono fun w ↦ ENNReal.ofReal_le_ofReal ?_).trans_lt
-      (hu_dec.trans_lt ENNReal.ofReal_lt_top)
-    have hε1 : 0 ≤ ε₁ := hε₀.le.trans hε₀ε₁
-    gcongr; linarith [mul_nonneg (by positivity : 0 ≤ 2 * ε₁)
-      (dist_nonneg (x := w) (y := projSqC k))]
+  have hu_lp := proj_piece_memLp hφc hu_meas hε₀ hε₀ε₁ hu_dec
   refine ⟨hu_lp, ?_⟩
   have hdisj : Disjoint (ball z₀ 1) (ball (projSqC k) 1) := by
     rw [Set.disjoint_left]; intro w hw1 hw2
@@ -592,55 +726,7 @@ lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M :
   · have hpt_z := hpt φ μ m hφ 2 one_le_two (by norm_num) z₀ H hH_diff
     rw [eLpNorm_congr_ae (hH_ae'.mono fun w (hw : H w = u w) ↦
       congrArg (· * (Real.exp (-φ w) : ℂ)) hw)] at hpt_z
-    have hu_w_meas : AEStronglyMeasurable (fun w ↦ u w * (Real.exp (-φ w) : ℂ))
-        (volume.restrict (ball z₀ 1)) :=
-      (hu_meas.mul (Complex.continuous_ofReal.comp hφc.neg.rexp).aestronglyMeasurable).mono_measure
-        Measure.restrict_le_self
-    have hexp2 : Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2 =
-        (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2 := by
-      calc Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2
-          = Real.exp (ε₀ * (2 + ‖z₀‖ - R)) ^ 2 * (C_root * (1 / R)) ^ 2 := by
-            rw [← Real.exp_nat_mul]; congr 2; ring
-        _ = _ := (mul_pow _ _ 2).symm
-    have hsq_le : ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ) ≤
-        ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
-      calc ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ)
-          = ∫⁻ w in ball z₀ 1, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w)) :=
-            setLIntegral_congr_fun measurableSet_ball fun w _ ↦ eNorm_mul_exp_sq w
-        _ ≤ ∫⁻ w in ball z₀ 1, ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
-              ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) := by
-            refine setLIntegral_mono_ae' measurableSet_ball (ae_of_all _ fun w hw ↦ ?_)
-            rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]; refine ENNReal.ofReal_le_ofReal ?_
-            have hdw : dist w z₀ < 1 := hw
-            have htri := dist_triangle z₀ w (projSqC k); rw [dist_comm z₀ w] at htri
-            have _hdw_k : R - 2 - ‖z₀‖ ≤ dist w (projSqC k) := by linarith
-            have hexp : Real.exp (-2 * φ w) ≤ Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) *
-                Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k)) := by
-              rw [← Real.exp_add]; refine Real.exp_le_exp.mpr ?_
-              nlinarith [hε₀.le, (dist_nonneg : 0 ≤ dist w (projSqC k))]
-            exact (mul_le_mul_of_nonneg_left hexp (sq_nonneg _)).trans_eq (by ring)
-        _ = ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) * ∫⁻ w in ball z₀ 1,
-              ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) :=
-            lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-        _ ≤ ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
-              ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
-            gcongr; exact (setLIntegral_le_lintegral _ _).trans hu_dec
-        _ = ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
-            rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, hexp2]
-    have hL2_le : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
-        (volume.restrict (ball z₀ 1)) ≤
-        ENNReal.ofReal (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) := by
-      have h1 : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
-          (volume.restrict (ball z₀ 1)) ^ 2 ≤
-          ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
-        rwa [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by norm_num) hu_w_meas,
-          ENNReal.toReal_ofNat, one_div, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul,
-          Nat.cast_ofNat, inv_mul_cancel₀ (by norm_num), ENNReal.rpow_one]
-      have h2 := ENNReal.rpow_le_rpow h1 (by norm_num : (0 : ℝ) ≤ 1 / 2)
-      rwa [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, Nat.cast_ofNat,
-        mul_one_div_cancel (by norm_num), ENNReal.rpow_one,
-        ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
-        ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at h2
+    have hL2_le := proj_piece_local_L2_bound hφc hu_meas hε₀ hε₀ε₁ hC_root hR hdist hu_dec
     have hpt' := hpt_z.trans (mul_le_mul_of_nonneg_left hL2_le zero_le)
     rw [← ENNReal.ofReal_mul hC_pt.le, ENNReal.ofReal_le_ofReal_iff (by positivity)] at hpt'
     have hexp_half : Real.exp (ε₀ * (2 + ‖z₀‖ - R)) ≤
@@ -667,47 +753,13 @@ lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M :
         (continuous_const.mul (continuous_const.dist continuous_id)).rexp.measurable).aemeasurable
     have hpt_int : ∀ w : ℂ, ‖u w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)‖ₑ ≤
         ENNReal.ofReal (C_B * Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) *
-          (A w * B w) := fun w ↦ by
-      rw [← ofReal_norm, ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
-      refine ENNReal.ofReal_le_ofReal ?_
-      rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
-      have htri : R - 2 - ‖z₀‖ ≤ dist z₀ w + dist w (projSqC k) := by
-        linarith [dist_triangle z₀ w (projSqC k)]
-      have hexp1 : Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w) ≤
-          Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
-            Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w) := by
-        rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
-        refine Real.exp_le_exp.mpr ?_
-        have hd1 : 0 ≤ dist z₀ w := dist_nonneg; have hd2 : 0 ≤ dist w (projSqC k) := dist_nonneg
-        nlinarith [hε₀.le]
-      calc ‖u w‖ * ‖K z₀ w‖ * Real.exp (-2 * φ w)
-          ≤ ‖u w‖ * (C_B * Real.exp (φ z₀ + φ w - ε * dist z₀ w)) * Real.exp (-2 * φ w) := by
-            gcongr; exact hK_bd z₀ w
-        _ = C_B * ‖u w‖ * (Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w)) := by ring
-        _ ≤ C_B * ‖u w‖ * (Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
-              Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w)) := by
-            gcongr
-        _ = _ := by ring
-    have hA_sq : (∫⁻ w, A w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) ≤ ENNReal.ofReal (C_root * (1 / R)) := by
-      have hle : ∫⁻ w, A w ^ (2 : ℝ) ≤ ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
-        refine (lintegral_mono fun w ↦ ?_).trans hu_dec
-        rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), Real.rpow_two]
-        refine ENNReal.ofReal_le_ofReal ?_
-        rw [mul_pow, ← Real.exp_nat_mul, Nat.cast_ofNat]
-        have hd : 0 ≤ dist w (projSqC k) := dist_nonneg
-        gcongr; nlinarith [hε₀ε₁]
-      have hr := ENNReal.rpow_le_rpow hle (by norm_num : (0 : ℝ) ≤ 1 / 2)
-      rwa [ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
-        ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at hr
+          (A w * B w) := fun w ↦
+      proj_piece_kernel_pointwise_bound hC_B hε₀ hε₀ε hK_bd hdist w
+    have hA_sq : (∫⁻ w, A w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) ≤ ENNReal.ofReal (C_root * (1 / R)) :=
+      lintegral_sq_decay_factor_le hε₀ε₁ hC_root hR hu_dec
     have hB_sq : (∫⁻ w, B w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) =
-        ENNReal.ofReal (Real.sqrt (2 * Real.pi / ε₀ ^ 2)) := by
-      have heq : ∫⁻ w, B w ^ (2 : ℝ) = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := by
-        calc ∫⁻ w, B w ^ (2 : ℝ) = ∫⁻ w, ENNReal.ofReal (Real.exp (-ε₀ * dist w z₀)) := by
-              refine lintegral_congr fun w ↦ ?_
-              rw [ENNReal.ofReal_rpow_of_nonneg (Real.exp_pos _).le (by norm_num), Real.rpow_two,
-                sq, ← Real.exp_add, dist_comm w z₀]; congr 2; ring
-          _ = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := lintegral_exp_neg_mul_dist z₀ hε₀
-      rw [heq, ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), ← Real.sqrt_eq_rpow]
+        ENNReal.ofReal (Real.sqrt (2 * Real.pi / ε₀ ^ 2)) :=
+      lintegral_sq_kernel_decay hε₀ z₀
     have hcs : ∫⁻ w, A w * B w ≤
         (∫⁻ w, A w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) * (∫⁻ w, B w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) := by
       simpa only [Pi.mul_apply] using ENNReal.lintegral_mul_le_Lp_mul_Lq volume
@@ -837,6 +889,8 @@ lemma integrable_mul_bergmanKernel_of_memLp2 {φ : ℂ → ℝ} (hφc : Continuo
       = v w * K z₀ w * ((Real.exp (-φ w) : ℂ) * (Real.exp (-φ w) : ℂ)) := by ring
     _ = v w * K z₀ w * (Real.exp (-2 * φ w) : ℂ) := by rw [hexp]
 
+/-- A smooth bump function on `ℂ` equal to `1` on the closed unit ball and supported in the
+ball of radius `2`. -/
 def projBump : ContDiffBump (0 : ℂ) := ⟨1, 2, zero_lt_one, one_lt_two⟩
 
 lemma bergmanProj_cutoff_tendsto {φ : ℂ → ℝ} (hφc : Continuous φ)
@@ -925,6 +979,146 @@ lemma projBump_cutoff_prop {R : ℝ} (hR0 : 0 < R) (f : ℂ → ℂ) (hf : Diffe
         dsimp only [χ]; rw [projBump.zero_of_le_dist hu2]; rfl
       rw [dbar_eq_boc_dbar, BOC.dbar_congr hev] at hdne; simp [BOC.dbar] at hdne
 
+/-- Pointwise weighted bound for `f ∂̄χ_R` where `χ_R` is the rescaled cutoff bump. -/
+private lemma cutoff_dbar_mul_bound {φ : ℂ → ℝ} {Bχ R : ℝ} (hBχ : 0 ≤ Bχ) (hR0 : 0 < R)
+    (hB_χ_bd : ∀ v : ℂ, ‖dbar (fun u ↦ (projBump u : ℂ)) v‖ ≤ Bχ) {f : ℂ → ℂ}
+    (hf : MemFock φ ∞ f) (w : ℂ) :
+    ‖f w * dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w‖ * Real.exp (-φ w) ≤
+      (Bχ / R) * (fockNorm φ ∞ f).toReal := by
+  have hd_le : ‖dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w‖ ≤ Bχ / R := by
+    rw [show dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w =
+        (R⁻¹ : ℂ) * dbar (fun v ↦ (projBump v : ℂ)) (w / (R : ℂ)) from
+      dbar_bump_rescaled projBump hR0 w, norm_mul, norm_inv, Complex.norm_real,
+      Real.norm_of_nonneg hR0.le]
+    exact (mul_le_mul_of_nonneg_left (hB_χ_bd _) (inv_nonneg.mpr hR0.le)).trans_eq
+      (by rw [div_eq_inv_mul])
+  calc ‖f w * dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w‖ * Real.exp (-φ w) =
+        ‖dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w‖ * (‖f w‖ * Real.exp (-φ w)) := by
+        simp only [norm_mul]; ring
+    _ ≤ (Bχ / R) * (fockNorm φ ∞ f).toReal :=
+        mul_le_mul hd_le (memFock_infty_pointwise_le hf w) (by positivity) (by positivity)
+
+/-- The rescaled cutoff `χ_R f e^{-φ}` is in `L²` (compact support, continuous). -/
+private lemma memLp_cutoff_mul_exp {φ : ℂ → ℝ} {R : ℝ} (hR0 : 0 < R) (hφc : Continuous φ)
+    {f : ℂ → ℂ} (hf : Continuous f) :
+    MemLp (fun w ↦ ((projBump (w / (R : ℂ)) : ℂ) * f w) * (Real.exp (-φ w) : ℂ)) 2 volume := by
+  have hts : tsupport (fun w ↦ ((projBump (w / (R : ℂ)) : ℂ) * f w) * (Real.exp (-φ w) : ℂ)) ⊆
+      closedBall (0 : ℂ) (2 * R) := closure_minimal (fun w hw ↦ by
+    by_contra hnw; apply hw
+    have h2 : projBump.rOut ≤ dist (w / (R : ℂ)) 0 := by
+      change 2 ≤ dist (w / (R : ℂ)) 0
+      rw [dist_zero_right, norm_div, Complex.norm_real, Real.norm_of_nonneg hR0.le,
+        le_div_iff₀ hR0]
+      exact (by rw [mem_closedBall, not_le, dist_zero_right] at hnw; exact hnw.le)
+    simp [projBump.zero_of_le_dist h2]) isClosed_closedBall
+  exact (((Complex.continuous_ofReal.comp (projBump.continuous.comp
+    (continuous_id.div_const _))).mul hf).mul
+    (Complex.continuous_ofReal.comp hφc.neg.rexp)).memLp_of_hasCompactSupport
+    (HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall 0 (2 * R))
+      ((subset_tsupport _).trans hts))
+
+/-- The rescaled cutoff equals `1` at points of norm at most `R`. -/
+private lemma projBump_div_eq_one {R : ℝ} (hR0 : 0 < R) {z₀ : ℂ} (hz : ‖z₀‖ ≤ R) :
+    (projBump (z₀ / (R : ℂ)) : ℂ) = 1 := by
+  have hle1 : dist (z₀ / (R : ℂ)) 0 ≤ projBump.rIn := by
+    change dist (z₀ / (R : ℂ)) 0 ≤ 1
+    rw [dist_zero_right, norm_div, Complex.norm_real, Real.norm_of_nonneg hR0.le,
+      div_le_one hR0]
+    exact hz
+  rw [projBump.one_of_mem_closedBall hle1]; rfl
+
+/-- A finite sum of norms each bounded by `c` is bounded by `card * c`. -/
+private lemma norm_sum_le_card_mul_of_forall {ι : Type*} (I : Finset ι) (a : ι → ℂ) {c : ℝ}
+    (h : ∀ k ∈ I, ‖a k‖ ≤ c) : ‖∑ k ∈ I, a k‖ ≤ (I.card : ℝ) * c :=
+  (norm_sum_le _ _).trans ((Finset.sum_le_sum h).trans_eq (by rw [Finset.sum_const, nsmul_eq_mul]))
+
+/-- Bergman projection of `q - ∑ u_k`, when `F = q - ∑ u_k` a.e. and all pieces are in `L²`. -/
+private lemma bergmanProj_sub_finsetSum {ι : Type*} (I : Finset ι) (u_fn : ι → ℂ → ℂ)
+    {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ} (hφc : Continuous φ) (hK : IsBergmanKernel φ K) (z₀ : ℂ)
+    {q F : ℂ → ℂ} (hq_lp : MemLp (fun w ↦ q w * (Real.exp (-φ w) : ℂ)) 2 volume)
+    (hF_ae : F =ᵐ[volume] (fun w ↦ q w) - ∑ k ∈ I, u_fn k)
+    (hu_lp : ∀ k ∈ I, MemLp (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) 2 volume) :
+    bergmanProj φ K F z₀ = bergmanProj φ K q z₀ - ∑ k ∈ I, bergmanProj φ K (u_fn k) z₀ := by
+  have hint_uk : ∀ k ∈ I,
+      Integrable (fun w ↦ u_fn k w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) := fun k hk ↦
+    integrable_mul_bergmanKernel_of_memLp2 hφc hK z₀ (hu_lp k hk)
+  have hint_u : Integrable (fun w ↦ (∑ k ∈ I, u_fn k) w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) := by
+    rw [show (fun w ↦ (∑ k ∈ I, u_fn k) w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) =
+        fun w ↦ ∑ k ∈ I, u_fn k w * K z₀ w * (Real.exp (-2 * φ w) : ℂ) by
+      ext w; simp [Finset.sum_apply, Finset.sum_mul]]
+    exact integrable_finsetSum I hint_uk
+  rw [show bergmanProj φ K F z₀ =
+      bergmanProj φ K (fun w ↦ q w - (∑ k ∈ I, u_fn k) w) z₀ from
+    integral_congr_ae (hF_ae.mono fun w hw ↦ by simp only [Pi.sub_apply] at hw ⊢; rw [hw])]
+  dsimp only [bergmanProj]
+  rw [show (fun w ↦ (q w - (∑ k ∈ I, u_fn k) w) * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) =
+      (fun w ↦ q w * K z₀ w * (Real.exp (-2 * φ w) : ℂ) -
+        (∑ k ∈ I, u_fn k) w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) by ext w; ring,
+    integral_sub (integrable_mul_bergmanKernel_of_memLp2 hφc hK z₀ hq_lp) hint_u]
+  congr 1
+  rw [show (fun w ↦ (∑ k ∈ I, u_fn k) w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) =
+      fun w ↦ ∑ k ∈ I, u_fn k w * K z₀ w * (Real.exp (-2 * φ w) : ℂ) by
+    ext w; simp [Finset.sum_apply, Finset.sum_mul], integral_finsetSum I hint_uk]
+
+/-- Value at the center of the entire function `F = q - ∑ u_k`, when the `u_k` agree with
+holomorphic `H_k` on the unit ball around `z₀`. -/
+private lemma eq_sub_sum_at_center {ι : Type*} (I : Finset ι) (u_fn H_fn : ι → ℂ → ℂ)
+    {q F : ℂ → ℂ} {z₀ : ℂ} (hq_cont : Continuous q) (hF_diff : DifferentiableOn ℂ F univ)
+    (hF_ae : F =ᵐ[volume] (fun w ↦ q w) - ∑ k ∈ I, u_fn k)
+    (hH_diff : ∀ k ∈ I, DifferentiableOn ℂ (H_fn k) (ball z₀ 1))
+    (hH_ae : ∀ k ∈ I, u_fn k =ᵐ[volume.restrict (ball z₀ 1)] H_fn k) :
+    F z₀ = q z₀ - ∑ k ∈ I, H_fn k z₀ := by
+  have hdiff_cont : ContinuousOn (fun w ↦ q w - ∑ k ∈ I, H_fn k w) (ball z₀ 1) :=
+    hq_cont.continuousOn.sub (continuousOn_finsetSum I fun k hk ↦ (hH_diff k hk).continuousOn)
+  have hsum_ae : (∑ k ∈ I, u_fn k) =ᵐ[volume.restrict (ball z₀ 1)] ∑ k ∈ I, H_fn k := by
+    filter_upwards [(Filter.eventually_all_finset I).mpr hH_ae] with w hw
+    simp only [Finset.sum_apply]; exact Finset.sum_congr rfl fun k hk ↦ hw k hk
+  have hae_ball : F =ᵐ[volume.restrict (ball z₀ 1)] fun w ↦ q w - ∑ k ∈ I, H_fn k w := by
+    filter_upwards [ae_restrict_of_ae hF_ae, hsum_ae] with w hw1 hw2
+    simp only [Pi.sub_apply] at hw1
+    rw [hw1, hw2, Finset.sum_apply]
+  exact Measure.eqOn_open_of_ae_eq hae_ball isOpen_ball
+    (hF_diff.continuousOn.mono (subset_univ _)) hdiff_cont (mem_ball_self one_pos)
+
+/-- Abstract error estimate for the truncated Bergman projection: if `F = q - ∑ u_k` is entire,
+each `u_k` is in `L²(e^{-2φ})` and agrees near `z₀` with a holomorphic `H_k`, then
+`|P q(z₀) - q(z₀)| ≤ #I (c₁ + c₂)` when `|P u_k(z₀)| ≤ c₁` and `|H_k(z₀)| ≤ c₂`. -/
+private lemma bergmanProj_sub_self_le_of_pieces {ι : Type*} (I : Finset ι)
+    (u_fn : ι → ℂ → ℂ) {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ} (hφc : Continuous φ)
+    (hK : IsBergmanKernel φ K) {q F : ℂ → ℂ} {z₀ : ℂ} {c₁ c₂ : ℝ} (hq_cont : Continuous q)
+    (hq_lp : MemLp (fun w ↦ q w * (Real.exp (-φ w) : ℂ)) 2 volume)
+    (hF_diff : DifferentiableOn ℂ F univ) (hF_ae : F =ᵐ[volume] (fun w ↦ q w) - ∑ k ∈ I, u_fn k)
+    (hu_lp : ∀ k ∈ I, MemLp (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) 2 volume)
+    (hH : ∀ k ∈ I, ∃ H : ℂ → ℂ, DifferentiableOn ℂ H (ball z₀ 1) ∧
+      u_fn k =ᵐ[volume.restrict (ball z₀ 1)] H ∧ ‖H z₀‖ ≤ c₂)
+    (hP_bd : ∀ k ∈ I, ‖bergmanProj φ K (u_fn k) z₀‖ ≤ c₁) :
+    ‖bergmanProj φ K q z₀ - q z₀‖ ≤ (I.card : ℝ) * (c₁ + c₂) := by
+  choose! H_fn hH_diff hH_ae hH_bd using hH
+  have hF_lp : MemLp (fun w ↦ F w * (Real.exp (-φ w) : ℂ)) 2 volume := by
+    have hu_sum_lp : MemLp (fun w ↦ (∑ k ∈ I, u_fn k) w * (Real.exp (-φ w) : ℂ)) 2 volume := by
+      rw [show (fun w ↦ (∑ k ∈ I, u_fn k) w * (Real.exp (-φ w) : ℂ)) =
+          ∑ k ∈ I, fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ) by
+        ext w; simp [Finset.sum_apply, Finset.sum_mul]]
+      exact memLp_finsetSum' I hu_lp
+    exact (hq_lp.sub hu_sum_lp).ae_eq (hF_ae.mono fun w hw ↦ by
+      dsimp only [Pi.sub_apply] at hw ⊢; rw [hw, sub_mul])
+  have hF_rep : F z₀ = bergmanProj φ K F z₀ := (hK.2.2 F
+    ⟨differentiableOn_univ.mp hF_diff, by
+      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]; exact hF_lp.eLpNorm_lt_top⟩
+    z₀).trans (integral_congr_ae (ae_of_all _ fun w ↦ by ring))
+  have hP := bergmanProj_sub_finsetSum I u_fn hφc hK z₀ hq_lp hF_ae hu_lp
+  have hz := eq_sub_sum_at_center I u_fn H_fn hq_cont hF_diff hF_ae hH_diff hH_ae
+  have hdiff : bergmanProj φ K q z₀ - q z₀ =
+      (∑ k ∈ I, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I, H_fn k z₀ := by
+    linear_combination hz - hF_rep - hP
+  rw [hdiff]
+  calc ‖(∑ k ∈ I, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I, H_fn k z₀‖
+      ≤ ‖∑ k ∈ I, bergmanProj φ K (u_fn k) z₀‖ + ‖∑ k ∈ I, H_fn k z₀‖ := norm_sub_le _ _
+    _ ≤ (I.card : ℝ) * c₁ + (I.card : ℝ) * c₂ :=
+        add_le_add (norm_sum_le_card_mul_of_forall I _ hP_bd)
+          (norm_sum_le_card_mul_of_forall I _ hH_bd)
+    _ = _ := by ring
+
 lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) (hψ_cd : ContDiff ℝ (⊤ : ℕ∞) ψ)
     (hψ_lap : ∀ z, m ≤ paperLap ψ z ∧ paperLap ψ z ≤ M)
@@ -955,7 +1149,6 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
     {R : ℝ} (hRn : ‖z₀‖ + 4 < R) :
     ‖bergmanProj φ K (fun w ↦ (projBump (w / (R : ℂ)) : ℂ) * f w) z₀ - f z₀‖ ≤
       C_tot * ((4 * R + 5) ^ 2 / R) * Real.exp (-(min ε ε₁ / 2) * (R - 2 - ‖z₀‖)) := by
-  classical
   have hφc := hφ.subharmonic.continuous
   have hR0 : 0 < R := by linarith [norm_nonneg z₀]
   set B_f : ℝ := (fockNorm φ ∞ f).toReal
@@ -966,17 +1159,8 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
   obtain ⟨hχ_cd, hχf_cd, hg_dbar, hg_supp⟩ := projBump_cutoff_prop hR0 f hf.1
   let g : ℂ → ℂ := fun w ↦ f w * dbar χ w
   have hg_cont : Continuous g := hf.1.continuous.mul (BOC.continuous_dbar (hχ_cd.of_le one_le_two))
-  have hg_bd : ∀ w : ℂ, ‖g w‖ * Real.exp (-φ w) ≤ (Bχ / R) * B_f := fun w ↦ by
-    have hd_le : ‖dbar χ w‖ ≤ Bχ / R := by
-      rw [show dbar χ w = (R⁻¹ : ℂ) * dbar (fun v ↦ (projBump v : ℂ)) (w / (R : ℂ)) from
-        dbar_bump_rescaled projBump hR0 w, norm_mul, norm_inv, Complex.norm_real,
-        Real.norm_of_nonneg hR0.le]
-      exact (mul_le_mul_of_nonneg_left (hB_χ_bd _) (inv_nonneg.mpr hR0.le)).trans_eq
-        (by rw [div_eq_inv_mul])
-    calc ‖g w‖ * Real.exp (-φ w) = ‖dbar χ w‖ * (‖f w‖ * Real.exp (-φ w)) := by
-          simp only [g, norm_mul]; ring
-      _ ≤ (Bχ / R) * B_f :=
-          mul_le_mul hd_le (memFock_infty_pointwise_le hf w) (by positivity) (by positivity)
+  have hg_bd : ∀ w : ℂ, ‖g w‖ * Real.exp (-φ w) ≤ (Bχ / R) * B_f := fun w ↦
+    cutoff_dbar_mul_bound hBχ.le hR0 hB_χ_bd hf w
   obtain ⟨I_n, hI_card, hI_dist, hI_cover⟩ := proj_cutoff_unit_square_cover g hR0 hg_supp
   have hdb_k : ∀ k ∈ I_n, ∃ u : ℂ → ℂ, IsWeakDbarSol univ u ((projSq k).indicator g) ∧
       ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) ≤
@@ -1001,133 +1185,38 @@ lemma bergmanProj_cutoff_step_le {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M :
       ((isWeakDbarSol_iff_boc _ _ _).mp hu_sum_sol)).congr isOpen_univ
       (fun w _ ↦ by simp) |>.exists_holomorphic isOpen_univ
   rw [Measure.restrict_univ] at hF_ae
-  have hpiece : ∀ k (hk : k ∈ I_n),
-      MemLp (fun w ↦ u_k k hk w * (Real.exp (-φ w) : ℂ)) 2 volume ∧
-      ∃ H : ℂ → ℂ, DifferentiableOn ℂ H (ball z₀ 1) ∧
-        H =ᵐ[volume.restrict (ball z₀ 1)] u_k k hk ∧
-        ‖H z₀‖ ≤ Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
-          Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) ∧
-        ‖bergmanProj φ K (u_k k hk) z₀‖ ≤ Real.exp (φ z₀) *
-          (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root * (1 / R) *
-            Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := fun k hk ↦
+  have hF_ae' : F_n =ᵐ[volume] (fun w ↦ χ w * f w) - u_sum := hF_ae.mono fun _ hw ↦ hw.symm
+  have hpiece := fun k (hk : k ∈ I_n) ↦
     proj_piece_loc_and_bergman_bd hφ hC_B hC_pt hε₀ (min_le_left _ _) (min_le_right _ _)
       hCr0 hR0 hK_bd hpt (hI_dist k hk z₀) hRn (hu_sol k hk) (hu_dec k hk)
-  have hχf_lp : MemLp (fun w ↦ (χ w * f w) * (Real.exp (-φ w) : ℂ)) 2 volume := by
-    have hts : tsupport (fun w ↦ (χ w * f w) * (Real.exp (-φ w) : ℂ)) ⊆
-        closedBall (0 : ℂ) (2 * R) := closure_minimal (fun w hw ↦ by
-      by_contra hnw; apply hw
-      have h2 : projBump.rOut ≤ dist (w / (R : ℂ)) 0 := by
-        change 2 ≤ dist (w / (R : ℂ)) 0
-        rw [dist_zero_right, norm_div, Complex.norm_real, Real.norm_of_nonneg hR0.le,
-          le_div_iff₀ hR0]
-        exact (by rw [mem_closedBall, not_le, dist_zero_right] at hnw; exact hnw.le)
-      simp [χ, projBump.zero_of_le_dist h2]) isClosed_closedBall
-    exact (((Complex.continuous_ofReal.comp (projBump.continuous.comp
-      (continuous_id.div_const _))).mul hf.1.continuous).mul
-      (Complex.continuous_ofReal.comp hφc.neg.rexp)).memLp_of_hasCompactSupport
-      (HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall 0 (2 * R))
-        ((subset_tsupport _).trans hts))
-  have hF_lp : MemLp (fun w ↦ F_n w * (Real.exp (-φ w) : ℂ)) 2 volume := by
-    have hu_sum_lp : MemLp (fun w ↦ u_sum w * (Real.exp (-φ w) : ℂ)) 2 volume := by
-      rw [show (fun w ↦ u_sum w * (Real.exp (-φ w) : ℂ)) =
-          ∑ k ∈ I_n, fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ) by
-        ext w; simp [u_sum, Finset.sum_apply, Finset.sum_mul]]
-      refine memLp_finsetSum' I_n fun k hk ↦ ?_
+  have hχf_lp := memLp_cutoff_mul_exp (φ := φ) hR0 hφc hf.1.continuous
+  have hu_fn_lp : ∀ k ∈ I_n, MemLp (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) 2 volume :=
+    fun k hk ↦ by
       rw [show (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) =
           fun w ↦ u_k k hk w * (Real.exp (-φ w) : ℂ) by ext w; simp [u_fn, hk]]
       exact (hpiece k hk).1
-    exact (hχf_lp.sub hu_sum_lp).ae_eq (hF_ae.mono fun w hw ↦ by
-      dsimp only [Pi.sub_apply] at hw ⊢; rw [← hw, sub_mul])
-  have hF_rep : F_n z₀ = bergmanProj φ K F_n z₀ := (hK.2.2 F_n
-    ⟨differentiableOn_univ.mp hF_diff, by
-      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]; exact hF_lp.eLpNorm_lt_top⟩
-    z₀).trans (integral_congr_ae (ae_of_all _ fun w ↦ by ring))
-  have hP_F_eq : bergmanProj φ K F_n z₀ =
-      bergmanProj φ K (fun w ↦ χ w * f w) z₀ - ∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀ := by
-    have hint_uk : ∀ k ∈ I_n,
-        Integrable (fun w ↦ u_fn k w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) := fun k hk ↦
-      integrable_mul_bergmanKernel_of_memLp2 hφc hK z₀ (by
-        rw [show (fun w ↦ u_fn k w * (Real.exp (-φ w) : ℂ)) =
-            fun w ↦ u_k k hk w * (Real.exp (-φ w) : ℂ) by ext w; simp [u_fn, hk]]
-        exact (hpiece k hk).1)
-    have hint_u : Integrable (fun w ↦ u_sum w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) := by
-      rw [show (fun w ↦ u_sum w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) =
-          fun w ↦ ∑ k ∈ I_n, u_fn k w * K z₀ w * (Real.exp (-2 * φ w) : ℂ) by
-        ext w; simp [u_sum, Finset.sum_apply, Finset.sum_mul]]
-      exact integrable_finsetSum I_n hint_uk
-    rw [show bergmanProj φ K F_n z₀ = bergmanProj φ K (fun w ↦ χ w * f w - u_sum w) z₀ from
-      integral_congr_ae (hF_ae.mono fun w hw ↦ by simp only [Pi.sub_apply] at hw ⊢; rw [hw])]
-    dsimp only [bergmanProj]
-    rw [show (fun w ↦ (χ w * f w - u_sum w) * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) =
-        (fun w ↦ (χ w * f w) * K z₀ w * (Real.exp (-2 * φ w) : ℂ) -
-          u_sum w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) by ext w; ring,
-      integral_sub (integrable_mul_bergmanKernel_of_memLp2 hφc hK z₀ hχf_lp) hint_u]
-    congr 1
-    rw [show (fun w ↦ u_sum w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)) =
-        fun w ↦ ∑ k ∈ I_n, u_fn k w * K z₀ w * (Real.exp (-2 * φ w) : ℂ) by
-      ext w; simp [u_sum, Finset.sum_apply, Finset.sum_mul], integral_finsetSum I_n hint_uk]
-  let H_k : ∀ k ∈ I_n, ℂ → ℂ := fun k hk ↦ Classical.choose (hpiece k hk).2
-  have hH_spec : ∀ k (hk : k ∈ I_n), DifferentiableOn ℂ (H_k k hk) (ball z₀ 1) ∧
-      H_k k hk =ᵐ[volume.restrict (ball z₀ 1)] u_k k hk ∧
-      ‖H_k k hk z₀‖ ≤ Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
-        Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) ∧
-      ‖bergmanProj φ K (u_k k hk) z₀‖ ≤ Real.exp (φ z₀) *
-        (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root * (1 / R) *
-          Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := fun k hk ↦
-    Classical.choose_spec (hpiece k hk).2
-  let H_fn : (ℤ × ℤ) → ℂ → ℂ := fun k w ↦ if hk : k ∈ I_n then H_k k hk w else 0
-  have hHfn_eq : ∀ k (hk : k ∈ I_n), H_fn k = H_k k hk := fun k hk ↦ by
-    ext w; simp [H_fn, hk]
-  have hF_z0_eq : F_n z₀ = f z₀ - ∑ k ∈ I_n, H_fn k z₀ := by
-    have hdiff_cont : ContinuousOn (fun w ↦ χ w * f w - ∑ k ∈ I_n, H_fn k w) (ball z₀ 1) :=
-      (hχf_cd.continuous.continuousOn.mono (subset_univ _)).sub
-        (continuousOn_finsetSum I_n fun k hk ↦ by
-          rw [hHfn_eq k hk]
-          exact (hH_spec k hk).1.continuousOn)
-    have hsum_ae : u_sum =ᵐ[volume.restrict (ball z₀ 1)] ∑ k ∈ I_n, H_fn k := by
-      have h1 : ∀ k ∈ I_n, u_fn k =ᵐ[volume.restrict (ball z₀ 1)] H_fn k := fun k hk ↦
-        (hH_spec k hk).2.1.mono fun w hw ↦ by simp [u_fn, H_fn, hk, hw]
-      filter_upwards [(Filter.eventually_all_finset I_n).mpr h1] with w hw
-      simp only [u_sum, Finset.sum_apply]; exact Finset.sum_congr rfl fun k hk ↦ hw k hk
-    have hae_ball : F_n =ᵐ[volume.restrict (ball z₀ 1)]
-        fun w ↦ χ w * f w - ∑ k ∈ I_n, H_fn k w := by
-      filter_upwards [ae_restrict_of_ae hF_ae, hsum_ae] with w hw1 hw2
-      show F_n w = χ w * f w - ∑ k ∈ I_n, H_fn k w
-      simp only [Pi.sub_apply] at hw1
-      rw [← hw1, hw2, Finset.sum_apply]
-    have hχz₀ : χ z₀ = 1 := by
-      have hle1 : dist (z₀ / (R : ℂ)) 0 ≤ projBump.rIn := by
-        change dist (z₀ / (R : ℂ)) 0 ≤ 1
-        rw [dist_zero_right, norm_div, Complex.norm_real, Real.norm_of_nonneg hR0.le,
-          div_le_one hR0]
-        linarith [norm_nonneg z₀]
-      dsimp only [χ]; rw [projBump.one_of_mem_closedBall hle1]; rfl
-    have hz_val := Measure.eqOn_open_of_ae_eq hae_ball isOpen_ball
-      (hF_diff.continuousOn.mono (subset_univ _)) hdiff_cont (mem_ball_self one_pos)
-    simp only [hχz₀, one_mul] at hz_val
-    exact hz_val
-  have hz := hP_F_eq.symm.trans (hF_rep.symm.trans hF_z0_eq)
-  rw [show bergmanProj φ K (fun w ↦ χ w * f w) z₀ - f z₀ =
-      (∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I_n, H_fn k z₀ by
-    linear_combination hz]
-  have hsum1 : ‖∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀‖ ≤
-      (I_n.card : ℝ) * (Real.exp (φ z₀) * (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root *
-        (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)))) :=
-    (norm_sum_le _ _).trans ((Finset.sum_le_sum fun k hk ↦ by
-      rw [show u_fn k = u_k k hk by ext w; simp [u_fn, hk]]
-      exact (hH_spec k hk).2.2.2).trans_eq (by rw [Finset.sum_const, nsmul_eq_mul]))
-  have hsum2 : ‖∑ k ∈ I_n, H_fn k z₀‖ ≤
-      (I_n.card : ℝ) * (Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
-        Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)))) :=
-    (norm_sum_le _ _).trans ((Finset.sum_le_sum fun k hk ↦ by
-      rw [hHfn_eq k hk]; exact (hH_spec k hk).2.2.1).trans_eq
-      (by rw [Finset.sum_const, nsmul_eq_mul]))
+  have hu_fn_eq : ∀ k (hk : k ∈ I_n), u_fn k = u_k k hk := fun k hk ↦ by
+    ext w; simp [u_fn, hk]
+  have hχz₀ : (projBump (z₀ / (R : ℂ)) : ℂ) = 1 :=
+    projBump_div_eq_one hR0 (by linarith [norm_nonneg z₀])
+  have hbd := bergmanProj_sub_self_le_of_pieces I_n u_fn hφc hK hχf_cd.continuous hχf_lp
+    hF_diff hF_ae' hu_fn_lp
+    (c₁ := Real.exp (φ z₀) * (C_B * Real.sqrt (2 * Real.pi / ε₀ ^ 2) * C_root *
+        (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))))
+    (c₂ := Real.exp (φ z₀) * (C_pt * Real.exp ε₀ * C_root * (1 / R) *
+        Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))))
+    (fun k hk ↦ by
+      obtain ⟨H, h1, h2, h3, _⟩ := (hpiece k hk).2
+      exact ⟨H, h1, by rw [hu_fn_eq k hk]; exact h2.symm, h3⟩)
+    (fun k hk ↦ by
+      obtain ⟨H, _, _, _, h4⟩ := (hpiece k hk).2
+      rw [hu_fn_eq k hk]; exact h4)
+  simp only [hχz₀, one_mul] at hbd
   have hexp_nneg : 0 ≤ C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) := by
     rw [hCt]; positivity
-  calc ‖(∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀) - ∑ k ∈ I_n, H_fn k z₀‖
-      ≤ ‖∑ k ∈ I_n, bergmanProj φ K (u_fn k) z₀‖ + ‖∑ k ∈ I_n, H_fn k z₀‖ := norm_sub_le _ _
-    _ ≤ (I_n.card : ℝ) * (C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) :=
-        (add_le_add hsum1 hsum2).trans_eq (by rw [hCt]; ring)
+  calc _ ≤ _ := hbd
+    _ = (I_n.card : ℝ) * (C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := by
+        rw [hCt]; ring
     _ ≤ (4 * R + 5) ^ 2 * (C_tot * (1 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) := by gcongr
     _ = C_tot * ((4 * R + 5) ^ 2 / R) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) := by ring
 

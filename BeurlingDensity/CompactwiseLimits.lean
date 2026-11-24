@@ -3,7 +3,8 @@ import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BergmanAndDbar
 import BeurlingDensity.BasicNecessary
 import BeurlingDensity.Translations
-import BeurlingDensity.CompactwiseLimits.Lemma3Aux
+import BeurlingDensity.CompactwiseLimits.Lemma3Finite
+import BeurlingDensity.CompactwiseLimits.Lemma3Top
 
 /-!
 # M06 — Beurling compactwise limits, Lemma 3, and Theorem 3
@@ -983,15 +984,6 @@ lemma exists_point_of_fockNorm_one {φ : ℂ → ℝ} {f : ℂ → ℂ} (h : foc
   refine ⟨a, ?_⟩
   by_contra hle; push Not at hle
   exact ha.not_ge (ENNReal.ofReal_le_ofReal hle)
-
-/-- Pointwise bound `|f| e^{-φ} ≤ 1` from `‖f‖_{φ,∞} = 1`. -/
-lemma norm_mul_exp_le_one_of_fockNorm_one {φ : ℂ → ℝ} {f : ℂ → ℂ} (h : fockNorm φ ∞ f = 1)
-    (z : ℂ) : ‖f z‖ * Real.exp (-φ z) ≤ 1 := by
-  have h1 : ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) ≤ 1 := by
-    rw [← h]
-    simp only [fockNorm, ↓reduceIte]
-    exact le_iSup (fun w ↦ ENNReal.ofReal (‖f w‖ * Real.exp (-φ w))) z
-  rwa [← ENNReal.ofReal_one, ENNReal.ofReal_le_ofReal_iff zero_le_one] at h1
 
 /-- The weight identity for a translate: `‖e^{q(z)} f(z+ζ)‖ e^{-φ_ζ(z)} = ‖f(z+ζ)‖ e^{-φ(z+ζ)}`
 when `Re q = φ_ζ - φ(· + ζ)`. -/

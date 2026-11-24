@@ -807,7 +807,8 @@ lemma lemma3_finite_unit {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     mul_le_one_of_le_one_div (by positivity) ((min_le_right _ _).trans (min_le_left _ _))
   have hεC : ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ)) * ε ≤ 1 / 4 := by
     have := mul_le_one_of_le_one_div (ε := ε)
-      (A := 4 * ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ))) (by positivity) ((min_le_right _ _).trans (min_le_right _ _))
+      (A := 4 * ((C₀ : ℝ) + 1) * (4 + C_loc * (2 + 6 * C_A * C_χ))) (by positivity)
+      ((min_le_right _ _).trans (min_le_right _ _))
     linarith
   obtain ⟨ν, hψ⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ hφ_conv
   have hψc : Continuous ψ := hψ.subharmonic.continuous

@@ -153,13 +153,6 @@ theorem ennreal_mul_limsup {c : ℝ≥0∞} (hc0 : c ≠ 0) (hc_top : c ≠ ⊤)
     limsup (fun r ↦ (ennrealMulOrderIso c hc0 hc_top) (u r)) atTop
   exact (ennrealMulOrderIso c hc0 hc_top).limsup_apply
 
-theorem ennreal_mul_iInf {ι : Type*} [Nonempty ι] {c : ℝ≥0∞} (hc0 : c ≠ 0)
-    (hc_top : c ≠ ⊤) (f : ι → ℝ≥0∞) :
-    c * (⨅ i, f i) = ⨅ i, c * f i := by
-  change (ennrealMulOrderIso c hc0 hc_top) (⨅ i, f i) =
-    ⨅ i, (ennrealMulOrderIso c hc0 hc_top) (f i)
-  exact (ennrealMulOrderIso c hc0 hc_top).map_iInf f
-
 theorem lowerDensity_le_of_eventually_quot_le {μ₁ μ₂ : Measure ℂ} {c : ℝ≥0∞}
     (hc0 : c ≠ 0) (hc_top : c ≠ ⊤) (Γ : Set ℂ)
     (h : ∀ᶠ r in atTop, ∀ z : ℂ, densityQuot μ₁ Γ r z ≤ c * densityQuot μ₂ Γ r z) :
@@ -167,7 +160,7 @@ theorem lowerDensity_le_of_eventually_quot_le {μ₁ μ₂ : Measure ℂ} {c : �
   unfold lowerDensity
   rw [ennreal_mul_liminf hc0 hc_top]
   refine Filter.liminf_le_liminf (h.mono fun r hr ↦ ?_)
-  rw [ennreal_mul_iInf hc0 hc_top (fun z ↦ densityQuot μ₂ Γ r z)]
+  rw [ENNReal.mul_iInf_of_ne hc0 hc_top]
   exact iInf_mono fun z ↦ hr z
 
 theorem upperDensity_le_of_eventually_quot_le {μ₁ μ₂ : Measure ℂ} {c : ℝ≥0∞}

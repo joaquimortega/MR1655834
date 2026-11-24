@@ -856,7 +856,7 @@ theorem mul_lowerDensity_add_quadratic_le {φ : ℂ → ℝ} {μ : Measure ℂ} 
   unfold lowerDensity
   rw [ennreal_mul_liminf hc0 hc_top]
   refine Filter.liminf_le_liminf (hle.mono fun r hr ↦ ?_)
-  rw [ennreal_mul_iInf hc0 hc_top (fun z ↦ densityQuot (μ + ENNReal.ofReal ε • volume) Γ r z)]
+  rw [ENNReal.mul_iInf_of_ne hc0 hc_top]
   exact iInf_mono fun z ↦ hr z
 
 /-- Lower density for `μ + ε·vol` compared to `μ`:

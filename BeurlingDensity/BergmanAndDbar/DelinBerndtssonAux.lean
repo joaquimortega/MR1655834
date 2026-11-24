@@ -1056,6 +1056,133 @@ private lemma delin_berndtsson_hormander {m B₀ ε M₀ : ℝ} (hm : 0 < m) (hB
     exact h1
   exact ⟨w, hw_meas, hW_le, hW_int, horth_vw⟩
 
+/-- Conjugation preserves `L²`-membership of `u e^{-α}`. -/
+private lemma memLp_conj_mul_exp {α : ℂ → ℝ} (hα : Continuous α) {u : ℂ → ℂ}
+    (hu_meas : AEStronglyMeasurable u volume)
+    (hlp : MemLp (fun z ↦ u z * (Real.exp (-α z) : ℂ)) 2 volume) :
+    MemLp (fun z ↦ conj (u z * (Real.exp (-α z) : ℂ))) 2 volume := by
+  have hconj_meas : AEStronglyMeasurable (fun z ↦ conj (u z * (Real.exp (-α z) : ℂ))) volume :=
+    Complex.conjCLE.continuous.comp_aestronglyMeasurable
+      (by simpa only [neg_one_mul] using aeStronglyMeasurable_mul_exp hα hu_meas (-1))
+  exact (eLpNorm_mono hconj_meas fun z ↦ (Complex.norm_conj _).le).trans_lt hlp
+
+/-- If `u e^{-α} ∈ L²` then `‖u‖² e^{-2α}` is integrable. -/
+private lemma integrable_norm_sq_mul_exp {α : ℂ → ℝ} (hα : Continuous α) {u : ℂ → ℂ}
+    (hu_meas : AEStronglyMeasurable u volume)
+    (hlp : MemLp (fun z ↦ u z * (Real.exp (-α z) : ℂ)) 2 volume) :
+    Integrable fun z ↦ ‖u z‖ ^ 2 * Real.exp (-2 * α z) := by
+  have hi := Complex.reCLM.integrable_comp
+    (hlp.integrable_mul (memLp_conj_mul_exp hα hu_meas hlp))
+  refine hi.congr (ae_of_all _ fun z ↦ ?_)
+  simp only [Complex.reCLM_apply, Pi.mul_apply, map_mul, Complex.conj_ofReal]
+  rw [show u z * ↑(Real.exp (-α z)) * (conj (u z) * ↑(Real.exp (-α z))) =
+      (u z * conj (u z)) * ↑(Real.exp (-α z) * Real.exp (-α z)) by push_cast; ring,
+    Complex.mul_conj', ← Complex.ofReal_pow, ← Real.exp_add, ← Complex.ofReal_mul,
+    Complex.ofReal_re]
+  congr 2; ring
+
+/-- The squared `L²` norm of the class of `u e^{-α}` is the weighted integral of `‖u‖²`. -/
+private lemma norm_sq_toLp_eq {α : ℂ → ℝ} (hα : Continuous α) {u : ℂ → ℂ}
+    (hu_meas : AEStronglyMeasurable u volume)
+    (hlp : MemLp (fun z ↦ u z * (Real.exp (-α z) : ℂ)) 2 volume) :
+    ‖hlp.toLp‖ ^ 2 = (∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * α z))).toReal := by
+  rw [Lp.norm_toLp, ← ENNReal.toReal_pow, eLpNorm_two_sq_eq_lintegral hα hu_meas]
+
+/-- Pointwise algebra: the orthogonality integrand splits as `‖u‖² e^{-2(φ-ερ)}` minus a
+conjugated product of the two `L²` functions `w e^{-(φ+ερ)}` and `conj (u e^{-(φ-ερ)})`. -/
+private lemma orth_integrand_eq {φ ρ : ℂ → ℝ} {ε : ℝ} {u w : ℂ → ℂ} (z : ℂ) :
+    u z * conj (u z * (Real.exp (2 * ε * ρ z) : ℂ) - w z) * (Real.exp (-2 * φ z) : ℂ) =
+      ((‖u z‖ ^ 2 * Real.exp (-2 * (φ z - ε * ρ z)) : ℝ) : ℂ) -
+        conj (w z * (Real.exp (-(φ z + ε * ρ z)) : ℂ) *
+          conj (u z * (Real.exp (-(φ z - ε * ρ z)) : ℂ))) := by
+  simp only [map_sub, map_mul, Complex.conj_ofReal, conj_conj]
+  have h1 : (Real.exp (2 * ε * ρ z) : ℂ) * (Real.exp (-2 * φ z) : ℂ) =
+      (Real.exp (-2 * (φ z - ε * ρ z)) : ℂ) := by
+    rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring_nf
+  have h2 : (Real.exp (-(φ z + ε * ρ z)) : ℂ) * (Real.exp (-(φ z - ε * ρ z)) : ℂ) =
+      (Real.exp (-2 * φ z) : ℂ) := by
+    rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring_nf
+  calc u z * (conj (u z) * ↑(Real.exp (2 * ε * ρ z)) - conj (w z)) * ↑(Real.exp (-2 * φ z))
+      = (u z * conj (u z)) * (↑(Real.exp (2 * ε * ρ z)) * ↑(Real.exp (-2 * φ z))) -
+          u z * conj (w z) * (↑(Real.exp (-(φ z + ε * ρ z))) *
+            ↑(Real.exp (-(φ z - ε * ρ z)))) := by
+        rw [h2]; ring
+    _ = ↑(‖u z‖ ^ 2 * Real.exp (-2 * (φ z - ε * ρ z))) -
+          conj (w z) * ↑(Real.exp (-(φ z + ε * ρ z))) *
+            (u z * ↑(Real.exp (-(φ z - ε * ρ z)))) := by
+        rw [Complex.mul_conj', h1, ← Complex.ofReal_pow, ← Complex.ofReal_mul]; ring
+
+/-- Orthogonality of `u` to the Fock space against `u e^{2ερ} - w` gives `‖U₁‖² = Re ⟨U₁, W₁⟩`
+for the `L²` classes `U₁ = u e^{-(φ-ερ)}`, `W₁ = w e^{-(φ+ερ)}`. -/
+private lemma norm_sq_eq_re_inner {φ ρ : ℂ → ℝ} {ε : ℝ} (hφ : Continuous φ)
+    (hρ : Continuous ρ) {u w : ℂ → ℂ} (hu_meas : AEStronglyMeasurable u volume)
+    (hU : MemLp (fun z ↦ u z * (Real.exp (-(φ z - ε * ρ z)) : ℂ)) 2 volume)
+    (hW : MemLp (fun z ↦ w z * (Real.exp (-(φ z + ε * ρ z)) : ℂ)) 2 volume)
+    (horth : ∫ z, u z * conj (u z * (Real.exp (2 * ε * ρ z) : ℂ) - w z) *
+      (Real.exp (-2 * φ z) : ℂ) = 0) :
+    ‖hU.toLp‖ ^ 2 = (conj (inner ℂ hU.toLp hW.toLp)).re := by
+  have hφm : Continuous fun z ↦ φ z - ε * ρ z := hφ.sub (hρ.const_mul ε)
+  have hconj := memLp_conj_mul_exp hφm hu_meas hU
+  have hi_real := integrable_norm_sq_mul_exp hφm hu_meas hU
+  have hi_J : Integrable fun z ↦ ((‖u z‖ ^ 2 * Real.exp (-2 * (φ z - ε * ρ z)) : ℝ) : ℂ) :=
+    Complex.ofRealCLM.integrable_comp hi_real
+  have hinner_eq : ∫ z, conj (w z * (Real.exp (-(φ z + ε * ρ z)) : ℂ) *
+      conj (u z * (Real.exp (-(φ z - ε * ρ z)) : ℂ))) = conj (inner ℂ hU.toLp hW.toLp) := by
+    rw [L2.inner_def, ← integral_conj]
+    refine integral_congr_ae ?_
+    filter_upwards [hU.coeFn_toLp, hW.coeFn_toLp] with z hzU hzW
+    rw [hzU, hzW, RCLike.inner_apply', mul_comm]
+  rw [← hinner_eq, norm_sq_toLp_eq hφm hu_meas hU]
+  have hsub := congrArg Complex.re horth
+  have hi_conj : Integrable fun z ↦ conj (w z * (Real.exp (-(φ z + ε * ρ z)) : ℂ) *
+      conj (u z * (Real.exp (-(φ z - ε * ρ z)) : ℂ))) :=
+    (Complex.conjCLE.toContinuousLinearMap.integrable_comp
+      (hW.integrable_mul hconj)).congr (.of_forall fun _ ↦ rfl)
+  simp_rw [orth_integrand_eq (φ := φ) (ρ := ρ) (ε := ε)] at hsub
+  rw [integral_sub hi_J hi_conj, Complex.sub_re, integral_complex_ofReal,
+    Complex.ofReal_re, Complex.zero_re] at hsub
+  have hreal : (∫ z, ‖u z‖ ^ 2 * Real.exp (-2 * (φ z - ε * ρ z))) =
+      (∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * (φ z - ε * ρ z)))).toReal := by
+    rw [← ofReal_integral_eq_lintegral_ofReal hi_real (.of_forall fun _ ↦ by positivity),
+      ENNReal.toReal_ofReal (integral_nonneg fun _ ↦ by positivity)]
+  linarith
+
+/-- Cauchy–Schwarz step: `‖U₁‖² ≤ ‖W₁‖²` from `‖U₁‖² = Re ⟨U₁, W₁⟩`. -/
+private lemma norm_sq_le_of_eq_re_inner {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    {U W : H} (h : ‖U‖ ^ 2 = (conj (inner ℂ U W)).re) : ‖U‖ ^ 2 ≤ ‖W‖ ^ 2 := by
+  rcases eq_or_lt_of_le (norm_nonneg U) with h0 | hpos
+  · simp [← h0]
+  · have hcs : ‖U‖ ^ 2 ≤ ‖U‖ * ‖W‖ := calc
+      ‖U‖ ^ 2 = (conj (inner ℂ U W)).re := h
+      _ ≤ ‖conj (inner ℂ U W)‖ := Complex.re_le_norm _
+      _ = ‖inner ℂ U W‖ := Complex.norm_conj _
+      _ ≤ ‖U‖ * ‖W‖ := norm_inner_le_norm U W
+    exact pow_le_pow_left₀ (norm_nonneg _) (le_of_mul_le_mul_left (by nlinarith) hpos) 2
+
+/-- On the support `ball ζ₀ r₀` of `g`, the weight `e^{2ερ}` is at most `e^{2ε(1+r₀)}`. -/
+private lemma lintegral_gN_le {ε r₀ : ℝ} (hε : 0 < ε) {φ ρ : ℂ → ℝ} {ζ₀ : ℂ}
+    (hρ_le_F : ∀ z, ρ z ≤ Real.sqrt (1 + ‖z - ζ₀‖ ^ 2)) {g : ℂ → ℂ}
+    (hg_supp : ∀ z ∉ ball ζ₀ r₀, g z = 0) :
+    ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z)) ≤
+      ENNReal.ofReal (Real.exp (2 * ε * (1 + r₀))) *
+        ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
+  rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+  refine lintegral_mono fun z ↦ ?_
+  by_cases hz : z ∈ ball ζ₀ r₀
+  · rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have hdist : ‖z - ζ₀‖ < r₀ := by simpa [mem_ball, dist_eq_norm] using hz
+    have hF_le : Real.sqrt (1 + ‖z - ζ₀‖ ^ 2) ≤ 1 + r₀ := by
+      have h1 : 1 + ‖z - ζ₀‖ ^ 2 ≤ (1 + r₀) ^ 2 := by nlinarith [norm_nonneg (z - ζ₀)]
+      exact (Real.sqrt_le_sqrt h1).trans_eq (Real.sqrt_sq (by linarith [norm_nonneg (z - ζ₀)]))
+    have hle : Real.exp (2 * ε * ρ z) ≤ Real.exp (2 * ε * (1 + r₀)) :=
+      Real.exp_le_exp.mpr (by gcongr; exact (hρ_le_F z).trans hF_le)
+    rw [Real.exp_add]
+    calc ‖g z‖ ^ 2 * (Real.exp (-2 * φ z) * Real.exp (2 * ε * ρ z))
+        ≤ ‖g z‖ ^ 2 * (Real.exp (-2 * φ z) * Real.exp (2 * ε * (1 + r₀))) := by gcongr
+      _ = Real.exp (2 * ε * (1 + r₀)) * (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by ring
+  · simp [hg_supp z hz]
+
 private lemma delin_berndtsson_of_trunc {m r₀ B₀ ε C M₀ : ℝ} (hm : 0 < m) (hB₀ : 0 ≤ B₀)
     (hε : 0 < ε) (hε_B : ε ≤ 2 * m / (B₀ + 1)) (hε_m : ε ≤ Real.sqrt m / 2)
     (hC_eq : C = (4 / m) * Real.exp (2 * ε * (1 + r₀)))
@@ -1081,124 +1208,34 @@ private lemma delin_berndtsson_of_trunc {m r₀ B₀ ε C M₀ : ℝ} (hm : 0 < 
     lintegral_mul_exp_lt_top (M₀ := 2 * ε * M₀) hu_int
       fun z ↦ by gcongr; exact (hρ_bounds z).2
   let ψN : ℂ → ℝ := fun z ↦ 2 * φ z + 2 * ε * ρ z
-  let φm : ℂ → ℝ := fun z ↦ φ z - ε * ρ z
-  let φp : ℂ → ℝ := fun z ↦ φ z + ε * ρ z
-  have hφm_cont : Continuous φm := hφ.continuous.sub (hρ_cd.continuous.const_mul ε)
-  have hφp_cont : Continuous φp := hφ.continuous.add (hρ_cd.continuous.const_mul ε)
-  let U₁_fn : ℂ → ℂ := fun z ↦ u z * (Real.exp (-φm z) : ℂ)
-  let W₁_fn : ℂ → ℂ := fun z ↦ w z * (Real.exp (-φp z) : ℂ)
+  have hφm_cont : Continuous fun z ↦ φ z - ε * ρ z :=
+    hφ.continuous.sub (hρ_cd.continuous.const_mul ε)
+  have hφp_cont : Continuous fun z ↦ φ z + ε * ρ z :=
+    hφ.continuous.add (hρ_cd.continuous.const_mul ε)
   have hu_meas' : AEStronglyMeasurable u volume :=
     hu_sol.1.aestronglyMeasurable.mono_measure (by rw [Measure.restrict_univ])
-  have hU₁_sq : eLpNorm U₁_fn 2 volume ^ 2 =
-      ∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z)) := by
-    rw [eLpNorm_two_sq_eq_lintegral hφm_cont hu_meas']
-    refine lintegral_congr fun z ↦ ?_
-    congr 3; simp only [φm]; ring
-  have hW₁_sq : eLpNorm W₁_fn 2 volume ^ 2 =
-      ∫⁻ z, ENNReal.ofReal (‖w z‖ ^ 2 * Real.exp (-ψN z)) := by
-    rw [eLpNorm_two_sq_eq_lintegral hφp_cont hw_meas]
-    refine lintegral_congr fun z ↦ ?_
-    congr 3; simp only [φp, ψN]; ring
-  have hU₁_lp : MemLp U₁_fn 2 volume :=
+  have hU₁_lp : MemLp (fun z ↦ u z * (Real.exp (-(φ z - ε * ρ z)) : ℂ)) 2 volume :=
     (memLp_two_mul_exp_iff hφm_cont hu_meas').mpr (by
-      simpa only [φm, show ∀ z, -2 * (φ z - ε * ρ z) = -2 * φ z + 2 * ε * ρ z by intro; ring]
+      simpa only [show ∀ z, -2 * (φ z - ε * ρ z) = -2 * φ z + 2 * ε * ρ z by intro; ring]
         using hJN_fin)
-  have hW₁_lp : MemLp W₁_fn 2 volume :=
+  have hW₁_lp : MemLp (fun z ↦ w z * (Real.exp (-(φ z + ε * ρ z)) : ℂ)) 2 volume :=
     (memLp_two_mul_exp_iff hφp_cont hw_meas).mpr (by
-      simpa only [φp, ψN, show ∀ z, -2 * (φ z + ε * ρ z) = -(2 * φ z + 2 * ε * ρ z) by
+      simpa only [show ∀ z, -2 * (φ z + ε * ρ z) = -(2 * φ z + 2 * ε * ρ z) by
         intro; ring] using hW_int)
-  let U₁ : Lp ℂ 2 volume := hU₁_lp.toLp
-  let W₁ : Lp ℂ 2 volume := hW₁_lp.toLp
-  have hU₁_norm_sq : ‖U₁‖ ^ 2 =
+  have hU₁_norm_sq : ‖hU₁_lp.toLp‖ ^ 2 =
       (∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z))).toReal := by
-    rw [Lp.norm_toLp, ← ENNReal.toReal_pow, hU₁_sq]
-  have hW₁_norm_sq : ‖W₁‖ ^ 2 =
+    rw [norm_sq_toLp_eq hφm_cont hu_meas' hU₁_lp]
+    congr 1; refine lintegral_congr fun z ↦ ?_
+    congr 3; ring
+  have hW₁_norm_sq : ‖hW₁_lp.toLp‖ ^ 2 =
       (∫⁻ z, ENNReal.ofReal (‖w z‖ ^ 2 * Real.exp (-ψN z))).toReal := by
-    rw [Lp.norm_toLp, ← ENNReal.toReal_pow, hW₁_sq]
-  have hU₁_conj_meas : AEStronglyMeasurable (fun z ↦ conj (U₁_fn z)) volume :=
-    Complex.conjCLE.continuous.comp_aestronglyMeasurable
-      (by simpa only [neg_one_mul] using aeStronglyMeasurable_mul_exp hφm_cont hu_meas' (-1))
-  have hU₁_conj : MemLp (fun z ↦ conj (U₁_fn z)) 2 volume :=
-    (eLpNorm_mono hU₁_conj_meas fun z ↦ (Complex.norm_conj (U₁_fn z)).le).trans_lt hU₁_lp
-  have hi_U₁_real : Integrable fun z ↦ ‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z) := by
-    have hi := Complex.reCLM.integrable_comp (hU₁_lp.integrable_mul hU₁_conj)
-    refine hi.congr (ae_of_all _ fun z ↦ ?_)
-    simp only [Complex.reCLM_apply, Pi.mul_apply, U₁_fn, map_mul, Complex.conj_ofReal]
-    rw [show u z * ↑(Real.exp (-φm z)) * (conj (u z) * ↑(Real.exp (-φm z))) =
-        (u z * conj (u z)) * ↑(Real.exp (-φm z) * Real.exp (-φm z)) by push_cast; ring,
-      Complex.mul_conj', ← Complex.ofReal_pow, ← Real.exp_add, ← Complex.ofReal_mul,
-      Complex.ofReal_re]
-    congr 2; simp only [φm]; ring
-  have hi_J : Integrable fun z ↦ ((‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z) : ℝ) : ℂ) :=
-    Complex.ofRealCLM.integrable_comp hi_U₁_real
-  have hi_W₁U₁ : Integrable fun z ↦ W₁_fn z * conj (U₁_fn z) :=
-    hW₁_lp.integrable_mul hU₁_conj
-  have hinner_eq : ∫ z, conj (W₁_fn z * conj (U₁_fn z)) = conj (inner ℂ U₁ W₁) := by
-    rw [L2.inner_def, ← integral_conj]
-    refine integral_congr_ae ?_
-    filter_upwards [hU₁_lp.coeFn_toLp, hW₁_lp.coeFn_toLp] with z hzU hzW
-    rw [hzU, hzW, RCLike.inner_apply', mul_comm]
-  have heq_sub : (fun z ↦ u z * conj (u z * (Real.exp (2 * ε * ρ z) : ℂ) - w z) *
-        (Real.exp (-2 * φ z) : ℂ)) =
-      fun z ↦ ((‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z) : ℝ) : ℂ) -
-        conj (W₁_fn z * conj (U₁_fn z)) := by
-    ext z
-    simp only [U₁_fn, W₁_fn, φm, φp, map_sub, map_mul, Complex.conj_ofReal, conj_conj]
-    have h1 : (Real.exp (2 * ε * ρ z) : ℂ) * (Real.exp (-2 * φ z) : ℂ) =
-        (Real.exp (-2 * φ z + 2 * ε * ρ z) : ℂ) := by
-      rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring_nf
-    have h2 : (Real.exp (-(φ z + ε * ρ z)) : ℂ) * (Real.exp (-(φ z - ε * ρ z)) : ℂ) =
-        (Real.exp (-2 * φ z) : ℂ) := by
-      rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring_nf
-    calc u z * (conj (u z) * ↑(Real.exp (2 * ε * ρ z)) - conj (w z)) * ↑(Real.exp (-2 * φ z))
-        = (u z * conj (u z)) * (↑(Real.exp (2 * ε * ρ z)) * ↑(Real.exp (-2 * φ z))) -
-            u z * conj (w z) * (↑(Real.exp (-(φ z + ε * ρ z))) *
-              ↑(Real.exp (-(φ z - ε * ρ z)))) := by
-          rw [h2]; ring
-      _ = ↑(‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z)) -
-            conj (w z) * ↑(Real.exp (-(φ z + ε * ρ z))) *
-              (u z * ↑(Real.exp (-(φ z - ε * ρ z)))) := by
-          rw [Complex.mul_conj', h1, ← Complex.ofReal_pow, ← Complex.ofReal_mul]; ring
-  have hJ_eq_inner : ‖U₁‖ ^ 2 = (conj (inner ℂ U₁ W₁)).re := by
-    rw [← hinner_eq, hU₁_norm_sq]
-    have hsub := congrArg Complex.re horth_vw
-    have hi_conj : Integrable fun z ↦ conj (W₁_fn z * conj (U₁_fn z)) :=
-      (Complex.conjCLE.toContinuousLinearMap.integrable_comp hi_W₁U₁).congr (.of_forall fun _ ↦ rfl)
-    rw [heq_sub, integral_sub hi_J hi_conj, Complex.sub_re, integral_complex_ofReal,
-      Complex.ofReal_re, Complex.zero_re] at hsub
-    have hreal : (∫ z, ‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z)) =
-        (∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z))).toReal := by
-      rw [← ofReal_integral_eq_lintegral_ofReal hi_U₁_real (.of_forall fun _ ↦ by positivity),
-        ENNReal.toReal_ofReal (integral_nonneg fun _ ↦ by positivity)]
-    linarith
-  have hU₁_le_W₁ : ‖U₁‖ ^ 2 ≤ ‖W₁‖ ^ 2 := by
-    rcases eq_or_lt_of_le (norm_nonneg U₁) with h0 | hpos
-    · simp [← h0]
-    · have hcs : ‖U₁‖ ^ 2 ≤ ‖U₁‖ * ‖W₁‖ := calc
-        ‖U₁‖ ^ 2 = (conj (inner ℂ U₁ W₁)).re := hJ_eq_inner
-        _ ≤ ‖conj (inner ℂ U₁ W₁)‖ := Complex.re_le_norm _
-        _ = ‖inner ℂ U₁ W₁‖ := Complex.norm_conj _
-        _ ≤ ‖U₁‖ * ‖W₁‖ := norm_inner_le_norm U₁ W₁
-      exact pow_le_pow_left₀ (norm_nonneg _) (le_of_mul_le_mul_left (by nlinarith) hpos) 2
-  have hgN_le : ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * ρ z)) ≤
-      ENNReal.ofReal (Real.exp (2 * ε * (1 + r₀))) *
-        ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
-    rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-    refine lintegral_mono fun z ↦ ?_
-    by_cases hz : z ∈ ball ζ₀ r₀
-    · rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have hdist : ‖z - ζ₀‖ < r₀ := by simpa [mem_ball, dist_eq_norm] using hz
-      have hF_le : Real.sqrt (1 + ‖z - ζ₀‖ ^ 2) ≤ 1 + r₀ := by
-        have h1 : 1 + ‖z - ζ₀‖ ^ 2 ≤ (1 + r₀) ^ 2 := by nlinarith [norm_nonneg (z - ζ₀)]
-        exact (Real.sqrt_le_sqrt h1).trans_eq (Real.sqrt_sq (by linarith [norm_nonneg (z - ζ₀)]))
-      have hle : Real.exp (2 * ε * ρ z) ≤ Real.exp (2 * ε * (1 + r₀)) :=
-        Real.exp_le_exp.mpr (by gcongr; exact (hρ_le_F z).trans hF_le)
-      rw [Real.exp_add]
-      calc ‖g z‖ ^ 2 * (Real.exp (-2 * φ z) * Real.exp (2 * ε * ρ z))
-          ≤ ‖g z‖ ^ 2 * (Real.exp (-2 * φ z) * Real.exp (2 * ε * (1 + r₀))) := by gcongr
-        _ = Real.exp (2 * ε * (1 + r₀)) * (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by ring
-    · simp [hg_supp z hz]
+    rw [norm_sq_toLp_eq hφp_cont hw_meas hW₁_lp]
+    congr 1; refine lintegral_congr fun z ↦ ?_
+    congr 3; simp only [ψN]; ring
+  have hU₁_le_W₁ : ‖hU₁_lp.toLp‖ ^ 2 ≤ ‖hW₁_lp.toLp‖ ^ 2 :=
+    norm_sq_le_of_eq_re_inner
+      (norm_sq_eq_re_inner hφ.continuous hρ_cd.continuous hu_meas' hU₁_lp hW₁_lp horth_vw)
+  have hgN_le := lintegral_gN_le (r₀ := r₀) (φ := φ) hε hρ_le_F hg_supp
   have hW₁_le : ∫⁻ z, ENNReal.ofReal (‖w z‖ ^ 2 * Real.exp (-ψN z)) ≤
       ENNReal.ofReal (2 / m * Real.exp (2 * ε * (1 + r₀))) *
         (∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z))) +
@@ -1212,10 +1249,10 @@ private lemma delin_berndtsson_of_trunc {m r₀ B₀ ε C M₀ : ℝ} (hm : 0 < 
       _ = ENNReal.ofReal (2 / m * Real.exp (2 * ε * (1 + r₀))) *
             ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
           rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity)]
-  have hW₁_real : ‖W₁‖ ^ 2 ≤
+  have hW₁_real : ‖hW₁_lp.toLp‖ ^ 2 ≤
       2 / m * Real.exp (2 * ε * (1 + r₀)) *
         (∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z))).toReal +
-      2 * ε ^ 2 / m * ‖U₁‖ ^ 2 := by
+      2 * ε ^ 2 / m * ‖hU₁_lp.toLp‖ ^ 2 := by
     rw [hW₁_norm_sq, hU₁_norm_sq]
     have h1 := ENNReal.toReal_mono (ENNReal.add_ne_top.mpr
       ⟨ENNReal.mul_ne_top ENNReal.ofReal_ne_top hg_int.ne,
@@ -1230,9 +1267,9 @@ private lemma delin_berndtsson_of_trunc {m r₀ B₀ ε C M₀ : ℝ} (hm : 0 < 
       ε ^ 2 ≤ (Real.sqrt m / 2) ^ 2 := pow_le_pow_left₀ hε.le hε_m 2
       _ = m / 4 := by rw [div_pow, Real.sq_sqrt hm.le]; norm_num
     rw [div_le_iff₀ hm]; linarith
-  have hU₁_final : ‖U₁‖ ^ 2 ≤
+  have hU₁_final : ‖hU₁_lp.toLp‖ ^ 2 ≤
       C * (∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z))).toReal := by
-    have h1 : 2 * ε ^ 2 / m * ‖U₁‖ ^ 2 ≤ 1 / 2 * ‖U₁‖ ^ 2 := by gcongr
+    have h1 : 2 * ε ^ 2 / m * ‖hU₁_lp.toLp‖ ^ 2 ≤ 1 / 2 * ‖hU₁_lp.toLp‖ ^ 2 := by gcongr
     have hC_eq' : C = 2 * (2 / m * Real.exp (2 * ε * (1 + r₀))) := by rw [hC_eq]; ring
     rw [hC_eq']
     linarith [hU₁_le_W₁, hW₁_real]

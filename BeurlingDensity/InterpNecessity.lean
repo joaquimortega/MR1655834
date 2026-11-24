@@ -3,6 +3,7 @@ import BeurlingDensity.Regularization
 import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BasicNecessary
 import BeurlingDensity.InterpStability
+import BeurlingDensity.InterpNecessity.ConvolutionAux
 
 /-!
 # M10 — Strict necessary conditions for interpolation (Section 6, Theorem 2 necessity)
@@ -42,6 +43,14 @@ theorem jensen_density_bound {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
 theorem theorem2_necessity {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p)
     {Γ : Set ℂ} (hI : IsInterpolating φ p Γ) :
-    IsSeparated Γ ∧ upperDensity μ Γ < criticalDensity := sorry
+    IsSeparated Γ ∧ upperDensity μ Γ < criticalDensity := by
+  have hsep := prop3 hφ hp hI
+  refine ⟨hsep, ?_⟩
+  have hM : 0 < M := hφ.hm.trans_le hφ.hmM
+  have : IsFiniteMeasureOnCompacts μ := isFiniteMeasureOnCompacts_of_le hφ.measure_le
+  obtain ⟨δ, K, hδ, -, hK, hJ⟩ := jensen_density_bound hφ hp hI
+  obtain ⟨r₀, hr₀, hτ⟩ := exists_large_tau (M := M) hδ hφ.hm hK
+  exact upperDensity_lt_of_pointwise hM hφ.measure_le hsep (r₀ := r₀) (by linarith) hτ
+    fun w ↦ pointwise_of_jensen hφ.hm hM.le hφ.measure_le hφ.measure_ge hδ hJ hr₀ w
 
 end BD

@@ -5,6 +5,7 @@ import BeurlingDensity.BasicNecessary
 import BeurlingDensity.InterpStability.CommonAux
 import BeurlingDensity.InterpStability.GaussianAux
 import BeurlingDensity.InterpStability.Lemma5Aux
+import BeurlingDensity.InterpStability.Lemma6Aux
 
 /-!
 # M09 — Interpolation stability (Lemmas 5, 6, 7)
@@ -144,330 +145,37 @@ theorem lemma6 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   have hI_lt_M₀ : interpConst ψ p Γ < ENNReal.ofReal M₀ := by
     rw [← ENNReal.ofReal_toReal hIψ_lt.ne]
     exact ENNReal.ofReal_lt_ofReal_iff_of_nonneg ENNReal.toReal_nonneg |>.mpr (by linarith)
-  obtain ⟨C_loc, hC_loc, hpert⟩ := exists_local_complex_perturbation M hM_pos
   have hlap_abs : ∀ z, |paperLap ψ z| ≤ M := fun z ↦
     abs_le.mpr ⟨by linarith [(hψ_lap z).1, hφ.hm, hM_pos], (hψ_lap z).2⟩
-  have hloc_ex : ∀ γ : Γ, ∃ h : ℂ → ℂ, DifferentiableOn ℂ h (ball (γ : ℂ) 2) ∧ h γ = 0 ∧
-      (∀ w ∈ ball (γ : ℂ) 2, |ψ w - ψ γ - (h w).re| ≤ 96 * M) ∧
-      (∀ (p' : ℝ≥0∞), 1 ≤ p' → ∀ (f : ℂ → ℂ), DifferentiableOn ℂ f (ball (γ : ℂ) 2) →
-        ∀ w ∈ ball (γ : ℂ) (1 / 2),
-          ENNReal.ofReal (‖f w - f γ * Complex.exp (h w)‖ * Real.exp (-ψ w)) ≤
-            ENNReal.ofReal (C_loc * dist w γ) *
-              (if p' = ∞ then ⨆ ζ ∈ ball (γ : ℂ) 2, ENNReal.ofReal (‖f ζ‖ * Real.exp (-ψ ζ))
-               else eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) p'
-                 (volume.restrict (ball (γ : ℂ) 2)))) :=
-    fun γ ↦ hpert ψ (hψ_cd.of_le (by norm_num)) hlap_abs γ
-  choose hloc _hh_diff _hh_zero hh_re hh_bd using hloc_ex
-  set N_ov : ℕ := ⌊(2 * 2 / η + 1) ^ 2⌋₊
-  set N_ov' : ℝ := max (N_ov : ℝ) 1
-  have hN_ov'_ge1 : 1 ≤ N_ov' := le_max_right _ _
-  set C₃ : ℝ := C_loc * N_ov'
-  have hC₃ : 0 < C₃ := by positivity
-  set δ : ℝ := min (1 / 2) (min (η / 4) (1 / (2 * C₃ * M₀ * Real.exp (96 * M))))
+  obtain ⟨C_loc, hC_loc, hloc, hh_re, hh_bd⟩ :=
+    exists_local_phase_family hM_pos (hψ_cd.of_le (by norm_num)) hlap_abs Γ
+  set C₃ : ℝ := C_loc * ovConst η
+  have hC₃ : 0 < C₃ := mul_pos hC_loc (zero_lt_one.trans_le (one_le_ovConst η))
+  set K₀ : ℝ := M₀ * Real.exp (96 * M)
+  have hK₀ : 0 < K₀ := by positivity
+  set δ : ℝ := min (1 / 2) (min (η / 4) (1 / (2 * C₃ * K₀)))
   have hδ : 0 < δ := by positivity
   have hδ_half : δ ≤ 1 / 2 := min_le_left _ _
   have hδ_eta : δ ≤ η / 4 := (min_le_right _ _).trans (min_le_left _ _)
-  have hδ_contr : C₃ * M₀ * Real.exp (96 * M) * δ ≤ 1 / 2 := by
-    have h1 : δ ≤ 1 / (2 * C₃ * M₀ * Real.exp (96 * M)) :=
-      (min_le_right _ _).trans (min_le_right _ _)
-    calc C₃ * M₀ * Real.exp (96 * M) * δ
-        ≤ C₃ * M₀ * Real.exp (96 * M) * (1 / (2 * C₃ * M₀ * Real.exp (96 * M))) := by gcongr
+  have hδ_contr : C₃ * δ * K₀ ≤ 1 / 2 := by
+    have h1 : δ ≤ 1 / (2 * C₃ * K₀) := (min_le_right _ _).trans (min_le_right _ _)
+    calc C₃ * δ * K₀ ≤ C₃ * (1 / (2 * C₃ * K₀)) * K₀ := by gcongr
       _ = 1 / 2 := by field_simp
-  set C_ψ : ℝ := 2 * M₀ * Real.exp (96 * M)
-  set C : ℝ≥0 := Real.toNNReal (Real.exp (2 * M) * C_ψ)
+  set C : ℝ≥0 := Real.toNNReal (Real.exp (2 * M) * (2 * K₀))
   have hC_pos : 0 < C := Real.lt_toNNReal_iff_coe_lt.mpr (by positivity)
   refine ⟨δ, C, hδ, hC_pos, fun e he ↦ ?_⟩
-  have he_inj : Function.Injective e := by
-    intro γ₁ γ₂ heq
-    by_contra hne
-    have hne' : (γ₁ : ℂ) ≠ (γ₂ : ℂ) := fun h ↦ hne (Subtype.ext h)
-    have h1 := hsep γ₁.1 γ₁.2 γ₂.1 γ₂.2 hne'
-    have h2 : dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (e γ₁) (γ₁ : ℂ) + dist (e γ₂) (γ₂ : ℂ) := by
-      calc dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (γ₁ : ℂ) (e γ₁) + dist (e γ₁) (γ₂ : ℂ) :=
-            dist_triangle _ _ _
-        _ = dist (e γ₁) (γ₁ : ℂ) + dist (e γ₂) (γ₂ : ℂ) := by rw [heq, dist_comm (γ₁ : ℂ)]
-    linarith [he γ₁, he γ₂]
+  have he_inj : Function.Injective e := injective_of_dist_lt hη hsep hδ_eta he
   refine ⟨he_inj, ?_⟩
-  let e_eq : Γ ≃ Set.range e := Equiv.ofBijective
-    (fun γ ↦ ⟨e γ, Set.mem_range_self γ⟩)
-    ⟨fun _ _ h ↦ he_inj (congrArg Subtype.val h), fun ⟨_, γ, rfl⟩ ↦ ⟨γ, rfl⟩⟩
-  have hseq_range : ∀ u : ℂ → ℂ, seqNorm ψ p (Set.range e) u =
-      if p = ∞ then ⨆ γ : Γ, ENNReal.ofReal (‖u (e γ)‖ * Real.exp (-ψ (e γ)))
-      else (∑' γ : Γ, ENNReal.ofReal (‖u (e γ)‖ * Real.exp (-ψ (e γ))) ^ p.toReal) ^
-        (1 / p.toReal) := by
-    intro u
-    by_cases hp' : p = ∞
-    · simp only [seqNorm, hp', ↓reduceIte, iSup_range]
-    · simp only [seqNorm, hp', ↓reduceIte]
-      congr 1
-      exact (e_eq.tsum_eq
-        (fun w : Set.range e ↦ ENNReal.ofReal (‖u w‖ * Real.exp (-ψ w)) ^ p.toReal)).symm
-  have hE_bd : ∀ f : ℂ → ℂ, MemFock ψ p f →
-      (if p = ∞ then ⨆ γ : Γ, ENNReal.ofReal (‖f (e γ) - f γ * Complex.exp (hloc γ (e γ))‖ *
-          Real.exp (-ψ (e γ)))
-       else (∑' γ : Γ, ENNReal.ofReal (‖f (e γ) - f γ * Complex.exp (hloc γ (e γ))‖ *
-          Real.exp (-ψ (e γ))) ^ p.toReal) ^ (1 / p.toReal)) ≤
-        ENNReal.ofReal (C₃ * δ) * fockNorm ψ p f := by
-    intro f hf
-    by_cases hp' : p = ∞
-    · simp only [hp', ↓reduceIte, fockNorm]
-      refine iSup_le fun γ ↦ ?_
-      have hw : e γ ∈ ball (γ : ℂ) (1 / 2) := mem_ball.mpr ((he γ).trans_le hδ_half)
-      have h1 := hh_bd γ ∞ le_top f hf.1.differentiableOn (e γ) hw
-      simp only [↓reduceIte] at h1
-      refine h1.trans (mul_le_mul ?_ (iSup₂_le fun ζ _ ↦
-        le_iSup (fun u ↦ ENNReal.ofReal (‖f u‖ * Real.exp (-ψ u))) ζ) zero_le zero_le)
-      exact ENNReal.ofReal_le_ofReal (mul_le_mul (le_mul_of_one_le_right hC_loc.le hN_ov'_ge1)
-        (he γ).le dist_nonneg (by positivity))
-    · simp only [hp', ↓reduceIte, fockNorm]
-      have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
-      set r : ℝ := p.toReal
-      have hr : 1 ≤ r := ENNReal.toReal_mono hp' hp
-      have hr0 : 0 < r := by linarith
-      have : Countable Γ := (BOC.IsSeparated.countable ⟨η, hη, hsep⟩).to_subtype
-      let F : ℂ → ℝ≥0∞ := fun ζ ↦ ‖f ζ * (Real.exp (-ψ ζ) : ℂ)‖ₑ ^ r
-      have hf_cont : Continuous fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ) :=
-        hf.1.continuous.mul (Complex.continuous_ofReal.comp hψ_cd.continuous.neg.rexp)
-      have hF_meas : Measurable F :=
-        (continuous_eNorm.comp hf_cont).measurable.pow_const r
-      have hterm : ∀ γ : Γ,
-          ENNReal.ofReal (‖f (e γ) - f γ * Complex.exp (hloc γ (e γ))‖ *
-            Real.exp (-ψ (e γ))) ^ r ≤
-          ENNReal.ofReal (C_loc * δ) ^ r * ∫⁻ ζ in ball (γ : ℂ) 2, F ζ := fun γ ↦ by
-        have hw : e γ ∈ ball (γ : ℂ) (1 / 2) := mem_ball.mpr ((he γ).trans_le hδ_half)
-        have h1 := hh_bd γ p hp f hf.1.differentiableOn (e γ) hw
-        simp only [hp', ↓reduceIte] at h1
-        have h2 := ENNReal.rpow_le_rpow (h1.trans (mul_le_mul_of_nonneg_right
-          (ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_left (he γ).le hC_loc.le)) zero_le))
-          hr0.le
-        rw [ENNReal.mul_rpow_of_nonneg _ _ hr0.le] at h2
-        refine h2.trans_eq ?_
-        congr 1
-        have hmeas : AEStronglyMeasurable (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ))
-            (volume.restrict (ball (γ : ℂ) 2)) :=
-          hf_cont.aestronglyMeasurable.mono_measure Measure.restrict_le_self
-        rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp' hmeas, one_div, ← ENNReal.rpow_mul,
-          inv_mul_cancel₀ hr0.ne', ENNReal.rpow_one]
-      have hsum : ∑' γ : Γ,
-          ENNReal.ofReal (‖f (e γ) - f γ * Complex.exp (hloc γ (e γ))‖ *
-            Real.exp (-ψ (e γ))) ^ r ≤
-          ENNReal.ofReal (C_loc * δ) ^ r * (ENNReal.ofReal N_ov' *
-            eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) p volume ^ r) := by
-        calc ∑' γ : Γ, ENNReal.ofReal (‖f (e γ) - f γ * Complex.exp (hloc γ (e γ))‖ *
-              Real.exp (-ψ (e γ))) ^ r
-            ≤ ∑' γ : Γ, ENNReal.ofReal (C_loc * δ) ^ r * ∫⁻ ζ in ball (γ : ℂ) 2, F ζ :=
-              tsum_le_tsum hterm
-          _ = ENNReal.ofReal (C_loc * δ) ^ r * ∑' γ : Γ, ∫⁻ ζ in ball (γ : ℂ) 2, F ζ :=
-              ENNReal.tsum_mul_left
-          _ ≤ ENNReal.ofReal (C_loc * δ) ^ r * ((N_ov : ℝ≥0∞) * ∫⁻ ζ, F ζ) := by
-              gcongr
-              exact BOC.tsum_lintegral_ball_le_of_card_le
-                (fun z t ht ↦ BOC.card_le_floor_of_sep hη hsep t ht) F hF_meas
-          _ ≤ ENNReal.ofReal (C_loc * δ) ^ r * (ENNReal.ofReal N_ov' *
-                eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) p volume ^ r) := by
-              gcongr
-              · rw [← ENNReal.ofReal_natCast]
-                exact ENNReal.ofReal_le_ofReal (le_max_left _ _)
-              · rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp' hf_cont.aestronglyMeasurable,
-                  one_div, ← ENNReal.rpow_mul, inv_mul_cancel₀ hr0.ne', ENNReal.rpow_one]
-      have hpow := ENNReal.rpow_le_rpow hsum (one_div_nonneg.mpr hr0.le)
-      rw [ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hr0.le),
-        ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hr0.le),
-        ← ENNReal.rpow_mul, ← ENNReal.rpow_mul, mul_one_div_cancel hr0.ne',
-        ENNReal.rpow_one, ENNReal.rpow_one] at hpow
-      refine hpow.trans ?_
-      rw [← mul_assoc]
-      refine mul_le_mul_of_nonneg_right ?_ zero_le
-      rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by positivity),
-        ← ENNReal.ofReal_mul (by positivity)]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have hN_pow : N_ov' ^ (1 / r) ≤ N_ov' :=
-        (Real.rpow_le_rpow_of_exponent_le hN_ov'_ge1
-          (div_le_one_of_le₀ hr hr0.le)).trans_eq (Real.rpow_one _)
-      calc C_loc * δ * N_ov' ^ (1 / r) ≤ C_loc * δ * N_ov' := by gcongr
-        _ = C₃ * δ := by dsimp [C₃]; ring
-  have hstep : ∀ a' : ℂ → ℂ, seqNorm ψ p (Set.range e) a' < ∞ →
-      ∃ f : ℂ → ℂ, MemFock ψ p f ∧
-        fockNorm ψ p f ≤ ENNReal.ofReal (M₀ * Real.exp (96 * M)) * seqNorm ψ p (Set.range e) a' ∧
-        seqNorm ψ p (Set.range e) (a' - f) ≤
-          ENNReal.ofReal (1 / 2) * seqNorm ψ p (Set.range e) a' := by
-    intro a' ha'
-    let a : ℂ → ℂ := fun z ↦
-      if hz : z ∈ Γ then a' (e ⟨z, hz⟩) * Complex.exp (-hloc ⟨z, hz⟩ (e ⟨z, hz⟩)) else 0
-    have ha_le : seqNorm ψ p Γ a ≤
-        ENNReal.ofReal (Real.exp (96 * M)) * seqNorm ψ p (Set.range e) a' := by
-      have hpt_γ : ∀ γ : Γ, ENNReal.ofReal (‖a γ‖ * Real.exp (-ψ γ)) ≤
-          ENNReal.ofReal (Real.exp (96 * M)) *
-            ENNReal.ofReal (‖a' (e γ)‖ * Real.exp (-ψ (e γ))) := fun γ ↦ by
-        rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]
-        refine ENNReal.ofReal_le_ofReal ?_
-        have hmem2 : e γ ∈ ball (γ : ℂ) 2 := mem_ball.mpr ((he γ).trans (by linarith))
-        have hre := (abs_le.mp (hh_re γ (e γ) hmem2)).2
-        have haγ : a γ = a' (e γ) * Complex.exp (-hloc γ (e γ)) := by simp [a, γ.2]
-        rw [haγ, norm_mul, Complex.norm_exp, neg_re, mul_assoc, ← Real.exp_add]
-        calc ‖a' (e γ)‖ * Real.exp (-(hloc γ (e γ)).re + -ψ γ)
-            ≤ ‖a' (e γ)‖ * Real.exp (96 * M + -ψ (e γ)) :=
-              mul_le_mul_of_nonneg_left (Real.exp_le_exp.mpr (by linarith [hre])) (norm_nonneg _)
-          _ = Real.exp (96 * M) * (‖a' (e γ)‖ * Real.exp (-ψ (e γ))) := by
-              rw [Real.exp_add]; ring
-      rw [hseq_range a']
-      by_cases hp' : p = ∞
-      · simp only [seqNorm, hp', ↓reduceIte, ENNReal.mul_iSup]
-        exact iSup₂_le fun γ hγ ↦ le_iSup_of_le ⟨γ, hγ⟩ (hpt_γ ⟨γ, hγ⟩)
-      · have hq : 0 < p.toReal := ENNReal.toReal_pos (zero_lt_one.trans_le hp).ne' hp'
-        simp only [seqNorm, hp', ↓reduceIte]
-        have hsum : ∑' γ : Γ, ENNReal.ofReal (‖a γ‖ * Real.exp (-ψ γ)) ^ p.toReal ≤
-            ENNReal.ofReal (Real.exp (96 * M)) ^ p.toReal *
-              ∑' γ : Γ, ENNReal.ofReal (‖a' (e γ)‖ * Real.exp (-ψ (e γ))) ^ p.toReal := by
-          rw [← ENNReal.tsum_mul_left]
-          refine tsum_le_tsum fun γ ↦ ?_
-          rw [← ENNReal.mul_rpow_of_nonneg _ _ hq.le]
-          exact ENNReal.rpow_le_rpow (hpt_γ γ) hq.le
-        have hpow := ENNReal.rpow_le_rpow hsum (one_div_nonneg.mpr hq.le)
-        rwa [ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hq.le), ← ENNReal.rpow_mul,
-          mul_one_div_cancel hq.ne', ENNReal.rpow_one] at hpow
-    have ha_fin : seqNorm ψ p Γ a < ∞ :=
-      ha_le.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top ha')
-    obtain ⟨f, hf, hfa, hf_norm⟩ := mem_interpConst_set_of_lt hI_lt_M₀ a ha_fin
-    have hf_le : fockNorm ψ p f ≤
-        ENNReal.ofReal (M₀ * Real.exp (96 * M)) * seqNorm ψ p (Set.range e) a' := by
-      refine hf_norm.trans ?_
-      rw [ENNReal.ofReal_mul hM₀_pos.le, mul_assoc]
-      exact mul_le_mul_of_nonneg_left ha_le zero_le
-    have hres : seqNorm ψ p (Set.range e) (a' - f) ≤
-        ENNReal.ofReal (1 / 2) * seqNorm ψ p (Set.range e) a' := by
-      have heq_res : ∀ γ : Γ, ‖(a' - f) (e γ)‖ =
-          ‖f (e γ) - f γ * Complex.exp (hloc γ (e γ))‖ := fun γ ↦ by
-        have h1 : f γ = a' (e γ) * Complex.exp (-hloc γ (e γ)) := by
-          rw [hfa γ.1 γ.2]; simp [a, γ.2]
-        have h2 : f γ * Complex.exp (hloc γ (e γ)) = a' (e γ) := by
-          rw [h1, mul_assoc, ← Complex.exp_add, neg_add_cancel, Complex.exp_zero, mul_one]
-        rw [Pi.sub_apply, h2, norm_sub_rev]
-      rw [hseq_range (a' - f)]
-      simp_rw [heq_res]
-      refine (hE_bd f hf).trans ?_
-      refine (mul_le_mul_of_nonneg_left hf_le zero_le).trans ?_
-      rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity)]
-      exact mul_le_mul_of_nonneg_right
-        (ENNReal.ofReal_le_ofReal (by linarith [hδ_contr])) zero_le
-    exact ⟨f, hf, hf_le, hres⟩
-  have hinterp_ψ : ∀ a' : ℂ → ℂ, seqNorm ψ p (Set.range e) a' < ∞ →
-      ∃ f : ℂ → ℂ, MemFock ψ p f ∧ (∀ w ∈ Set.range e, f w = a' w) ∧
-        fockNorm ψ p f ≤ ENNReal.ofReal C_ψ * seqNorm ψ p (Set.range e) a' := by
-    intro a' ha'
-    let step : (ℂ → ℂ) → (ℂ → ℂ) := fun u ↦
-      if hu : seqNorm ψ p (Set.range e) u < ∞ then Classical.choose (hstep u hu) else 0
-    let a_seq : ℕ → ℂ → ℂ := Nat.rec a' fun _ u ↦ u - step u
-    let f_seq : ℕ → ℂ → ℂ := fun k ↦ step (a_seq k)
-    have hind : ∀ k : ℕ,
-        seqNorm ψ p (Set.range e) (a_seq k) ≤
-          ENNReal.ofReal ((1 / 2 : ℝ) ^ k) * seqNorm ψ p (Set.range e) a' ∧
-        MemFock ψ p (f_seq k) ∧
-        fockNorm ψ p (f_seq k) ≤
-          ENNReal.ofReal (M₀ * Real.exp (96 * M) * (1 / 2 : ℝ) ^ k) *
-            seqNorm ψ p (Set.range e) a' ∧
-        (∀ z, a_seq k z = a' z - ∑ j ∈ Finset.range k, f_seq j z) := by
-      intro k
-      induction k with
-      | zero =>
-        have ha0 : seqNorm ψ p (Set.range e) (a_seq 0) < ∞ := ha'
-        have hs0 := Classical.choose_spec (hstep (a_seq 0) ha0)
-        have hf0_eq : f_seq 0 = Classical.choose (hstep (a_seq 0) ha0) := by
-          simp only [f_seq, step, ha0, ↓reduceDIte]
-        refine ⟨by simp [a_seq], ?_, ?_, fun z ↦ by simp [a_seq]⟩
-        · rw [hf0_eq]; exact hs0.1
-        · rw [hf0_eq]; simpa [a_seq] using hs0.2.1
-      | succ k ih =>
-        have hak_fin : seqNorm ψ p (Set.range e) (a_seq k) < ∞ :=
-          ih.1.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top ha')
-        have hsk := Classical.choose_spec (hstep (a_seq k) hak_fin)
-        have hfk_eq : f_seq k = Classical.choose (hstep (a_seq k) hak_fin) := by
-          simp only [f_seq, step, hak_fin, ↓reduceDIte]
-        have ha_succ : a_seq (k + 1) = a_seq k - f_seq k := rfl
-        have ha_norm : seqNorm ψ p (Set.range e) (a_seq (k + 1)) ≤
-            ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + 1)) * seqNorm ψ p (Set.range e) a' := by
-          rw [ha_succ, hfk_eq]
-          refine hsk.2.2.trans ((mul_le_mul_of_nonneg_left ih.1 zero_le).trans ?_)
-          rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity), pow_succ']
-        have ha_succ_fin : seqNorm ψ p (Set.range e) (a_seq (k + 1)) < ∞ :=
-          ha_norm.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top ha')
-        have hsk1 := Classical.choose_spec (hstep (a_seq (k + 1)) ha_succ_fin)
-        have hfk1_eq : f_seq (k + 1) = Classical.choose (hstep (a_seq (k + 1)) ha_succ_fin) := by
-          simp only [f_seq, step, ha_succ_fin, ↓reduceDIte]
-        refine ⟨ha_norm, ?_, ?_, fun z ↦ ?_⟩
-        · rw [hfk1_eq]; exact hsk1.1
-        · rw [hfk1_eq]
-          refine hsk1.2.1.trans ((mul_le_mul_of_nonneg_left ha_norm zero_le).trans ?_)
-          rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity), mul_assoc]
-        · rw [ha_succ, Pi.sub_apply, ih.2.2.2 z, Finset.sum_range_succ]; ring
-    have hsum_f : (∑' k : ℕ, fockNorm ψ p (f_seq k)) ≤
-        ENNReal.ofReal C_ψ * seqNorm ψ p (Set.range e) a' := by
-      calc ∑' k : ℕ, fockNorm ψ p (f_seq k)
-          ≤ ∑' k : ℕ, ENNReal.ofReal (M₀ * Real.exp (96 * M) * (1 / 2 : ℝ) ^ k) *
-              seqNorm ψ p (Set.range e) a' := tsum_le_tsum fun k ↦ (hind k).2.2.1
-        _ = (∑' k : ℕ, ENNReal.ofReal (M₀ * Real.exp (96 * M) * (1 / 2 : ℝ) ^ k)) *
-              seqNorm ψ p (Set.range e) a' := ENNReal.tsum_mul_right
-        _ = ENNReal.ofReal (∑' k : ℕ, M₀ * Real.exp (96 * M) * (1 / 2 : ℝ) ^ k) *
-              seqNorm ψ p (Set.range e) a' := by
-            congr 1
-            exact (ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ by positivity)
-              ((summable_geometric_of_lt_one (by positivity) (by norm_num)).mul_left _)).symm
-        _ = ENNReal.ofReal C_ψ * seqNorm ψ p (Set.range e) a' := by
-            rw [tsum_mul_left, tsum_geometric_two]
-            congr 2; dsimp [C_ψ]; ring
-    have hsum_lt : (∑' k : ℕ, fockNorm ψ p (f_seq k)) < ∞ :=
-      hsum_f.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top ha')
-    obtain ⟨hf_mem, hf_norm, hf_loc⟩ := fock_tsum_memFock hψ_bw hp (fun k ↦ (hind k).2.1) hsum_lt
-    refine ⟨fun z ↦ ∑' k : ℕ, f_seq k z, hf_mem, fun w hw ↦ ?_, hf_norm.trans hsum_f⟩
-    have ha_tend : Tendsto (fun N : ℕ ↦ a_seq N w) atTop (𝓝 0) := by
-      have hbound : ∀ N : ℕ, ‖a_seq N w‖ ≤
-          (1 / 2 : ℝ) ^ N * (seqNorm ψ p (Set.range e) a').toReal * Real.exp (ψ w) := fun N ↦ by
-        have h1 := (seqNorm_apply_le hp (a_seq N) hw).trans (hind N).1
-        rw [← ENNReal.ofReal_toReal ha'.ne, ← ENNReal.ofReal_mul (by positivity),
-          ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-        have hmul := mul_le_mul_of_nonneg_right h1 (Real.exp_pos (ψ w)).le
-        rwa [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one] at hmul
-      have hlim_rhs : Tendsto (fun N : ℕ ↦
-          (1 / 2 : ℝ) ^ N * (seqNorm ψ p (Set.range e) a').toReal * Real.exp (ψ w))
-          atTop (𝓝 0) := by
-        simpa using ((tendsto_pow_atTop_nhds_zero_of_lt_one (by norm_num : (0 : ℝ) ≤ 1 / 2)
-          (by norm_num)).mul_const _).mul_const _
-      exact squeeze_zero_norm hbound hlim_rhs
-    have ha_tend2 : Tendsto (fun N : ℕ ↦ a_seq N w) atTop
-        (𝓝 (a' w - ∑' k : ℕ, f_seq k w)) := by
-      have hlim_sum : Tendsto (fun N : ℕ ↦ ∑ k ∈ Finset.range N, f_seq k w) atTop
-          (𝓝 (∑' k : ℕ, f_seq k w)) :=
-        hf_loc.tendstoLocallyUniformlyOn.tendsto_at (mem_univ w)
-      exact (tendsto_const_nhds.sub hlim_sum).congr fun N ↦ ((hind N).2.2.2 w).symm
-    have heq0 : a' w - ∑' k : ℕ, f_seq k w = 0 := tendsto_nhds_unique ha_tend2 ha_tend
-    exact (sub_eq_zero.mp heq0).symm
+  have hstep := exists_contraction_step hM₀_pos hp hI_lt_M₀ he_inj hh_re
+    (fun γ ↦ (he γ).trans (by linarith)) (θ := C₃ * δ) (by positivity)
+    (fun f hf ↦ perturbation_error_le hψ_cd.continuous hC_loc hη hsep hh_bd hp hδ hδ_half he hf)
+    hδ_contr
   have hmem_sInf : (C : ℝ≥0∞) ∈ {M : ℝ≥0∞ | ∀ a : ℂ → ℂ, seqNorm φ p (Set.range e) a < ∞ →
       ∃ f : ℂ → ℂ, MemFock φ p f ∧ (∀ w ∈ Set.range e, f w = a w) ∧
-        fockNorm φ p f ≤ M * seqNorm φ p (Set.range e) a} := by
-    intro a ha
-    have haψ : seqNorm ψ p (Set.range e) a ≤
-        ENNReal.ofReal (Real.exp M) * seqNorm φ p (Set.range e) a :=
-      seqNorm_le_of_abs_sub_le hsub_bd p (Set.range e) a
-    obtain ⟨f, hfψ, hfa, hf_norm⟩ :=
-      hinterp_ψ a (haψ.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top ha))
-    have hfφ : MemFock φ p f :=
-      (memFock_iff_of_abs_sub_le hψ_cd.continuous.measurable
-        hφ.subharmonic.continuous.measurable hsub_bd p f).mp hfψ
-    refine ⟨f, hfφ, hfa, ?_⟩
-    calc fockNorm φ p f
-        ≤ ENNReal.ofReal (Real.exp M) * fockNorm ψ p f :=
-          fockNorm_le_of_abs_sub_le hφ.subharmonic.continuous.measurable
-            hψ_cd.continuous.measurable hsub_bd' p f
-      _ ≤ ENNReal.ofReal (Real.exp M) * (ENNReal.ofReal C_ψ * seqNorm ψ p (Set.range e) a) := by
-          gcongr
-      _ ≤ ENNReal.ofReal (Real.exp M) *
-            (ENNReal.ofReal C_ψ * (ENNReal.ofReal (Real.exp M) * seqNorm φ p (Set.range e) a)) := by
-          gcongr
-      _ = (C : ℝ≥0∞) * seqNorm φ p (Set.range e) a := by
-          rw [← ENNReal.ofReal_coe_nnreal, Real.coe_toNNReal _ (by positivity),
-            ← mul_assoc, ← mul_assoc, ← ENNReal.ofReal_mul (Real.exp_pos _).le,
-            ← ENNReal.ofReal_mul (by positivity)]
-          congr 2; rw [mul_right_comm (Real.exp M), ← Real.exp_add, two_mul]
+        fockNorm φ p f ≤ M * seqNorm φ p (Set.range e) a} := fun a ha ↦
+    interpolant_of_comparable hφ.subharmonic.continuous.measurable hψ_cd.continuous.measurable
+      hsub_bd hsub_bd' p (by positivity)
+      (fun a' ha' ↦ exists_interpolant_of_contraction_step hψ_bw hp hK₀.le hstep a' ha') a ha
   exact ⟨fun a ha ↦ let ⟨f, hf, hfa, _⟩ := hmem_sInf a ha; ⟨f, hf, hfa⟩, sInf_le hmem_sInf⟩
 
 /-! ### Lemma 7: Adding a point in `𝓕^p_{φ + ε|z - γ|²}` -/

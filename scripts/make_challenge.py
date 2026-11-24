@@ -19,7 +19,8 @@ stmts = (root / "comparator" / "statements.lean").read_text()
 
 end = defs.rfind("end BD")
 assert end != -1, "Defs.lean must end with `end BD`"
-assert defs.startswith("module\n") and "@[expose] public noncomputable section" in defs, \
+# Defs.lean starts with its copyright header, then `module`.
+assert "\n-/\nmodule\n" in defs[:400] and "@[expose] public noncomputable section" in defs, \
     "Defs.lean must be a module with an exposed public section"
 
 header = (

@@ -595,6 +595,21 @@ private theorem exists_mollify_seq {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : 
   · rw [Real.norm_eq_abs, abs_of_nonneg (hψ_sub n u).1]; exact (hψ_sub n u).2
   · simpa using tendsto_const_nhds.mul (hδ0.pow 2)
 
+/-- Real-variable estimate `|aᵠ - bᵠ| ≤ q Cᵠ⁻¹ K I` from `a, b ≤ C B`, `|a - b| ≤ K B`,
+`Bᵠ ≤ I`. -/
+private lemma abs_rpow_sub_rpow_le_of_le {a b B C K I q : ℝ} (hq : 1 ≤ q) (ha : 0 ≤ a)
+    (hb : 0 ≤ b) (hB : 0 ≤ B) (hC : 0 < C) (hK : 0 ≤ K) (haC : a ≤ C * B) (hbC : b ≤ C * B)
+    (hab : |a - b| ≤ K * B) (hBI : B ^ q ≤ I) : |a ^ q - b ^ q| ≤ q * C ^ (q - 1) * K * I := by
+  have hq0 : 0 < q := by linarith
+  calc |a ^ q - b ^ q|
+      ≤ q * max a b ^ (q - 1) * |a - b| := abs_rpow_sub_rpow_le ha hb hq
+    _ ≤ q * (C * B) ^ (q - 1) * (K * B) := by
+        gcongr; exact max_le haC hbC
+    _ = q * C ^ (q - 1) * K * (B ^ (q - 1) * B) := by
+        rw [Real.mul_rpow hC.le hB]; ring
+    _ ≤ q * C ^ (q - 1) * K * I := by
+        rw [rpow_sub_one_mul_self hB hq0.ne']; gcongr
+
 theorem lemma1_lipschitz (M r : ℝ) (hM : 0 < M) (hr : 1 ≤ r) :
     ∃ C : ℝ, 0 < C ∧ ∀ (φ : ℂ → ℝ) (μ : Measure ℂ) (m : ℝ), IsBoundedLapWeight φ μ m M →
       ∀ (p : ℝ≥0∞), 1 ≤ p → ∀ (f : ℂ → ℂ), MemFock φ p f →
@@ -640,17 +655,12 @@ theorem lemma1_lipschitz (M r : ℝ) (hM : 0 < M) (hr : 1 ≤ r) :
         (‖f u‖ * Real.exp (-ψ n u)) ^ r := fun u ↦ by
       rw [Real.mul_rpow (norm_nonneg _) (Real.exp_pos _).le, ← Real.exp_mul]; ring_nf
     rw [hrpow z, hrpow w]
-    calc |(‖f z‖ * Real.exp (-ψ n z)) ^ r - (‖f w‖ * Real.exp (-ψ n w)) ^ r|
-        ≤ r * max (‖f z‖ * Real.exp (-ψ n z)) (‖f w‖ * Real.exp (-ψ n w)) ^ (r - 1) *
-            |‖f z‖ * Real.exp (-ψ n z) - ‖f w‖ * Real.exp (-ψ n w)| :=
-          abs_rpow_sub_rpow_le (by positivity) (by positivity) hr
-      _ ≤ r * (C₀ * B) ^ (r - 1) * (C₁ * dist z w * B) := by
-          gcongr; exact max_le (hpt_u z) (hpt_u w)
-      _ = r * C₀ ^ (r - 1) * C₁ * (B ^ (r - 1) * B) * dist z w := by
-          rw [Real.mul_rpow hC₀.le ENNReal.toReal_nonneg]; ring
-      _ ≤ r * C₀ ^ (r - 1) * C₁ *
-            (Real.exp (M * δ n ^ 2) * (fockNorm φ p f).toReal) ^ r * dist z w := by
-          rw [rpow_sub_one_mul_self ENNReal.toReal_nonneg (by linarith)]; gcongr
+    calc _ ≤ r * C₀ ^ (r - 1) * (C₁ * dist z w) * (Real.exp (M * δ n ^ 2) *
+            (fockNorm φ p f).toReal) ^ r :=
+          abs_rpow_sub_rpow_le_of_le hr (by positivity) (by positivity) ENNReal.toReal_nonneg hC₀
+            (by positivity) (hpt_u z) (hpt_u w) hlip_zw
+            (Real.rpow_le_rpow ENNReal.toReal_nonneg hB_le (by linarith))
+      _ = _ := by ring
   have hlhs : Tendsto (fun n ↦ |‖f z‖ ^ r * Real.exp (-r * ψ n z) -
       ‖f w‖ ^ r * Real.exp (-r * ψ n w)|) atTop
       (𝓝 |‖f z‖ ^ r * Real.exp (-r * φ z) - ‖f w‖ ^ r * Real.exp (-r * φ w)|) :=
@@ -991,6 +1001,108 @@ theorem plancherel_polya {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
       ((∑ i : Fin n, (Cs i : ℝ) ^ p.toReal) ^ (1 / p.toReal)) (by positivity),
     ENNReal.ofReal_coe_nnreal]
 
+/-- The pointwise bound hypothesis of Lemma 1 for bounded-Laplacian weights with Laplacian
+bound `M`, constant `C_pt`. -/
+private def LocalPtBound (M C_pt : ℝ) : Prop :=
+  ∀ (ψ : ℂ → ℝ) (ν : Measure ℂ) (m' : ℝ), IsBoundedLapWeight ψ ν m' M →
+    ∀ (p' : ℝ≥0∞), 1 ≤ p' → p' ≠ ∞ → ∀ (a : ℂ) (f : ℂ → ℂ),
+      DifferentiableOn ℂ f (ball a (1 / 2)) →
+      ENNReal.ofReal (‖f a‖ * Real.exp (-ψ a)) ≤
+        ENNReal.ofReal C_pt *
+          eLpNorm (fun w ↦ f w * (Real.exp (-ψ w) : ℂ)) p' (volume.restrict (ball a (1 / 2)))
+
+/-- The local Lipschitz hypothesis for smooth weights with `|Δψ| ≤ M`, constant `C₁`. -/
+private def LocalLipBound (M C₁ : ℝ) : Prop :=
+  ∀ (ψ : ℂ → ℝ), ContDiff ℝ 2 ψ → (∀ z, |paperLap ψ z| ≤ M) →
+    ∀ (p' : ℝ≥0∞), 1 ≤ p' → ∀ (a : ℂ) (f : ℂ → ℂ), DifferentiableOn ℂ f (ball a 3) →
+      ∀ z ∈ closedBall a 1, ∀ w ∈ closedBall a 1,
+        ENNReal.ofReal |‖f w‖ * Real.exp (-ψ w) - ‖f z‖ * Real.exp (-ψ z)| ≤
+          ENNReal.ofReal (C₁ * dist w z) * localWeightNorm ψ p' (ball a 3) f
+
+/-- `‖f e^{-ψ}‖_{L^p(U)}^p ≤ ∫_U ‖f e^{-φ}‖ᵖ` when `φ ≤ ψ`. -/
+private lemma eLpNorm_rpow_le_lintegral {φ ψ : ℂ → ℝ} {f : ℂ → ℂ} {p : ℝ≥0∞} (hp : 1 ≤ p)
+    (hp' : p ≠ ∞) {U : Set ℂ} (hU : MeasurableSet U)
+    (hψ_meas : AEStronglyMeasurable (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) (volume.restrict U))
+    (hφψ : ∀ ζ, φ ζ ≤ ψ ζ) :
+    eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) p (volume.restrict U) ^ p.toReal ≤
+      ∫⁻ ζ in U, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ p.toReal := by
+  have hq0 : 0 < p.toReal := ENNReal.toReal_pos (zero_lt_one.trans_le hp).ne' hp'
+  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (zero_lt_one.trans_le hp).ne' hp' hψ_meas, one_div,
+    ← ENNReal.rpow_mul, inv_mul_cancel₀ hq0.ne', ENNReal.rpow_one]
+  refine setLIntegral_mono' hU fun ζ _ ↦ ?_
+  gcongr; rw [← ofReal_norm, ← ofReal_norm]; apply ENNReal.ofReal_le_ofReal
+  simp only [norm_mul, norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
+  gcongr; linarith [hφψ ζ]
+
+/-- One step of `local_osc_gamma_bound`: the estimate for a smooth weight `ψ ≥ φ`. -/
+private lemma local_osc_gamma_step {φ ψ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)
+    {C_pt C₁ : ℝ} (hC_pt : 0 < C_pt) (hC₁ : 0 < C₁) (hpt : LocalPtBound M C_pt)
+    (hlip : LocalLipBound M C₁) (hψ_cd : ContDiff ℝ (⊤ : ℕ∞) ψ)
+    (hψ_lap : ∀ u, m ≤ paperLap ψ u ∧ paperLap ψ u ≤ M) (hψ_sub : ∀ u, 0 ≤ ψ u - φ u)
+    {η : ℝ} (hη0 : 0 ≤ η) (hη1 : η ≤ 1 / 2) {γ w : ℂ} (hdw : dist w γ ≤ η)
+    {f : ℂ → ℂ} (hf : MemFock φ p f)
+    (hIγ_ne : ∫⁻ ζ in ball γ 3, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ p.toReal ≠ ∞) :
+    ENNReal.ofReal |‖f w‖ ^ p.toReal * Real.exp (-p.toReal * ψ w) -
+        ‖f γ‖ ^ p.toReal * Real.exp (-p.toReal * ψ γ)| ≤
+      ENNReal.ofReal (p.toReal * C_pt ^ (p.toReal - 1) * C₁ * η) *
+        ∫⁻ ζ in ball γ 3, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ p.toReal := by
+  set q := p.toReal
+  have hq : 1 ≤ q := ENNReal.toReal_mono hp' hp
+  have hq0 : 0 < q := by linarith
+  set Iγ := ∫⁻ ζ in ball γ 3, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q
+  have hmM : ∀ u, |paperLap ψ u| ≤ M := fun u ↦ abs_le.mpr
+    ⟨by linarith [(hψ_lap u).1, hφ.hm, hφ.hmM], (hψ_lap u).2⟩
+  have hbw := isBoundedLapWeight_of_contDiff (hψ_cd.of_le (by norm_num)) hφ.hm hφ.hmM hψ_lap
+  have hψ_meas : AEStronglyMeasurable (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ))
+      (volume.restrict (ball γ 3)) :=
+    (hf.1.continuous.mul
+      (continuous_ofReal.comp hψ_cd.continuous.neg.rexp)).aestronglyMeasurable
+  have heLp_le : eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) p
+      (volume.restrict (ball γ 3)) ^ q ≤ Iγ :=
+    eLpNorm_rpow_le_lintegral hp hp' measurableSet_ball hψ_meas fun ζ ↦ by
+      linarith [hψ_sub ζ]
+  have heLp_lt :
+      eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) p (volume.restrict (ball γ 3)) ≠ ∞ := by
+    have hpow := ENNReal.rpow_le_rpow heLp_le (one_div_nonneg.mpr hq0.le)
+    rw [← ENNReal.rpow_mul, mul_one_div_cancel hq0.ne', ENNReal.rpow_one] at hpow
+    exact (hpow.trans_lt (ENNReal.rpow_lt_top_of_nonneg (one_div_nonneg.mpr hq0.le) hIγ_ne)).ne
+  set B := (eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ ζ) : ℂ)) p
+    (volume.restrict (ball γ 3))).toReal
+  have hpt_u : ∀ u, ball u (1 / 2) ⊆ ball γ 3 →
+      ‖f u‖ * Real.exp (-ψ u) ≤ C_pt * B := fun u hu ↦ by
+    have h1 := (hpt ψ _ m hbw p hp hp' u f hf.1.differentiableOn).trans
+      (mul_le_mul_of_nonneg_left (eLpNorm_mono_measure _ (Measure.restrict_mono hu le_rfl))
+        zero_le)
+    rwa [← ENNReal.ofReal_toReal heLp_lt, ← ENNReal.ofReal_mul hC_pt.le,
+      ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
+  have hlip_wγ : |‖f w‖ * Real.exp (-ψ w) - ‖f γ‖ * Real.exp (-ψ γ)| ≤ C₁ * η * B := by
+    have h1 := hlip ψ (hψ_cd.of_le (by norm_num)) hmM p hp γ f hf.1.differentiableOn
+      γ (mem_closedBall_self zero_le_one) w (by rw [mem_closedBall]; linarith)
+    simp only [localWeightNorm, hp', ↓reduceIte] at h1
+    rw [← ENNReal.ofReal_toReal heLp_lt, ← ENNReal.ofReal_mul (by positivity),
+      ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
+    exact h1.trans (by gcongr)
+  have hrpow : ∀ u, ‖f u‖ ^ q * Real.exp (-q * ψ u) = (‖f u‖ * Real.exp (-ψ u)) ^ q := fun u ↦ by
+    rw [Real.mul_rpow (norm_nonneg _) (Real.exp_pos _).le, ← Real.exp_mul]; ring_nf
+  have hBq_le : B ^ q ≤ Iγ.toReal := by
+    rw [← ENNReal.ofReal_le_ofReal_iff (by positivity),
+      ← ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg hq0.le,
+      ENNReal.ofReal_toReal heLp_lt, ENNReal.ofReal_toReal hIγ_ne]
+    exact heLp_le
+  rw [hrpow w, hrpow γ]
+  have hreal := abs_rpow_sub_rpow_le_of_le (a := ‖f w‖ * Real.exp (-ψ w))
+    (b := ‖f γ‖ * Real.exp (-ψ γ)) (C := C_pt) (K := C₁ * η) hq (by positivity) (by positivity)
+    ENNReal.toReal_nonneg hC_pt (by positivity)
+    (hpt_u w (fun ζ hζ ↦ by rw [mem_ball] at hζ ⊢; linarith [dist_triangle ζ w γ]))
+    (hpt_u γ (ball_subset_ball (by norm_num))) hlip_wγ hBq_le
+  calc ENNReal.ofReal |(‖f w‖ * Real.exp (-ψ w)) ^ q - (‖f γ‖ * Real.exp (-ψ γ)) ^ q|
+      ≤ ENNReal.ofReal (q * C_pt ^ (q - 1) * (C₁ * η) * Iγ.toReal) :=
+        ENNReal.ofReal_le_ofReal hreal
+    _ = ENNReal.ofReal (q * C_pt ^ (q - 1) * C₁ * η) * Iγ := by
+        rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_toReal hIγ_ne]
+        ring_nf
+
 private theorem local_osc_gamma_bound {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)
     {C_pt C₁ : ℝ} (hC_pt : 0 < C_pt) (hC₁ : 0 < C₁)
@@ -1031,71 +1143,9 @@ private theorem local_osc_gamma_bound {φ : ℂ → ℝ} {μ : Measure ℂ} {m M
   obtain ⟨ψ, _, _, hψ_cd, hψ_lap, hψ_sub, hψ_lim⟩ := exists_mollify_seq hφ
   have hstep : ∀ n, ENNReal.ofReal |‖f w‖ ^ q * Real.exp (-q * ψ n w) -
       ‖f γ‖ ^ q * Real.exp (-q * ψ n γ)| ≤
-      ENNReal.ofReal (q * C_pt ^ (q - 1) * C₁ * η) * Iγ := fun n ↦ by
-    have hmM : ∀ u, |paperLap (ψ n) u| ≤ M := fun u ↦ abs_le.mpr
-      ⟨by linarith [(hψ_lap n u).1, hφ.hm, hφ.hmM], (hψ_lap n u).2⟩
-    have hbw := isBoundedLapWeight_of_contDiff ((hψ_cd n).of_le (by norm_num)) hφ.hm hφ.hmM
-      (hψ_lap n)
-    have hψ_meas : AEStronglyMeasurable (fun ζ ↦ f ζ * (Real.exp (-ψ n ζ) : ℂ))
-        (volume.restrict (ball γ 3)) :=
-      (hf.1.continuous.mul
-        (continuous_ofReal.comp (hψ_cd n).continuous.neg.rexp)).aestronglyMeasurable
-    have heLp_le : eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ n ζ) : ℂ)) p
-        (volume.restrict (ball γ 3)) ^ q ≤ Iγ := by
-      rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp' hψ_meas, one_div, ← ENNReal.rpow_mul,
-        inv_mul_cancel₀ hq0.ne', ENNReal.rpow_one]
-      refine setLIntegral_mono' measurableSet_ball fun ζ _ ↦ ?_
-      gcongr; rw [← ofReal_norm, ← ofReal_norm]; apply ENNReal.ofReal_le_ofReal
-      simp only [norm_mul, norm_real, Real.norm_eq_abs, abs_of_pos (Real.exp_pos _)]
-      gcongr; linarith [(hψ_sub n ζ).1]
-    have heLp_lt :
-        eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ n ζ) : ℂ)) p (volume.restrict (ball γ 3)) ≠ ∞ := by
-      have hpow := ENNReal.rpow_le_rpow heLp_le (one_div_nonneg.mpr hq0.le)
-      rw [← ENNReal.rpow_mul, mul_one_div_cancel hq0.ne', ENNReal.rpow_one] at hpow
-      exact (hpow.trans_lt (ENNReal.rpow_lt_top_of_nonneg (one_div_nonneg.mpr hq0.le) hIγ_ne)).ne
-    set B := (eLpNorm (fun ζ ↦ f ζ * (Real.exp (-ψ n ζ) : ℂ)) p
-      (volume.restrict (ball γ 3))).toReal
-    have hpt_u : ∀ u, ball u (1 / 2) ⊆ ball γ 3 →
-        ‖f u‖ * Real.exp (-ψ n u) ≤ C_pt * B := fun u hu ↦ by
-      have h1 := (hpt (ψ n) _ m hbw p hp hp' u f hf.1.differentiableOn).trans
-        (mul_le_mul_of_nonneg_left (eLpNorm_mono_measure _ (Measure.restrict_mono hu le_rfl))
-          zero_le)
-      rwa [← ENNReal.ofReal_toReal heLp_lt, ← ENNReal.ofReal_mul hC_pt.le,
-        ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-    have hlip_wγ : |‖f w‖ * Real.exp (-ψ n w) - ‖f γ‖ * Real.exp (-ψ n γ)| ≤ C₁ * η * B := by
-      have h1 := hlip (ψ n) ((hψ_cd n).of_le (by norm_num)) hmM p hp γ f hf.1.differentiableOn
-        γ (mem_closedBall_self zero_le_one) w (by rw [mem_closedBall]; linarith)
-      simp only [localWeightNorm, hp', ↓reduceIte] at h1
-      rw [← ENNReal.ofReal_toReal heLp_lt, ← ENNReal.ofReal_mul (by positivity),
-        ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-      exact h1.trans (by gcongr)
-    have hrpow : ∀ u, ‖f u‖ ^ q * Real.exp (-q * ψ n u) =
-        (‖f u‖ * Real.exp (-ψ n u)) ^ q := fun u ↦ by
-      rw [Real.mul_rpow (norm_nonneg _) (Real.exp_pos _).le, ← Real.exp_mul]; ring_nf
-    have hBq_le : B ^ q ≤ Iγ.toReal := by
-      rw [← ENNReal.ofReal_le_ofReal_iff (by positivity),
-        ← ENNReal.ofReal_rpow_of_nonneg ENNReal.toReal_nonneg hq0.le,
-        ENNReal.ofReal_toReal heLp_lt, ENNReal.ofReal_toReal hIγ_ne]
-      exact heLp_le
-    rw [hrpow w, hrpow γ]
-    have hreal : |(‖f w‖ * Real.exp (-ψ n w)) ^ q - (‖f γ‖ * Real.exp (-ψ n γ)) ^ q| ≤
-        q * C_pt ^ (q - 1) * C₁ * η * Iγ.toReal :=
-      calc |(‖f w‖ * Real.exp (-ψ n w)) ^ q - (‖f γ‖ * Real.exp (-ψ n γ)) ^ q|
-          ≤ q * max (‖f w‖ * Real.exp (-ψ n w)) (‖f γ‖ * Real.exp (-ψ n γ)) ^ (q - 1) *
-              |‖f w‖ * Real.exp (-ψ n w) - ‖f γ‖ * Real.exp (-ψ n γ)| :=
-            abs_rpow_sub_rpow_le (by positivity) (by positivity) hq
-        _ ≤ q * (C_pt * B) ^ (q - 1) * (C₁ * η * B) := by
-            gcongr; exact max_le
-              (hpt_u w (fun ζ hζ ↦ by rw [mem_ball] at hζ ⊢; linarith [dist_triangle ζ w γ]))
-              (hpt_u γ (ball_subset_ball (by norm_num)))
-        _ = q * C_pt ^ (q - 1) * C₁ * η * (B ^ (q - 1) * B) := by
-            rw [Real.mul_rpow hC_pt.le ENNReal.toReal_nonneg]; ring
-        _ ≤ q * C_pt ^ (q - 1) * C₁ * η * Iγ.toReal := by
-            rw [rpow_sub_one_mul_self ENNReal.toReal_nonneg hq0.ne']; gcongr
-    calc ENNReal.ofReal |(‖f w‖ * Real.exp (-ψ n w)) ^ q - (‖f γ‖ * Real.exp (-ψ n γ)) ^ q|
-        ≤ ENNReal.ofReal (q * C_pt ^ (q - 1) * C₁ * η * Iγ.toReal) := ENNReal.ofReal_le_ofReal hreal
-      _ = ENNReal.ofReal (q * C_pt ^ (q - 1) * C₁ * η) * Iγ := by
-          rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_toReal hIγ_ne]
+      ENNReal.ofReal (q * C_pt ^ (q - 1) * C₁ * η) * Iγ := fun n ↦
+    local_osc_gamma_step hφ hp hp' hC_pt hC₁ hpt hlip (hψ_cd n) (hψ_lap n)
+      (fun u ↦ (hψ_sub n u).1) hη0 hη1 hdw hf hIγ_ne
   have hlhs : Tendsto (fun n ↦ ENNReal.ofReal |‖f w‖ ^ q * Real.exp (-q * ψ n w) -
       ‖f γ‖ ^ q * Real.exp (-q * ψ n γ)|) atTop
       (𝓝 (ENNReal.ofReal |‖f w‖ ^ q * Real.exp (-q * φ w) -

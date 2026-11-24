@@ -184,6 +184,176 @@ theorem exists_isBoundedLapWeight_sub_quadratic {φ : ℂ → ℝ} {μ : Measure
     hq.laplacian_eq χ hχ hχc, hsplit, integral_add_measure hiχ1 hiχ2, add_sub_cancel_right]
 
 
+/-- If `a ≤ b + x` and `x ≤ (c - 1) b` with `1 < c`, then `a ≤ c b`. -/
+private lemma le_mul_of_le_add_of_le {a b x : ℝ≥0∞} {c : ℝ} (hc : 1 < c) (h : a ≤ b + x)
+    (hx : x ≤ ENNReal.ofReal (c - 1) * b) : a ≤ ENNReal.ofReal c * b := by
+  refine h.trans ((add_le_add le_rfl hx).trans_eq ?_)
+  nth_rw 1 [← one_mul b]
+  rw [← add_mul, ← ENNReal.ofReal_one, ← ENNReal.ofReal_add zero_le_one (sub_nonneg.2 hc.le)]
+  ring_nf
+
+/-- Upper mass bound `μ(D(z,t)) ≤ M π t²` for a measure with density at most `M`. -/
+private lemma toReal_measure_ball_le {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) (z : ℂ) {t : ℝ} (ht : 0 ≤ t) :
+    (μ (ball z t)).toReal ≤ M * Real.pi * t ^ 2 := by
+  have hm_le := hφ.measure_le (ball z t) measurableSet_ball
+  rw [BOC.volume_ball_complex z ht, ← ENNReal.ofReal_mul (hφ.hm.le.trans hφ.hmM)] at hm_le
+  have hfin : μ (ball z t) ≠ ∞ := (hm_le.trans_lt ENNReal.ofReal_lt_top).ne
+  rw [← ENNReal.ofReal_toReal hfin] at hm_le
+  have := (ENNReal.ofReal_le_ofReal_iff (mul_nonneg (hφ.hm.le.trans hφ.hmM)
+    (mul_nonneg Real.pi_pos.le (sq_nonneg t)))).1 hm_le
+  linarith
+
+/-- A continuous compactly supported kernel, reflected and translated, is integrable against
+any locally finite measure. -/
+private lemma integrable_kernel_sub {η : ℂ → ℝ} (hη : Continuous η) (hs : HasCompactSupport η)
+    (ν : Measure ℂ) [IsLocallyFiniteMeasure ν] (z : ℂ) : Integrable (fun w ↦ η (z - w)) ν :=
+  (hη.comp (continuous_const.sub continuous_id)).integrable_of_hasCompactSupport
+    (hasCompactSupport_sub_left hs z)
+
+/-- A radial kernel of integral `1` has translates `w ↦ η (z - w)` of integral `1`. -/
+private lemma integral_kernel_sub_eq_one {η : ℂ → ℝ} (hη_rad : ∀ u, η (-u) = η u)
+    (hη_int : ∫ u, η u = 1) (z : ℂ) : ∫ w, η (z - w) = 1 := by
+  have heq : (fun w ↦ η (z - w)) = fun w ↦ η (w - z) := funext fun w ↦ by
+    rw [← neg_sub, hη_rad]
+  rw [heq, integral_sub_right_eq_self η z, hη_int]
+
+/-- Integrating a nonnegative, radial, continuous kernel of integral `1` against a measure with
+density between `m` and `M` gives a value in `[m, M]`. -/
+private lemma integral_kernel_sub_mem_Icc {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) {η : ℂ → ℝ} (hη_cont : Continuous η)
+    (hη_cs : HasCompactSupport η) (hη_nonneg : ∀ u, 0 ≤ η u) (hη_rad : ∀ u, η (-u) = η u)
+    (hη_int : ∫ u, η u = 1) (z : ℂ) :
+    m ≤ ∫ w, η (z - w) ∂μ ∧ ∫ w, η (z - w) ∂μ ≤ M := by
+  have : IsLocallyFiniteMeasure μ := hφ.subharmonic.locallyFinite
+  have hη_int_μ := integrable_kernel_sub hη_cont hη_cs μ z
+  have hη_int_vol := integrable_kernel_sub hη_cont hη_cs volume z
+  have hm_le : ENNReal.ofReal m • volume ≤ μ :=
+    Measure.le_iff.2 fun E hE ↦ by rw [smul_apply, smul_eq_mul]; exact hφ.measure_ge E hE
+  have hM_ge : μ ≤ ENNReal.ofReal M • volume :=
+    Measure.le_iff.2 fun E hE ↦ by rw [smul_apply, smul_eq_mul]; exact hφ.measure_le E hE
+  have h1 := lintegral_mono' hm_le (le_refl fun w ↦ ENNReal.ofReal (η (z - w)))
+  have h2 := lintegral_mono' hM_ge (le_refl fun w ↦ ENNReal.ofReal (η (z - w)))
+  have hvol : ∫⁻ w, ENNReal.ofReal (η (z - w)) = 1 := by
+    rw [← ofReal_integral_eq_lintegral_ofReal hη_int_vol
+      (ae_of_all _ fun w ↦ hη_nonneg (z - w)), integral_kernel_sub_eq_one hη_rad hη_int z,
+      ENNReal.ofReal_one]
+  have hμ_int : ∫⁻ w, ENNReal.ofReal (η (z - w)) ∂μ = ENNReal.ofReal (∫ w, η (z - w) ∂μ) :=
+    (ofReal_integral_eq_lintegral_ofReal hη_int_μ
+      (ae_of_all _ fun w ↦ hη_nonneg (z - w))).symm
+  rw [lintegral_smul_measure, smul_eq_mul, hvol, mul_one, hμ_int] at h1 h2
+  exact ⟨(ENNReal.ofReal_le_ofReal_iff (integral_nonneg fun w ↦ hη_nonneg (z - w))).1 h1,
+    (ENNReal.ofReal_le_ofReal_iff (hφ.hm.le.trans hφ.hmM)).1 h2⟩
+
+/-- The logarithmic integral `∫₀^δ μ(D(z,t))/t dt` of a bounded-Laplacian measure exists and is
+at most `(π/2) M δ²`. -/
+private lemma integrableOn_measure_ball_div_and_le {φ : ℂ → ℝ} {μ : Measure ℂ} {m M δ : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) (hδ : 0 < δ) (z : ℂ) :
+    IntegrableOn (fun t : ℝ ↦ (μ (ball z t)).toReal / t) (Ioo 0 δ) ∧
+      (2 / Real.pi) * ∫ t in Ioo 0 δ, (μ (ball z t)).toReal / t ≤ M * δ ^ 2 := by
+  have : IsLocallyFiniteMeasure μ := hφ.subharmonic.locallyFinite
+  have hmono_meas := monotone_toReal_measure_ball (μ := μ) z
+  have hμ_le : ∀ t ∈ Ioo 0 δ, (μ (ball z t)).toReal / t ≤ M * Real.pi * t := fun t ht ↦ by
+    calc (μ (ball z t)).toReal / t ≤ (M * Real.pi * t ^ 2) / t :=
+          div_le_div_of_nonneg_right (toReal_measure_ball_le hφ z ht.1.le) ht.1.le
+      _ = M * Real.pi * t := by field_simp [ht.1.ne']
+  have hbound_int : IntegrableOn (fun t : ℝ ↦ M * Real.pi * t) (Ioo 0 δ) :=
+    ((continuous_const.mul continuous_id).integrableOn_Icc (a := 0) (b := δ)).mono_set
+      Ioo_subset_Icc_self
+  have hlog_int : IntegrableOn (fun t : ℝ ↦ (μ (ball z t)).toReal / t) (Ioo 0 δ) := by
+    refine Integrable.mono' hbound_int
+      ((hmono_meas.measurable.div measurable_id).aestronglyMeasurable) ?_
+    filter_upwards [ae_restrict_mem measurableSet_Ioo] with t ht
+    rw [Real.norm_of_nonneg (div_nonneg ENNReal.toReal_nonneg ht.1.le)]
+    exact hμ_le t ht
+  refine ⟨hlog_int, ?_⟩
+  have hint_mono := setIntegral_mono_on hlog_int hbound_int measurableSet_Ioo hμ_le
+  have hint_val : ∫ t in Ioo 0 δ, M * Real.pi * t = M * Real.pi * (δ ^ 2 / 2) := by
+    rw [integral_const_mul, ← integral_Ioc_eq_integral_Ioo,
+      ← intervalIntegral.integral_of_le hδ.le, integral_id]
+    ring_nf
+  calc (2 / Real.pi) * ∫ t in Ioo 0 δ, (μ (ball z t)).toReal / t
+      ≤ (2 / Real.pi) * (M * Real.pi * (δ ^ 2 / 2)) :=
+        mul_le_mul_of_nonneg_left (hint_mono.trans_eq hint_val) (by positivity)
+    _ = M * δ ^ 2 := by field_simp [Real.pi_pos.ne']
+
+/-- The ratio `4 M δ r / (m (r - δ)²)` tends to `0` as `r → ∞`. -/
+private lemma tendsto_ratio_sub_sq {m : ℝ} (M δ : ℝ) (hm : m ≠ 0) :
+    Tendsto (fun r : ℝ ↦ 4 * M * δ * r / (m * (r - δ) ^ 2)) atTop (𝓝 0) := by
+  have h1 : ∀ᶠ r : ℝ in atTop,
+      4 * M * δ * r / (m * (r - δ) ^ 2) = (4 * M * δ / m) * (r / (r - δ) ^ 2) := by
+    filter_upwards [eventually_gt_atTop δ] with r hr
+    have : r - δ ≠ 0 := sub_ne_zero.2 hr.ne'
+    field_simp
+  rw [tendsto_congr' h1]
+  have h2 : Tendsto (fun r : ℝ ↦ r / (r - δ) ^ 2) atTop (𝓝 0) := by
+    have h3 : ∀ᶠ r : ℝ in atTop, r / (r - δ) ^ 2 = (1 / r) / (1 - δ / r) ^ 2 := by
+      filter_upwards [eventually_gt_atTop (0 : ℝ)] with r hr
+      field_simp [hr.ne']
+    rw [tendsto_congr' h3]
+    have hinv : Tendsto (fun r : ℝ ↦ 1 / r) atTop (𝓝 0) :=
+      tendsto_const_nhds.div_atTop tendsto_id
+    have hden : Tendsto (fun r : ℝ ↦ (1 - δ / r) ^ 2) atTop (𝓝 1) := by
+      have : Tendsto (fun r : ℝ ↦ 1 - δ / r) atTop (𝓝 (1 - 0)) :=
+        tendsto_const_nhds.sub (tendsto_const_nhds.div_atTop tendsto_id)
+      simpa using this.pow 2
+    have hdiv : Tendsto (fun r ↦ (1 / r) / (1 - δ / r) ^ 2) atTop (𝓝 (0 / 1)) :=
+      hinv.div hden one_ne_zero
+    simpa using hdiv
+  simpa using tendsto_const_nhds.mul h2
+
+/-- The annulus `D(z, r + δ) \ D(z, r - δ)` carries at most `4 M π δ r` extra mass. -/
+private lemma measure_ball_add_le_add {φ : ℂ → ℝ} {μ : Measure ℂ} {m M δ : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) (hδ : 0 < δ) {r : ℝ} (hr : δ < r) (z : ℂ) :
+    μ (ball z (r + δ)) ≤ μ (ball z (r - δ)) + ENNReal.ofReal (4 * M * Real.pi * δ * r) := by
+  have hsub : ball z (r + δ) ⊆ ball z (r - δ) ∪ (ball z (r + δ) \ ball z (r - δ)) :=
+    fun x hx ↦ by
+      by_cases hx' : x ∈ ball z (r - δ) <;> [exact Or.inl hx'; exact Or.inr ⟨hx, hx'⟩]
+  calc μ (ball z (r + δ))
+      ≤ μ (ball z (r - δ)) + μ (ball z (r + δ) \ ball z (r - δ)) :=
+        (measure_mono hsub).trans (measure_union_le _ _)
+    _ ≤ μ (ball z (r - δ)) +
+          ENNReal.ofReal M * volume (ball z (r + δ) \ ball z (r - δ)) := by
+        gcongr; exact hφ.measure_le _ (measurableSet_ball.diff measurableSet_ball)
+    _ = μ (ball z (r - δ)) + ENNReal.ofReal (4 * M * Real.pi * δ * r) := by
+        congr 1
+        have hball_sub : ball z (r - δ) ⊆ ball z (r + δ) := ball_subset_ball (by linarith)
+        have hfin : volume (ball z (r - δ)) ≠ ⊤ := measure_ball_lt_top.ne
+        rw [measure_sdiff hball_sub measurableSet_ball.nullMeasurableSet hfin,
+          BOC.volume_ball_complex z (by linarith), BOC.volume_ball_complex z (by linarith),
+          ← ENNReal.ofReal_sub _ (mul_nonneg Real.pi_pos.le (sq_nonneg _)),
+          ← ENNReal.ofReal_mul (hφ.hm.le.trans hφ.hmM)]
+        congr 1; ring
+
+/-- Ratio estimate for balls: if `4 M δ r / (m (r - δ)²) < c - 1` then
+`μ(D(z, r + δ)) ≤ c · μ(D(z, r - δ))`. -/
+private lemma measure_ball_add_le_mul {φ : ℂ → ℝ} {μ : Measure ℂ} {m M δ : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) (hδ : 0 < δ) {r c : ℝ} (hr : δ < r) (hc : 1 < c)
+    (hrat : 4 * M * δ * r / (m * (r - δ) ^ 2) < c - 1) (z : ℂ) :
+    μ (ball z (r + δ)) ≤ ENNReal.ofReal c * μ (ball z (r - δ)) := by
+  have hdiff_le := measure_ball_add_le_add hφ hδ hr z
+  have hlow : ENNReal.ofReal (m * Real.pi * (r - δ) ^ 2) ≤ μ (ball z (r - δ)) := by
+    have hge := hφ.measure_ge (ball z (r - δ)) measurableSet_ball
+    rw [BOC.volume_ball_complex z (by linarith), ← ENNReal.ofReal_mul hφ.hm.le] at hge
+    simpa only [mul_assoc] using hge
+  have hann_le : ENNReal.ofReal (4 * M * Real.pi * δ * r) ≤
+      ENNReal.ofReal (c - 1) * μ (ball z (r - δ)) := by
+    have hm_den_pos : 0 < m * Real.pi * (r - δ) ^ 2 :=
+      mul_pos (mul_pos hφ.hm Real.pi_pos) (sq_pos_of_pos (sub_pos.2 hr))
+    have hrat' : 4 * M * Real.pi * δ * r ≤ (c - 1) * (m * Real.pi * (r - δ) ^ 2) := by
+      have h1 : 4 * M * δ * r / (m * (r - δ) ^ 2) * (m * Real.pi * (r - δ) ^ 2) =
+          4 * M * Real.pi * δ * r := by
+        have : r - δ ≠ 0 := sub_ne_zero.2 hr.ne'; field_simp [hφ.hm.ne']
+      have h2 := mul_le_mul_of_nonneg_right hrat.le hm_den_pos.le
+      linarith
+    calc ENNReal.ofReal (4 * M * Real.pi * δ * r)
+        ≤ ENNReal.ofReal ((c - 1) * (m * Real.pi * (r - δ) ^ 2)) :=
+          ENNReal.ofReal_le_ofReal hrat'
+      _ = ENNReal.ofReal (c - 1) * ENNReal.ofReal (m * Real.pi * (r - δ) ^ 2) :=
+          ENNReal.ofReal_mul (sub_nonneg.2 hc.le)
+      _ ≤ ENNReal.ofReal (c - 1) * μ (ball z (r - δ)) := by gcongr
+  exact le_mul_of_le_add_of_le hc hdiff_le hann_le
+
 /-- Smooth radial mollification of a bounded-Laplacian weight: for every `δ > 0`, there is a
 smooth weight `ψ ∈ C^∞(ℂ)` with `0 ≤ ψ - φ ≤ M δ²`, `m ≤ Δψ ≤ M`, uniformly Lipschitz `Δψ`,
 `BOC.GoodWeight (2ψ)`, and unchanged uniform densities `D^±`. -/
@@ -200,6 +370,7 @@ theorem exists_smooth_mollification {φ : ℂ → ℝ} {μ : Measure ℂ} {m M �
           lowerDensity μ Γ ∧
         upperDensity (volume.withDensity fun z ↦ ENNReal.ofReal (paperLap ψ z)) Γ =
           upperDensity μ Γ) := by
+  have : IsLocallyFiniteMeasure μ := hφ.subharmonic.locallyFinite
   have : IsLocallyFiniteMeasure μ := hφ.subharmonic.locallyFinite
   set a : ℝ := (δ / 2) ^ 2
   set b : ℝ := δ ^ 2
@@ -219,71 +390,16 @@ theorem exists_smooth_mollification {φ : ℂ → ℝ} {μ : Measure ℂ} {m M �
       hφ.subharmonic.continuous.locallyIntegrable hη_cd
   have hψ_lap : ∀ z, paperLap ψ z = ∫ w, η (z - w) ∂μ := fun z ↦
     lap_conv_kernel hφ.subharmonic hη_cd hη_cs hη_rad z
-  have hη_int_μ : ∀ z, Integrable (fun w ↦ η (z - w)) μ := fun z ↦
-    (hη_cd.continuous.comp (continuous_const.sub continuous_id)).integrable_of_hasCompactSupport
-      (hasCompactSupport_sub_left hη_cs z)
-  have hη_int_vol : ∀ z, Integrable (fun w ↦ η (z - w)) volume := fun z ↦
-    (hη_cd.continuous.comp (continuous_const.sub continuous_id)).integrable_of_hasCompactSupport
-      (hasCompactSupport_sub_left hη_cs z)
-  have hη_int_z : ∀ z, ∫ w, η (z - w) = 1 := fun z ↦ by
-    have heq : (fun w ↦ η (z - w)) = fun w ↦ η (w - z) := funext fun w ↦ by
-      rw [← neg_sub, hη_rad]
-    rw [heq, integral_sub_right_eq_self η z, hη_int]
+  have hη_int_μ : ∀ z, Integrable (fun w ↦ η (z - w)) μ :=
+    integrable_kernel_sub hη_cd.continuous hη_cs μ
   have hbounds : ∀ z, m ≤ paperLap ψ z ∧ paperLap ψ z ≤ M := fun z ↦ by
     rw [hψ_lap z]
-    have hm_le : ENNReal.ofReal m • volume ≤ μ :=
-      Measure.le_iff.2 fun E hE ↦ by rw [smul_apply, smul_eq_mul]; exact hφ.measure_ge E hE
-    have hM_ge : μ ≤ ENNReal.ofReal M • volume :=
-      Measure.le_iff.2 fun E hE ↦ by rw [smul_apply, smul_eq_mul]; exact hφ.measure_le E hE
-    have h1 := lintegral_mono' hm_le (le_refl fun w ↦ ENNReal.ofReal (η (z - w)))
-    have h2 := lintegral_mono' hM_ge (le_refl fun w ↦ ENNReal.ofReal (η (z - w)))
-    have hvol : ∫⁻ w, ENNReal.ofReal (η (z - w)) = 1 := by
-      rw [← ofReal_integral_eq_lintegral_ofReal (hη_int_vol z)
-        (ae_of_all _ fun w ↦ hη_nonneg (z - w)), hη_int_z z, ENNReal.ofReal_one]
-    have hμ_int : ∫⁻ w, ENNReal.ofReal (η (z - w)) ∂μ = ENNReal.ofReal (∫ w, η (z - w) ∂μ) :=
-      (ofReal_integral_eq_lintegral_ofReal (hη_int_μ z)
-        (ae_of_all _ fun w ↦ hη_nonneg (z - w))).symm
-    rw [lintegral_smul_measure, smul_eq_mul, hvol, mul_one, hμ_int] at h1 h2
-    exact ⟨(ENNReal.ofReal_le_ofReal_iff (integral_nonneg fun w ↦ hη_nonneg (z - w))).1 h1,
-      (ENNReal.ofReal_le_ofReal_iff (hφ.hm.le.trans hφ.hmM)).1 h2⟩
+    exact integral_kernel_sub_mem_Icc hφ hη_cd.continuous hη_cs hη_nonneg hη_rad hη_int z
   refine ⟨ψ, hψ_cd, hbounds, ?_, ?_, ?_, ?_⟩
   · simpa only [hψ_lap] using lipschitz_conv_kernel this hφ.measure_le hφ.hm hφ.hmM hδ hη_cd
       hη_supp hη_int_μ (fun z ↦ by simpa only [← hψ_lap z] using hbounds z)
   · intro z
-    have hmono_meas : Monotone (fun t : ℝ ↦ (μ (ball z t)).toReal) := fun s t hst ↦ by
-      rcases le_or_gt t 0 with ht0 | _ht0
-      · simp [ball_eq_empty.2 (hst.trans ht0), ball_eq_empty.2 ht0]
-      · exact ENNReal.toReal_mono ((measure_mono ball_subset_closedBall).trans_lt
-          (isCompact_closedBall z t).measure_lt_top).ne (measure_mono (ball_subset_ball hst))
-    have hμ_le : ∀ t ∈ Ioo 0 δ, (μ (ball z t)).toReal / t ≤ M * Real.pi * t := fun t ht ↦ by
-      have hm_le := hφ.measure_le (ball z t) measurableSet_ball
-      rw [BOC.volume_ball_complex z ht.1.le, ← ENNReal.ofReal_mul (hφ.hm.le.trans hφ.hmM)] at hm_le
-      have hfin : μ (ball z t) ≠ ∞ := (hm_le.trans_lt ENNReal.ofReal_lt_top).ne
-      rw [← ENNReal.ofReal_toReal hfin] at hm_le
-      have hle' := (ENNReal.ofReal_le_ofReal_iff (mul_nonneg (hφ.hm.le.trans hφ.hmM)
-        (mul_nonneg Real.pi_pos.le (sq_nonneg t)))).1 hm_le
-      calc (μ (ball z t)).toReal / t ≤ (M * Real.pi * t ^ 2) / t :=
-            div_le_div_of_nonneg_right (by linarith) ht.1.le
-        _ = M * Real.pi * t := by field_simp [ht.1.ne']
-    have hbound_int : IntegrableOn (fun t : ℝ ↦ M * Real.pi * t) (Ioo 0 δ) :=
-      ((continuous_const.mul continuous_id).integrableOn_Icc (a := 0) (b := δ)).mono_set
-        Ioo_subset_Icc_self
-    have hlog_int : IntegrableOn (fun t : ℝ ↦ (μ (ball z t)).toReal / t) (Ioo 0 δ) := by
-      refine Integrable.mono' hbound_int
-        ((hmono_meas.measurable.div measurable_id).aestronglyMeasurable) ?_
-      filter_upwards [ae_restrict_mem measurableSet_Ioo] with t ht
-      rw [Real.norm_of_nonneg (div_nonneg ENNReal.toReal_nonneg ht.1.le)]
-      exact hμ_le t ht
-    have hlog_le : (2 / Real.pi) * ∫ t in Ioo 0 δ, (μ (ball z t)).toReal / t ≤ M * δ ^ 2 := by
-      have hint_mono := setIntegral_mono_on hlog_int hbound_int measurableSet_Ioo hμ_le
-      have hint_val : ∫ t in Ioo 0 δ, M * Real.pi * t = M * Real.pi * (δ ^ 2 / 2) := by
-        rw [integral_const_mul, ← integral_Ioc_eq_integral_Ioo,
-          ← intervalIntegral.integral_of_le hδ.le, integral_id]
-        ring_nf
-      calc (2 / Real.pi) * ∫ t in Ioo 0 δ, (μ (ball z t)).toReal / t
-          ≤ (2 / Real.pi) * (M * Real.pi * (δ ^ 2 / 2)) :=
-            mul_le_mul_of_nonneg_left (hint_mono.trans_eq hint_val) (by positivity)
-        _ = M * δ ^ 2 := by field_simp [Real.pi_pos.ne']
+    obtain ⟨hlog_int, hlog_le⟩ := integrableOn_measure_ball_div_and_le hφ hδ z
     exact conv_planeProfile_bounds hφ.subharmonic ha hab hδ rfl z hlog_int hlog_le
   · refine ⟨(contDiff_const.mul hψ_cd).of_le (by simp), fun z ↦ ?_, 2 * M, fun z ↦ ?_⟩
     · rw [BOC.lap_const_mul 2 (hψ_cd.contDiffAt.of_le (by simp)), ← paperLap_eq_boc_lap]
@@ -298,80 +414,138 @@ theorem exists_smooth_mollification {φ : ℂ → ℝ} {μ : Measure ℂ} {m M �
     refine density_eq_of_ball_sandwiched hδ (fun z r hr ↦
       ball_sandwiched_of_kernel this hη_cd.continuous hη_nonneg hη_supp hη_cs hη_int z hr)
       (fun c hc ↦ ?_) Γ
-    have htend : Tendsto (fun r : ℝ ↦ 4 * M * δ * r / (m * (r - δ) ^ 2)) atTop (𝓝 0) := by
-      have h1 : ∀ᶠ r : ℝ in atTop,
-          4 * M * δ * r / (m * (r - δ) ^ 2) = (4 * M * δ / m) * (r / (r - δ) ^ 2) := by
-        filter_upwards [eventually_gt_atTop δ] with r hr
-        have : r - δ ≠ 0 := sub_ne_zero.2 hr.ne'
-        field_simp [hφ.hm.ne']
-      rw [tendsto_congr' h1]
-      have h2 : Tendsto (fun r : ℝ ↦ r / (r - δ) ^ 2) atTop (𝓝 0) := by
-        have h3 : ∀ᶠ r : ℝ in atTop, r / (r - δ) ^ 2 = (1 / r) / (1 - δ / r) ^ 2 := by
-          filter_upwards [eventually_gt_atTop (0 : ℝ)] with r hr
-          field_simp [hr.ne']
-        rw [tendsto_congr' h3]
-        have hinv : Tendsto (fun r : ℝ ↦ 1 / r) atTop (𝓝 0) :=
-          tendsto_const_nhds.div_atTop tendsto_id
-        have hden : Tendsto (fun r : ℝ ↦ (1 - δ / r) ^ 2) atTop (𝓝 1) := by
-          have : Tendsto (fun r : ℝ ↦ 1 - δ / r) atTop (𝓝 (1 - 0)) :=
-            tendsto_const_nhds.sub (tendsto_const_nhds.div_atTop tendsto_id)
-          simpa using this.pow 2
-        have hdiv : Tendsto (fun r ↦ (1 / r) / (1 - δ / r) ^ 2) atTop (𝓝 (0 / 1)) :=
-          hinv.div hden one_ne_zero
-        simpa using hdiv
-      simpa using tendsto_const_nhds.mul h2
-    filter_upwards [eventually_gt_atTop δ, htend.eventually (Iio_mem_nhds (sub_pos.2 hc))]
+    filter_upwards [eventually_gt_atTop δ,
+      (tendsto_ratio_sub_sq M δ hφ.hm.ne').eventually (Iio_mem_nhds (sub_pos.2 hc))]
       with r hr hrat z
-    have hdiff_le : μ (ball z (r + δ)) ≤ μ (ball z (r - δ)) +
-        ENNReal.ofReal (4 * M * Real.pi * δ * r) := by
-      have hsub : ball z (r + δ) ⊆ ball z (r - δ) ∪ (ball z (r + δ) \ ball z (r - δ)) :=
-        fun x hx ↦ by
-          by_cases hx' : x ∈ ball z (r - δ) <;> [exact Or.inl hx'; exact Or.inr ⟨hx, hx'⟩]
-      calc μ (ball z (r + δ))
-          ≤ μ (ball z (r - δ)) + μ (ball z (r + δ) \ ball z (r - δ)) :=
-            (measure_mono hsub).trans (measure_union_le _ _)
-        _ ≤ μ (ball z (r - δ)) +
-              ENNReal.ofReal M * volume (ball z (r + δ) \ ball z (r - δ)) := by
-            gcongr; exact hφ.measure_le _ (measurableSet_ball.diff measurableSet_ball)
-        _ = μ (ball z (r - δ)) + ENNReal.ofReal (4 * M * Real.pi * δ * r) := by
-            congr 1
-            have hball_sub : ball z (r - δ) ⊆ ball z (r + δ) := ball_subset_ball (by linarith)
-            have hfin : volume (ball z (r - δ)) ≠ ⊤ := measure_ball_lt_top.ne
-            rw [measure_sdiff hball_sub measurableSet_ball.nullMeasurableSet hfin,
-              BOC.volume_ball_complex z (by linarith), BOC.volume_ball_complex z (by linarith),
-              ← ENNReal.ofReal_sub _ (mul_nonneg Real.pi_pos.le (sq_nonneg _)),
-              ← ENNReal.ofReal_mul (hφ.hm.le.trans hφ.hmM)]
-            congr 1; ring
-    have hlow : ENNReal.ofReal (m * Real.pi * (r - δ) ^ 2) ≤ μ (ball z (r - δ)) := by
-      have hge := hφ.measure_ge (ball z (r - δ)) measurableSet_ball
-      rw [BOC.volume_ball_complex z (by linarith), ← ENNReal.ofReal_mul hφ.hm.le] at hge
-      simpa only [mul_assoc] using hge
-    have hann_le : ENNReal.ofReal (4 * M * Real.pi * δ * r) ≤
-        ENNReal.ofReal (c - 1) * μ (ball z (r - δ)) := by
-      have hm_den_pos : 0 < m * Real.pi * (r - δ) ^ 2 :=
-        mul_pos (mul_pos hφ.hm Real.pi_pos) (sq_pos_of_pos (sub_pos.2 hr))
-      have hrat' : 4 * M * Real.pi * δ * r ≤ (c - 1) * (m * Real.pi * (r - δ) ^ 2) := by
-        change 4 * M * δ * r / (m * (r - δ) ^ 2) < c - 1 at hrat
-        have h1 : 4 * M * δ * r / (m * (r - δ) ^ 2) * (m * Real.pi * (r - δ) ^ 2) =
-            4 * M * Real.pi * δ * r := by
-          have : r - δ ≠ 0 := sub_ne_zero.2 hr.ne'; field_simp [hφ.hm.ne']
-        have h2 := mul_le_mul_of_nonneg_right hrat.le hm_den_pos.le
-        linarith
-      calc ENNReal.ofReal (4 * M * Real.pi * δ * r)
-          ≤ ENNReal.ofReal ((c - 1) * (m * Real.pi * (r - δ) ^ 2)) :=
-            ENNReal.ofReal_le_ofReal hrat'
-        _ = ENNReal.ofReal (c - 1) * ENNReal.ofReal (m * Real.pi * (r - δ) ^ 2) :=
-            ENNReal.ofReal_mul (sub_nonneg.2 hc.le)
-        _ ≤ ENNReal.ofReal (c - 1) * μ (ball z (r - δ)) := by gcongr
-    calc μ (ball z (r + δ))
-        ≤ μ (ball z (r - δ)) + ENNReal.ofReal (c - 1) * μ (ball z (r - δ)) :=
-          hdiff_le.trans (add_le_add le_rfl hann_le)
-      _ = ENNReal.ofReal c * μ (ball z (r - δ)) := by
-          nth_rw 1 [← one_mul (μ (ball z (r - δ)))]
-          rw [← add_mul, ← ENNReal.ofReal_one,
-            ← ENNReal.ofReal_add zero_le_one (sub_nonneg.2 hc.le)]
-          ring_nf
+    exact measure_ball_add_le_mul hφ hδ hr hc hrat z
 
+
+/-- The difference of mass functions of the plane profile of width `ε` and the annular profile
+`[R - ε, R]`; it is the integrand of the Riesz–Jensen approximation. -/
+private noncomputable def rieszMassDiff (R ε t : ℝ) : ℝ :=
+  BOC.massFn (BOC.planeProfile ((ε / 2) ^ 2) (ε ^ 2)) (t ^ 2) -
+    BOC.massFn (annularProfile ((R - ε) ^ 2) (R ^ 2)) (t ^ 2)
+
+/-- The annular profile `[R - ε, R]` has zero mass inside radius `R - ε`. -/
+private lemma massFn_annularProfile_eq_zero {R ε t : ℝ} (hε : 0 < ε) (hεR : ε < R / 4)
+    (ht0 : 0 ≤ t) (ht : t ≤ R - ε) :
+    BOC.massFn (annularProfile ((R - ε) ^ 2) (R ^ 2)) (t ^ 2) = 0 := by
+  have ha₂ : 0 < (R - ε) ^ 2 := sq_pos_of_pos (by linarith)
+  have hab₂ : (R - ε) ^ 2 < R ^ 2 := by nlinarith
+  obtain ⟨_, hβ0⟩ := isProfile_annularProfile ha₂ hab₂
+  unfold BOC.massFn
+  rw [intervalIntegral.integral_congr (g := fun _ ↦ (0 : ℝ))]
+  · simp
+  · intro τ hτ
+    rw [uIcc_of_le (sq_nonneg t)] at hτ
+    exact hβ0 τ (hτ.2.trans (pow_le_pow_left₀ ht0 ht 2))
+
+/-- The plane profile of width `ε` has total mass `1` outside radius `ε`. -/
+private lemma massFn_planeProfile_eq_one {ε t : ℝ} (hε : 0 < ε) (ht : ε ≤ t) :
+    BOC.massFn (BOC.planeProfile ((ε / 2) ^ 2) (ε ^ 2)) (t ^ 2) = 1 :=
+  (BOC.isProfile_planeProfile (by positivity) (by nlinarith)).massFn_of_ge
+    (pow_le_pow_left₀ hε.le ht 2)
+
+/-- `rieszMassDiff` is nonnegative for `t > 0`. -/
+private lemma rieszMassDiff_nonneg {R ε t : ℝ} (hε : 0 < ε) (hεR : ε < R / 4) (ht : 0 < t) :
+    0 ≤ rieszMassDiff R ε t := by
+  have ha₁ : 0 < (ε / 2) ^ 2 := by positivity
+  have hab₁ : (ε / 2) ^ 2 < ε ^ 2 := by nlinarith
+  have ha₂ : 0 < (R - ε) ^ 2 := sq_pos_of_pos (by linarith)
+  have hab₂ : (R - ε) ^ 2 < R ^ 2 := by nlinarith
+  have hp₁ := BOC.isProfile_planeProfile ha₁ hab₁
+  obtain ⟨hp₂, _⟩ := isProfile_annularProfile ha₂ hab₂
+  unfold rieszMassDiff
+  rcases le_or_gt t (R - ε) with hle | hgt
+  · rw [massFn_annularProfile_eq_zero hε hεR ht.le hle, sub_zero]
+    exact hp₁.massFn_nonneg (sq_nonneg t)
+  · rw [massFn_planeProfile_eq_one hε (by linarith)]
+    exact sub_nonneg.2 (hp₂.massFn_le_one (sq_nonneg t))
+
+/-- `rieszMassDiff` is at most `1`. -/
+private lemma rieszMassDiff_le_one {R ε t : ℝ} (hε : 0 < ε) (hεR : ε < R / 4) :
+    rieszMassDiff R ε t ≤ 1 := by
+  have ha₁ : 0 < (ε / 2) ^ 2 := by positivity
+  have hab₁ : (ε / 2) ^ 2 < ε ^ 2 := by nlinarith
+  have ha₂ : 0 < (R - ε) ^ 2 := sq_pos_of_pos (by linarith)
+  have hab₂ : (R - ε) ^ 2 < R ^ 2 := by nlinarith
+  have hp₁ := BOC.isProfile_planeProfile ha₁ hab₁
+  obtain ⟨hp₂, _⟩ := isProfile_annularProfile ha₂ hab₂
+  unfold rieszMassDiff
+  linarith [hp₁.massFn_le_one (sq_nonneg t), hp₂.massFn_nonneg (sq_nonneg t)]
+
+/-- `rieszMassDiff R ε t = 1` for `ε ≤ t ≤ R - ε`. -/
+private lemma rieszMassDiff_eq_one {R ε t : ℝ} (hε : 0 < ε) (hεR : ε < R / 4) (h1 : ε ≤ t)
+    (h2 : t ≤ R - ε) : rieszMassDiff R ε t = 1 := by
+  unfold rieszMassDiff
+  rw [massFn_planeProfile_eq_one hε h1, massFn_annularProfile_eq_zero hε hεR (hε.le.trans h1) h2,
+    sub_zero]
+
+/-- There is a sequence `ε n ∈ (0, R/4)` tending to `0`. -/
+private lemma exists_pos_seq_lt_tendsto {R : ℝ} (hR : 0 < R) :
+    ∃ ε : ℕ → ℝ, (∀ n, 0 < ε n) ∧ (∀ n, ε n < R / 4) ∧ Tendsto ε atTop (𝓝 0) := by
+  refine ⟨fun n ↦ R / (5 * (n + 1 : ℝ)), fun n ↦ by positivity, fun n ↦ ?_, ?_⟩
+  · exact div_lt_div_of_pos_left hR (by positivity)
+      (by linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n])
+  · have : (fun n : ℕ ↦ R / (5 * (n + 1 : ℝ))) = fun n : ℕ ↦ (R / 5) * (1 / ((n : ℝ) + 1)) := by
+      ext n; rw [div_eq_mul_inv, mul_inv]; ring
+    rw [this]
+    simpa [one_div] using (tendsto_const_nhds (x := R / 5)).mul
+      tendsto_one_div_add_atTop_nhds_zero_nat
+
+/-- The Riesz–Jensen identity for the approximating profiles of width `ε`. -/
+private lemma riesz_jensen_approx_eq {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) (z : ℂ) {R ε : ℝ} (hR : 0 < R) (hε : 0 < ε)
+    (hεR : ε < R / 4) :
+    (∫ w, φ w * (annularProfile ((R - ε) ^ 2) (R ^ 2) (‖z - w‖ ^ 2) / Real.pi)) -
+        (∫ w, φ w * BOC.kernel ((ε / 2) ^ 2) (ε ^ 2) (z - w)) =
+      (2 / Real.pi) * ∫ t in Ioo 0 R,
+        (rieszMassDiff R ε t / t) * (μ (ball z t)).toReal := by
+  have ha₁ : 0 < (ε / 2) ^ 2 := by positivity
+  have hab₁ : (ε / 2) ^ 2 < ε ^ 2 := by nlinarith
+  have hb₁_le : ε ^ 2 ≤ R ^ 2 := by nlinarith
+  have hp₁ := isProfile_of_le (BOC.isProfile_planeProfile ha₁ hab₁) hb₁_le
+  have ha₂ : 0 < (R - ε) ^ 2 := sq_pos_of_pos (by linarith)
+  have hab₂ : (R - ε) ^ 2 < R ^ 2 := by nlinarith
+  obtain ⟨hp₂, _⟩ := isProfile_annularProfile ha₂ hab₂
+  have hM : ∀ t ∈ Ioo 0 R,
+      BOC.massFn (annularProfile ((R - ε) ^ 2) (R ^ 2)) (t ^ 2) ≤
+        BOC.massFn (BOC.planeProfile ((ε / 2) ^ 2) (ε ^ 2)) (t ^ 2) := fun t ht ↦ by
+    have := rieszMassDiff_nonneg hε hεR ht.1
+    unfold rieszMassDiff at this
+    linarith
+  simpa [BOC.kernel, rieszMassDiff] using master_radial_potential hR hp₁ hp₂ hM hφ.subharmonic z
+
+/-- Measurability of the Riesz–Jensen integrand. -/
+private lemma aestronglyMeasurable_rieszMassDiff_mul {μ : Measure ℂ} [IsLocallyFiniteMeasure μ]
+    (z : ℂ) {R ε : ℝ} (hε : 0 < ε) (hεR : ε < R / 4) :
+    AEStronglyMeasurable (fun t ↦ (rieszMassDiff R ε t / t) * (μ (ball z t)).toReal)
+      (volume.restrict (Ioo 0 R)) := by
+  have ha₁ : 0 < (ε / 2) ^ 2 := by positivity
+  have hab₁ : (ε / 2) ^ 2 < ε ^ 2 := by nlinarith
+  have ha₂ : 0 < (R - ε) ^ 2 := sq_pos_of_pos (by linarith)
+  have hab₂ : (R - ε) ^ 2 < R ^ 2 := by nlinarith
+  have hp₁ := BOC.isProfile_planeProfile ha₁ hab₁
+  obtain ⟨hp₂, _⟩ := isProfile_annularProfile ha₂ hab₂
+  have hm1 := (hp₁.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable
+  have hm2 := (hp₂.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable
+  exact (((hm1.sub hm2).div measurable_id).mul
+    (monotone_toReal_measure_ball (μ := μ) z).measurable).aestronglyMeasurable
+
+/-- Domination of the Riesz–Jensen integrand by `M π t`. -/
+private lemma norm_rieszMassDiff_mul_le {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) (z : ℂ) {R ε t : ℝ} (hε : 0 < ε) (hεR : ε < R / 4)
+    (ht : 0 < t) :
+    ‖(rieszMassDiff R ε t / t) * (μ (ball z t)).toReal‖ ≤ M * Real.pi * t := by
+  have hF_nn : 0 ≤ (rieszMassDiff R ε t / t) * (μ (ball z t)).toReal :=
+    mul_nonneg (div_nonneg (rieszMassDiff_nonneg hε hεR ht) ht.le) ENNReal.toReal_nonneg
+  rw [Real.norm_of_nonneg hF_nn]
+  calc (rieszMassDiff R ε t / t) * (μ (ball z t)).toReal
+      ≤ (1 / t) * (M * Real.pi * t ^ 2) :=
+        mul_le_mul (div_le_div_of_nonneg_right (rieszMassDiff_le_one hε hεR) ht.le)
+          (toReal_measure_ball_le hφ z ht.le) ENNReal.toReal_nonneg
+          (div_nonneg zero_le_one ht.le)
+    _ = M * Real.pi * t := by field_simp [ht.ne']
 
 /-- The Riesz–Jensen formula for a bounded-Laplacian weight:
 `circleAverage φ z R - φ z = (2 / π) ∫₀ᴿ (μ(D(z, s)) / s) ds`. -/
@@ -380,119 +554,17 @@ theorem riesz_jensen {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     Real.circleAverage φ z R - φ z =
       (2 / Real.pi) * ∫ s in Ioo 0 R, (μ (ball z s)).toReal / s := by
   have : IsLocallyFiniteMeasure μ := hφ.subharmonic.locallyFinite
-  set ε : ℕ → ℝ := fun n ↦ R / (5 * (n + 1 : ℝ))
-  have hε_pos : ∀ n, 0 < ε n := fun n ↦ by positivity
-  have hε_lt : ∀ n, ε n < R / 4 := fun n ↦ by
-    simp only [ε]
-    exact div_lt_div_of_pos_left hR (by positivity)
-      (by linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n])
-  have hε_lim : Tendsto ε atTop (𝓝 0) := by
-    have : ε = fun n : ℕ ↦ (R / 5) * (1 / ((n : ℝ) + 1)) := by
-      ext n; dsimp only [ε]; rw [div_eq_mul_inv, mul_inv]; ring
-    rw [this]
-    simpa [one_div] using (tendsto_const_nhds (x := R / 5)).mul
-      tendsto_one_div_add_atTop_nhds_zero_nat
-  have h_eq : ∀ n : ℕ,
-      (∫ w, φ w * (annularProfile ((R - ε n) ^ 2) (R ^ 2) (‖z - w‖ ^ 2) / Real.pi)) -
-        (∫ w, φ w * BOC.kernel ((ε n / 2) ^ 2) (ε n ^ 2) (z - w)) =
-      (2 / Real.pi) * ∫ t in Ioo 0 R,
-        ((BOC.massFn (BOC.planeProfile ((ε n / 2) ^ 2) (ε n ^ 2)) (t ^ 2) -
-          BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2)) / t) *
-          (μ (ball z t)).toReal := fun n ↦ by
-    have ha₁ : 0 < (ε n / 2) ^ 2 := by positivity
-    have hab₁ : (ε n / 2) ^ 2 < ε n ^ 2 := by nlinarith [hε_pos n]
-    have hb₁_le : ε n ^ 2 ≤ R ^ 2 := by nlinarith [hε_pos n, hε_lt n]
-    have hp₁ := isProfile_of_le (BOC.isProfile_planeProfile ha₁ hab₁) hb₁_le
-    have ha₂ : 0 < (R - ε n) ^ 2 := sq_pos_of_pos (by linarith [hε_lt n])
-    have hab₂ : (R - ε n) ^ 2 < R ^ 2 := by nlinarith [hε_pos n, hε_lt n]
-    obtain ⟨hp₂, hβ0⟩ := isProfile_annularProfile ha₂ hab₂
-    have hM : ∀ t ∈ Ioo 0 R,
-        BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2) ≤
-          BOC.massFn (BOC.planeProfile ((ε n / 2) ^ 2) (ε n ^ 2)) (t ^ 2) := fun t ht ↦ by
-      rcases le_or_gt t (R - ε n) with hle | hgt
-      · have hm0 : BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2) = 0 := by
-          unfold BOC.massFn
-          rw [intervalIntegral.integral_congr (g := fun _ ↦ (0 : ℝ))]
-          · simp
-          · intro τ hτ
-            rw [uIcc_of_le (sq_nonneg t)] at hτ
-            exact hβ0 τ (hτ.2.trans (by gcongr; exact ht.1.le))
-        rw [hm0]
-        exact hp₁.massFn_nonneg (sq_nonneg t)
-      · have hεt : ε n ^ 2 ≤ t ^ 2 := by have := hε_lt n; nlinarith [hε_pos n, ht.1]
-        rw [(BOC.isProfile_planeProfile ha₁ hab₁).massFn_of_ge hεt]
-        exact hp₂.massFn_le_one (sq_nonneg t)
-    simpa [BOC.kernel] using master_radial_potential hR hp₁ hp₂ hM hφ.subharmonic z
+  obtain ⟨ε, hε_pos, hε_lt, hε_lim⟩ := exists_pos_seq_lt_tendsto hR
   have hLHS : Tendsto (fun n : ℕ ↦
       (∫ w, φ w * (annularProfile ((R - ε n) ^ 2) (R ^ 2) (‖z - w‖ ^ 2) / Real.pi)) -
         (∫ w, φ w * BOC.kernel ((ε n / 2) ^ 2) (ε n ^ 2) (z - w)))
       atTop (𝓝 (Real.circleAverage φ z R - φ z)) :=
     (tendsto_conv_annularProfile hφ.subharmonic.continuous z hR hε_pos hε_lt hε_lim).sub
       (tendsto_conv_kernel hφ.subharmonic.continuous z hε_pos hε_lim)
-  set F : ℕ → ℝ → ℝ := fun n t ↦
-    ((BOC.massFn (BOC.planeProfile ((ε n / 2) ^ 2) (ε n ^ 2)) (t ^ 2) -
-      BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2)) / t) * (μ (ball z t)).toReal
-  have hF_meas : ∀ n, AEStronglyMeasurable (F n) (volume.restrict (Ioo 0 R)) := fun n ↦ by
-    have ha₁ : 0 < (ε n / 2) ^ 2 := by positivity
-    have hab₁ : (ε n / 2) ^ 2 < ε n ^ 2 := by nlinarith [hε_pos n]
-    have ha₂ : 0 < (R - ε n) ^ 2 := sq_pos_of_pos (by linarith [hε_lt n])
-    have hab₂ : (R - ε n) ^ 2 < R ^ 2 := by nlinarith [hε_pos n, hε_lt n]
-    have hp₁ := BOC.isProfile_planeProfile ha₁ hab₁
-    obtain ⟨hp₂, _⟩ := isProfile_annularProfile ha₂ hab₂
-    have hmono : Monotone (fun t : ℝ ↦ (μ (ball z t)).toReal) := fun s t hst ↦ by
-      rcases le_or_gt t 0 with ht0 | _ht0
-      · simp [ball_eq_empty.2 (hst.trans ht0), ball_eq_empty.2 ht0]
-      · exact ENNReal.toReal_mono ((measure_mono ball_subset_closedBall).trans_lt
-          (isCompact_closedBall z t).measure_lt_top).ne (measure_mono (ball_subset_ball hst))
-    have hm1 := (hp₁.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable
-    have hm2 := (hp₂.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable
-    exact (((hm1.sub hm2).div measurable_id).mul hmono.measurable).aestronglyMeasurable
+  set F : ℕ → ℝ → ℝ := fun n t ↦ (rieszMassDiff R (ε n) t / t) * (μ (ball z t)).toReal
   have hbound_int : IntegrableOn (fun t : ℝ ↦ M * Real.pi * t) (Ioo 0 R) :=
     ((continuous_const.mul continuous_id).integrableOn_Icc (a := 0) (b := R)).mono_set
       Ioo_subset_Icc_self
-  have hbound_le : ∀ n : ℕ, ∀ᵐ t ∂(volume.restrict (Ioo 0 R)),
-      ‖F n t‖ ≤ M * Real.pi * t := fun n ↦ by
-    filter_upwards [ae_restrict_mem measurableSet_Ioo] with t ht
-    have ha₁ : 0 < (ε n / 2) ^ 2 := by positivity
-    have hab₁ : (ε n / 2) ^ 2 < ε n ^ 2 := by nlinarith [hε_pos n]
-    have ha₂ : 0 < (R - ε n) ^ 2 := sq_pos_of_pos (by linarith [hε_lt n])
-    have hab₂ : (R - ε n) ^ 2 < R ^ 2 := by nlinarith [hε_pos n, hε_lt n]
-    have hp₁ := BOC.isProfile_planeProfile ha₁ hab₁
-    obtain ⟨hp₂, hβ0⟩ := isProfile_annularProfile ha₂ hab₂
-    have hM_nn : 0 ≤ BOC.massFn (BOC.planeProfile ((ε n / 2) ^ 2) (ε n ^ 2)) (t ^ 2) -
-        BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2) := by
-      rcases le_or_gt t (R - ε n) with hle | hgt
-      · have hm0 : BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2) = 0 := by
-          unfold BOC.massFn
-          rw [intervalIntegral.integral_congr (g := fun _ ↦ (0 : ℝ))]
-          · simp
-          · intro τ hτ
-            rw [uIcc_of_le (sq_nonneg t)] at hτ
-            exact hβ0 τ (hτ.2.trans (by gcongr; exact ht.1.le))
-        rw [hm0, sub_zero]
-        exact hp₁.massFn_nonneg (sq_nonneg t)
-      · have hεt : ε n ^ 2 ≤ t ^ 2 := by have := hε_lt n; nlinarith [hε_pos n, ht.1]
-        rw [hp₁.massFn_of_ge hεt]
-        exact sub_nonneg.2 (hp₂.massFn_le_one (sq_nonneg t))
-    have hF_nn : 0 ≤ F n t :=
-      mul_nonneg (div_nonneg hM_nn ht.1.le) ENNReal.toReal_nonneg
-    rw [Real.norm_of_nonneg hF_nn]
-    have hm_le1 : BOC.massFn (BOC.planeProfile ((ε n / 2) ^ 2) (ε n ^ 2)) (t ^ 2) -
-        BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2) ≤ 1 := by
-      linarith [hp₁.massFn_le_one (sq_nonneg t), hp₂.massFn_nonneg (sq_nonneg t)]
-    have hμ_le : (μ (ball z t)).toReal ≤ M * Real.pi * t ^ 2 := by
-      have hm_le := hφ.measure_le (ball z t) measurableSet_ball
-      rw [BOC.volume_ball_complex z ht.1.le,
-        ← ENNReal.ofReal_mul (hφ.hm.le.trans hφ.hmM)] at hm_le
-      have hfin : μ (ball z t) ≠ ∞ := (hm_le.trans_lt ENNReal.ofReal_lt_top).ne
-      rw [← ENNReal.ofReal_toReal hfin] at hm_le
-      have := (ENNReal.ofReal_le_ofReal_iff (mul_nonneg (hφ.hm.le.trans hφ.hmM)
-        (mul_nonneg Real.pi_pos.le (sq_nonneg t)))).1 hm_le
-      linarith
-    calc F n t ≤ (1 / t) * (M * Real.pi * t ^ 2) :=
-          mul_le_mul (div_le_div_of_nonneg_right hm_le1 ht.1.le) hμ_le ENNReal.toReal_nonneg
-            (div_nonneg zero_le_one ht.1.le)
-      _ = M * Real.pi * t := by field_simp [ht.1.ne']
   have hlim_pt : ∀ᵐ t ∂(volume.restrict (Ioo 0 R)),
       Tendsto (fun n ↦ F n t) atTop (𝓝 ((μ (ball z t)).toReal / t)) := by
     filter_upwards [ae_restrict_mem measurableSet_Ioo] with t ht
@@ -504,34 +576,18 @@ theorem riesz_jensen {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
       simpa [Real.dist_eq, abs_of_pos (hε_pos n)] using hN n hn
     have h1 : ε n < t := hεn.trans_le (min_le_left _ _)
     have h2 : t ≤ R - ε n := by linarith [hεn.trans_le (min_le_right _ _)]
-    have ha₁ : 0 < (ε n / 2) ^ 2 := by positivity
-    have hab₁ : (ε n / 2) ^ 2 < ε n ^ 2 := by nlinarith [hε_pos n]
-    have ha₂ : 0 < (R - ε n) ^ 2 := sq_pos_of_pos (by linarith [hε_lt n])
-    have hab₂ : (R - ε n) ^ 2 < R ^ 2 := by nlinarith [hε_pos n, hε_lt n]
-    have hp₁ := BOC.isProfile_planeProfile ha₁ hab₁
-    obtain ⟨_, hβ0⟩ := isProfile_annularProfile ha₂ hab₂
-    have hm1 : BOC.massFn (BOC.planeProfile ((ε n / 2) ^ 2) (ε n ^ 2)) (t ^ 2) = 1 :=
-      hp₁.massFn_of_ge (by nlinarith [hε_pos n])
-    have hm2 : BOC.massFn (annularProfile ((R - ε n) ^ 2) (R ^ 2)) (t ^ 2) = 0 := by
-      unfold BOC.massFn
-      rw [intervalIntegral.integral_congr (g := fun _ ↦ (0 : ℝ))]
-      · simp
-      · intro τ hτ
-        rw [uIcc_of_le (sq_nonneg t)] at hτ
-        exact hβ0 τ (hτ.2.trans (by nlinarith [ht.1]))
-    simp only [F, hm1, hm2, sub_zero, one_div]
+    simp only [F, rieszMassDiff_eq_one (hε_pos n) (hε_lt n) h1.le h2, one_div]
     ring
   have hRHS_int : Tendsto (fun n ↦ ∫ t in Ioo 0 R, F n t) atTop
       (𝓝 (∫ t in Ioo 0 R, (μ (ball z t)).toReal / t)) :=
     tendsto_integral_of_dominated_convergence (fun t ↦ M * Real.pi * t)
-      hF_meas hbound_int hbound_le hlim_pt
+      (fun n ↦ aestronglyMeasurable_rieszMassDiff_mul z (hε_pos n) (hε_lt n)) hbound_int
+      (fun n ↦ by
+        filter_upwards [ae_restrict_mem measurableSet_Ioo] with t ht
+        exact norm_rieszMassDiff_mul_le hφ z (hε_pos n) (hε_lt n) ht.1) hlim_pt
   have hRHS := tendsto_const_nhds (x := 2 / Real.pi) |>.mul hRHS_int
-  have hRHS' : Tendsto (fun n ↦
-      (∫ w, φ w * (annularProfile ((R - ε n) ^ 2) (R ^ 2) (‖z - w‖ ^ 2) / Real.pi)) -
-        (∫ w, φ w * BOC.kernel ((ε n / 2) ^ 2) (ε n ^ 2) (z - w)))
-      atTop (𝓝 ((2 / Real.pi) * ∫ s in Ioo 0 R, (μ (ball z s)).toReal / s)) :=
-    hRHS.congr fun n ↦ (h_eq n).symm
-  exact tendsto_nhds_unique hLHS hRHS'
+  exact tendsto_nhds_unique hLHS (hRHS.congr fun n ↦
+    (riesz_jensen_approx_eq hφ z hR (hε_pos n) (hε_lt n)).symm)
 
 /-! ### Transfer under bounded weight perturbations -/
 
@@ -856,7 +912,7 @@ theorem mul_lowerDensity_add_quadratic_le {φ : ℂ → ℝ} {μ : Measure ℂ} 
   unfold lowerDensity
   rw [ennreal_mul_liminf hc0 hc_top]
   refine Filter.liminf_le_liminf (hle.mono fun r hr ↦ ?_)
-  rw [ennreal_mul_iInf hc0 hc_top (fun z ↦ densityQuot (μ + ENNReal.ofReal ε • volume) Γ r z)]
+  rw [ENNReal.mul_iInf_of_ne hc0 hc_top]
   exact iInf_mono fun z ↦ hr z
 
 /-- Lower density for `μ + ε·vol` compared to `μ`:
@@ -930,6 +986,101 @@ theorem upperDensity_sub_quadratic_le {φ : ℂ → ℝ} {μ ν : Measure ℂ} {
     _ ≤ ENNReal.ofReal c * ν (ball z r) := by gcongr
 
 
+/-- Lower bound for the integral of the kernel `η_{R,R₀}` against a measure with
+`μ(D(z,R)) ≥ c`. -/
+private lemma kernel_integral_lower {μ : Measure ℂ} [IsLocallyFiniteMeasure μ] {R R₀ c : ℝ}
+    (hR : 0 < R) (hRR₀ : R < R₀) (z : ℂ) (hc : ENNReal.ofReal c ≤ μ (ball z R))
+    (hfin : μ (ball z R) ≠ ∞) :
+    c / (Real.pi * R₀ ^ 2) ≤ ∫ w, BOC.kernel (R ^ 2) (R₀ ^ 2) (z - w) ∂μ := by
+  have ha : 0 < R ^ 2 := sq_pos_of_pos hR
+  have hab : R ^ 2 < R₀ ^ 2 := by nlinarith
+  have hint := integrable_kernel_sub (BOC.contDiff_kernel (R ^ 2) (R₀ ^ 2)).continuous
+    (hasCompactSupport_kernel hab) μ z
+  have h_low_fun : ∀ w, (Real.pi * R₀ ^ 2)⁻¹ * (ball z R).indicator (fun _ ↦ (1 : ℝ)) w ≤
+      BOC.kernel (R ^ 2) (R₀ ^ 2) (z - w) := fun w ↦ by
+    have h1 := BOC.indicator_le_kernel ha hab (z - w)
+    have hsqrt : Real.sqrt (R ^ 2) = R := Real.sqrt_sq hR.le
+    have hmem : z - w ∈ ball (0 : ℂ) R ↔ w ∈ ball z R := by
+      simp [mem_ball, dist_eq_norm, norm_sub_rev]
+    rw [hsqrt] at h1
+    by_cases hw : w ∈ ball z R
+    · simpa [hw, hmem.2 hw] using h1
+    · have hnot : z - w ∉ ball (0 : ℂ) R := fun h ↦ hw (hmem.1 h)
+      simpa [hw, hnot] using h1
+  have hint_R : Integrable
+      (fun w ↦ (Real.pi * R₀ ^ 2)⁻¹ * (ball z R).indicator (fun _ ↦ (1 : ℝ)) w) μ :=
+    ((integrableOn_const (hs := hfin)).integrable_indicator measurableSet_ball).const_mul _
+  have h1 := integral_mono hint_R hint h_low_fun
+  rw [integral_const_mul, integral_indicator measurableSet_ball, setIntegral_const,
+    smul_eq_mul, mul_one, Measure.real] at h1
+  have hge_c : c ≤ (μ (ball z R)).toReal := by
+    rw [← ENNReal.ofReal_toReal hfin] at hc
+    exact (ENNReal.ofReal_le_ofReal_iff ENNReal.toReal_nonneg).1 hc
+  calc c / (Real.pi * R₀ ^ 2) = (Real.pi * R₀ ^ 2)⁻¹ * c := by ring
+    _ ≤ (Real.pi * R₀ ^ 2)⁻¹ * (μ (ball z R)).toReal :=
+        mul_le_mul_of_nonneg_left hge_c (by positivity)
+    _ ≤ _ := h1
+
+/-- Upper bound for the integral of the kernel `η_{R,R₀}` against a measure with
+`μ(D(z,R₀)) ≤ K`. -/
+private lemma kernel_integral_upper {μ : Measure ℂ} [IsLocallyFiniteMeasure μ] {R R₀ K : ℝ}
+    (hR : 0 < R) (hRR₀ : R < R₀) (hK : 0 ≤ K) (z : ℂ) (hμ : μ (ball z R₀) ≤ ENNReal.ofReal K) :
+    ∫ w, BOC.kernel (R ^ 2) (R₀ ^ 2) (z - w) ∂μ ≤ (K + 1) / (Real.pi * R ^ 2) := by
+  have ha : 0 < R ^ 2 := sq_pos_of_pos hR
+  have hR₀ : 0 < R₀ := hR.trans hRR₀
+  have hab : R ^ 2 < R₀ ^ 2 := by nlinarith
+  have hint := integrable_kernel_sub (BOC.contDiff_kernel (R ^ 2) (R₀ ^ 2)).continuous
+    (hasCompactSupport_kernel hab) μ z
+  have hfin : μ (ball z R₀) ≠ ∞ := (hμ.trans_lt ENNReal.ofReal_lt_top).ne
+  have h_up_fun : ∀ w, BOC.kernel (R ^ 2) (R₀ ^ 2) (z - w) ≤
+      (Real.pi * R ^ 2)⁻¹ * (ball z R₀).indicator (fun _ ↦ (1 : ℝ)) w := fun w ↦ by
+    have h1 := BOC.kernel_le_indicator ha hab (z - w)
+    have hsqrt : Real.sqrt (R₀ ^ 2) = R₀ := Real.sqrt_sq hR₀.le
+    have hmem : z - w ∈ ball (0 : ℂ) R₀ ↔ w ∈ ball z R₀ := by
+      simp [mem_ball, dist_eq_norm, norm_sub_rev]
+    rw [hsqrt] at h1
+    by_cases hw : w ∈ ball z R₀
+    · simpa [hw, hmem.2 hw] using h1
+    · have hnot : z - w ∉ ball (0 : ℂ) R₀ := fun h ↦ hw (hmem.1 h)
+      simpa [hw, hnot] using h1
+  have hint_R0 : Integrable
+      (fun w ↦ (Real.pi * R ^ 2)⁻¹ * (ball z R₀).indicator (fun _ ↦ (1 : ℝ)) w) μ :=
+    ((integrableOn_const (hs := hfin)).integrable_indicator measurableSet_ball).const_mul _
+  have h2 := integral_mono hint hint_R0 h_up_fun
+  rw [integral_const_mul, integral_indicator measurableSet_ball, setIntegral_const,
+    smul_eq_mul, mul_one, Measure.real] at h2
+  have hle_K : (μ (ball z R₀)).toReal ≤ K + 1 := by
+    rw [← ENNReal.ofReal_toReal hfin] at hμ
+    have := (ENNReal.ofReal_le_ofReal_iff hK).1 hμ
+    linarith
+  calc _ ≤ (Real.pi * R ^ 2)⁻¹ * (μ (ball z R₀)).toReal := h2
+    _ ≤ (Real.pi * R ^ 2)⁻¹ * (K + 1) := mul_le_mul_of_nonneg_left hle_K (by positivity)
+    _ = (K + 1) / (Real.pi * R ^ 2) := by ring
+
+/-- Ratio estimate for general weights: if the annulus carries at most `C₂ r` mass and the inner
+ball at least `c₁ r²`, with `C₂ / (c₁ r) < c₀ - 1`, then `μ(D(z, r + R₀)) ≤ c₀ μ(D(z, r - R₀))`. -/
+private lemma measure_ball_add_le_mul_of_quad {μ : Measure ℂ} {R₀ c₀ c₁ C₂ r : ℝ} (z : ℂ)
+    (hc₀ : 1 < c₀) (hc₁ : 0 < c₁) (hr0 : 0 < r)
+    (hq : ENNReal.ofReal (c₁ * r ^ 2) ≤ μ (ball z (r - R₀)))
+    (ha_up : μ (ball z (r + R₀) \ ball z (r - R₀)) ≤ ENNReal.ofReal (C₂ * r))
+    (hrat : C₂ / (c₁ * r) < c₀ - 1) :
+    μ (ball z (r + R₀)) ≤ ENNReal.ofReal c₀ * μ (ball z (r - R₀)) := by
+  have hsub : ball z (r + R₀) ⊆ ball z (r - R₀) ∪ (ball z (r + R₀) \ ball z (r - R₀)) :=
+    fun x hx ↦ by
+      by_cases hx' : x ∈ ball z (r - R₀) <;> [exact Or.inl hx'; exact Or.inr ⟨hx, hx'⟩]
+  have hdiff_le := (measure_mono hsub).trans ((measure_union_le _ _).trans
+    (add_le_add le_rfl ha_up))
+  refine le_mul_of_le_add_of_le hc₀ hdiff_le ?_
+  have h1 : C₂ * r ≤ (c₀ - 1) * (c₁ * r ^ 2) := by
+    have hden_pos : 0 < c₁ * r ^ 2 := by positivity
+    calc C₂ * r = (C₂ / (c₁ * r)) * (c₁ * r ^ 2) := by field_simp [hc₁.ne', hr0.ne']
+      _ ≤ (c₀ - 1) * (c₁ * r ^ 2) := mul_le_mul_of_nonneg_right hrat.le hden_pos.le
+  calc ENNReal.ofReal (C₂ * r)
+      ≤ ENNReal.ofReal ((c₀ - 1) * (c₁ * r ^ 2)) := ENNReal.ofReal_le_ofReal h1
+    _ = ENNReal.ofReal (c₀ - 1) * ENNReal.ofReal (c₁ * r ^ 2) :=
+        ENNReal.ofReal_mul (sub_nonneg.2 hc₀.le)
+    _ ≤ ENNReal.ofReal (c₀ - 1) * μ (ball z (r - R₀)) := mul_le_mul_of_nonneg_left hq bot_le
+
 /-- **§2 remark (pp. 249–250):** If `φ` satisfies positive disc mass and bounded local logarithmic
 potential (`IsGenSubharmonicWeight`), then a disc average `ψ` satisfies `|φ - ψ| ≤ C` and
 `IsBoundedLapWeight ψ ν m M` with unchanged uniform densities `D^±`. -/
@@ -966,70 +1117,17 @@ theorem general_weight_reduction {φ : ℂ → ℝ} {μ : Measure ℂ} (hφ : Is
       hφ.subharmonic.continuous.locallyIntegrable (hη_cd.of_le (by simp))
   have hψ_lap : ∀ z, paperLap ψ z = ∫ w, η (z - w) ∂μ := fun z ↦
     lap_conv_kernel hφ.subharmonic hη_cd hη_cs hη_rad z
-  have hη_int_μ : ∀ z, Integrable (fun w ↦ η (z - w)) μ := fun z ↦
-    (hη_cd.continuous.comp (continuous_const.sub continuous_id)).integrable_of_hasCompactSupport
-      (hasCompactSupport_sub_left hη_cs z)
   set m : ℝ := c / (Real.pi * b)
   set M : ℝ := (K₀ + 1) / (Real.pi * a)
   have hm : 0 < m := by positivity
+  have hRR₀ : R < R₀ := by simp only [R₀]; linarith
   have hbounds : ∀ z, m ≤ paperLap ψ z ∧ paperLap ψ z ≤ M := fun z ↦ by
     rw [hψ_lap z]
-    have hfin_R : μ (ball z R) ≠ ∞ :=
-      ((measure_mono (ball_subset_ball (by linarith : R ≤ R₀))).trans_lt
-        ((hK₀ z).trans_lt ENNReal.ofReal_lt_top)).ne
     have hfin_R0 : μ (ball z R₀) ≠ ∞ := ((hK₀ z).trans_lt ENNReal.ofReal_lt_top).ne
-    have h_low_fun : ∀ w, (Real.pi * b)⁻¹ * (ball z R).indicator (fun _ ↦ (1 : ℝ)) w ≤ η (z - w) :=
-      fun w ↦ by
-        have h1 := BOC.indicator_le_kernel ha hab (z - w)
-        have hsqrt : Real.sqrt a = R := Real.sqrt_sq hR.le
-        have hmem : z - w ∈ ball (0 : ℂ) R ↔ w ∈ ball z R := by
-          simp [mem_ball, dist_eq_norm, norm_sub_rev]
-        rw [hsqrt] at h1
-        by_cases hw : w ∈ ball z R
-        · simpa [hw, hmem.2 hw] using h1
-        · have hnot : z - w ∉ ball (0 : ℂ) R := fun h ↦ hw (hmem.1 h)
-          simpa [hw, hnot] using h1
-    have h_up_fun : ∀ w, η (z - w) ≤ (Real.pi * a)⁻¹ * (ball z R₀).indicator (fun _ ↦ (1 : ℝ)) w :=
-      fun w ↦ by
-        have h1 := BOC.kernel_le_indicator ha hab (z - w)
-        have hsqrt : Real.sqrt b = R₀ := Real.sqrt_sq hR₀.le
-        have hmem : z - w ∈ ball (0 : ℂ) R₀ ↔ w ∈ ball z R₀ := by
-          simp [mem_ball, dist_eq_norm, norm_sub_rev]
-        rw [hsqrt] at h1
-        by_cases hw : w ∈ ball z R₀
-        · simpa [hw, hmem.2 hw] using h1
-        · have hnot : z - w ∉ ball (0 : ℂ) R₀ := fun h ↦ hw (hmem.1 h)
-          simpa [hw, hnot] using h1
-    have hint_R :
-        Integrable (fun w ↦ (Real.pi * b)⁻¹ * (ball z R).indicator (fun _ ↦ (1 : ℝ)) w) μ :=
-      ((integrableOn_const (hs := hfin_R)).integrable_indicator measurableSet_ball).const_mul _
-    have hint_R0 :
-        Integrable (fun w ↦ (Real.pi * a)⁻¹ * (ball z R₀).indicator (fun _ ↦ (1 : ℝ)) w) μ :=
-      ((integrableOn_const (hs := hfin_R0)).integrable_indicator measurableSet_ball).const_mul _
-    constructor
-    · have h1 := integral_mono hint_R (hη_int_μ z) h_low_fun
-      rw [integral_const_mul, integral_indicator measurableSet_ball, setIntegral_const,
-        smul_eq_mul, mul_one, Measure.real] at h1
-      have hge_c : c ≤ (μ (ball z R)).toReal := by
-        have := hpos_ball z
-        rw [← ENNReal.ofReal_toReal hfin_R] at this
-        exact (ENNReal.ofReal_le_ofReal_iff ENNReal.toReal_nonneg).1 this
-      calc m = (Real.pi * b)⁻¹ * c := by simp only [m]; ring
-        _ ≤ (Real.pi * b)⁻¹ * (μ (ball z R)).toReal :=
-            mul_le_mul_of_nonneg_left hge_c (by positivity)
-        _ ≤ ∫ w, η (z - w) ∂μ := h1
-    · have h2 := integral_mono (hη_int_μ z) hint_R0 h_up_fun
-      rw [integral_const_mul, integral_indicator measurableSet_ball, setIntegral_const,
-        smul_eq_mul, mul_one, Measure.real] at h2
-      have hle_K : (μ (ball z R₀)).toReal ≤ K₀ + 1 := by
-        have := hK₀ z
-        rw [← ENNReal.ofReal_toReal hfin_R0] at this
-        have := (ENNReal.ofReal_le_ofReal_iff hK₀_nn).1 this
-        linarith
-      calc ∫ w, η (z - w) ∂μ ≤ (Real.pi * a)⁻¹ * (μ (ball z R₀)).toReal := h2
-        _ ≤ (Real.pi * a)⁻¹ * (K₀ + 1) :=
-            mul_le_mul_of_nonneg_left hle_K (by positivity)
-        _ = M := by simp only [M]; ring
+    have hfin_R : μ (ball z R) ≠ ∞ :=
+      ((measure_mono (ball_subset_ball hRR₀.le)).trans_lt hfin_R0.lt_top).ne
+    exact ⟨kernel_integral_lower hR hRR₀ z (hpos_ball z) hfin_R,
+      kernel_integral_upper hR hRR₀ hK₀_nn z (hK₀ z)⟩
   have hmM : m ≤ M := (hbounds 0).1.trans (hbounds 0).2
   set ν : Measure ℂ := volume.withDensity fun z ↦ ENNReal.ofReal (paperLap ψ z)
   refine ⟨ψ, ν, m, M, B, isBoundedLapWeight_of_contDiff hψ_cd hm hmM hbounds, ?_, ?_⟩
@@ -1046,7 +1144,7 @@ theorem general_weight_reduction {φ : ℂ → ℝ} {μ : Measure ℂ} (hφ : Is
       ball_sandwiched_of_kernel hloc hη_cd.continuous hη_nonneg hη_supp hη_cs hη_int z hr)
       (fun c₀ hc₀ ↦ ?_) Γ
     obtain ⟨c₁, hc₁, hlow_quad⟩ := genWeight_lower_quad hR hc hR₀ hpos_ball
-    obtain ⟨C₂, hC₂, hann_up⟩ := genWeight_annulus_upper hA₀_nn hR₀ hhalf
+    obtain ⟨C₂, -, hann_up⟩ := genWeight_annulus_upper hA₀_nn hR₀ hhalf
     have htend : Tendsto (fun r : ℝ ↦ C₂ / (c₁ * r)) atTop (𝓝 0) := by
       have : (fun r : ℝ ↦ C₂ / (c₁ * r)) = fun r ↦ (C₂ / c₁) * (1 / r) := by
         ext r; ring
@@ -1055,32 +1153,6 @@ theorem general_weight_reduction {φ : ℂ → ℝ} {μ : Measure ℂ} (hφ : Is
         ((tendsto_const_nhds (x := (1 : ℝ))).div_atTop tendsto_id)
     filter_upwards [eventually_gt_atTop (0 : ℝ), hlow_quad, hann_up,
       htend.eventually (Iio_mem_nhds (sub_pos.2 hc₀))] with r hr0 hq ha_up hrat z
-    have hdiff_le : μ (ball z (r + R₀)) ≤ μ (ball z (r - R₀)) +
-        ENNReal.ofReal (C₂ * r) := by
-      have hsub : ball z (r + R₀) ⊆ ball z (r - R₀) ∪ (ball z (r + R₀) \ ball z (r - R₀)) :=
-        fun x hx ↦ by
-          by_cases hx' : x ∈ ball z (r - R₀) <;> [exact Or.inl hx'; exact Or.inr ⟨hx, hx'⟩]
-      exact ((measure_mono hsub).trans (measure_union_le _ _)).trans
-        (add_le_add le_rfl (ha_up z))
-    have hann_le : ENNReal.ofReal (C₂ * r) ≤ ENNReal.ofReal (c₀ - 1) * μ (ball z (r - R₀)) := by
-      have h1 : C₂ * r ≤ (c₀ - 1) * (c₁ * r ^ 2) := by
-        change C₂ / (c₁ * r) < c₀ - 1 at hrat
-        have hden_pos : 0 < c₁ * r ^ 2 := by positivity
-        calc C₂ * r = (C₂ / (c₁ * r)) * (c₁ * r ^ 2) := by field_simp [hc₁.ne', hr0.ne']
-          _ ≤ (c₀ - 1) * (c₁ * r ^ 2) := mul_le_mul_of_nonneg_right hrat.le hden_pos.le
-      calc ENNReal.ofReal (C₂ * r)
-          ≤ ENNReal.ofReal ((c₀ - 1) * (c₁ * r ^ 2)) := ENNReal.ofReal_le_ofReal h1
-        _ = ENNReal.ofReal (c₀ - 1) * ENNReal.ofReal (c₁ * r ^ 2) :=
-            ENNReal.ofReal_mul (sub_nonneg.2 hc₀.le)
-        _ ≤ ENNReal.ofReal (c₀ - 1) * μ (ball z (r - R₀)) :=
-            mul_le_mul_of_nonneg_left (hq z) bot_le
-    calc μ (ball z (r + R₀))
-        ≤ μ (ball z (r - R₀)) + ENNReal.ofReal (c₀ - 1) * μ (ball z (r - R₀)) :=
-          hdiff_le.trans (add_le_add le_rfl hann_le)
-      _ = ENNReal.ofReal c₀ * μ (ball z (r - R₀)) := by
-          nth_rw 1 [← one_mul (μ (ball z (r - R₀)))]
-          rw [← add_mul, ← ENNReal.ofReal_one,
-            ← ENNReal.ofReal_add zero_le_one (sub_nonneg.2 hc₀.le)]
-          ring_nf
+    exact measure_ball_add_le_mul_of_quad z hc₀ hc₁ hr0 (hq z) (ha_up z) hrat
 
 end BD

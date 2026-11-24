@@ -141,7 +141,7 @@ theorem theorem1_top_sufficiency {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : �
     (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ}
     (hsub : ∃ Γ' ⊆ Γ, IsSeparated Γ' ∧ criticalDensity < lowerDensity μ Γ') :
     IsSampling φ ∞ Γ := by
-  obtain ⟨Γ', hc, ε, K, S₀, hΓ', hε, hK, hS, hstar, hsum⟩ := sampling_setup hφ hsub
+  obtain ⟨Γ', _, ε, K, S₀, hΓ', _, hK, hS, hstar, hsum⟩ := sampling_setup hφ hsub
   obtain ⟨C, hC, hlow⟩ := lower_bound_top hΓ' hK hS (fun f hf z ↦ hstar ∞ le_top f hf z) hsum
   exact ⟨C, hC, fun f hf ↦ ⟨fun h ↦ absurd rfl h, hlow f hf⟩⟩
 
@@ -153,7 +153,7 @@ theorem theorem1_sufficiency {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     {Γ : Set ℂ} (hfin : IsFiniteUnionSeparated Γ)
     (hsub : ∃ Γ' ⊆ Γ, IsSeparated Γ' ∧ criticalDensity < lowerDensity μ Γ') :
     IsSampling φ p Γ := by
-  obtain ⟨Γ', hc, ε, K, S₀, hΓ', hε, hK, hS, hstar, hsum⟩ := sampling_setup hφ hsub
+  obtain ⟨Γ', hc, ε, K, S₀, hΓ', hε, _, _, hstar, hsum⟩ := sampling_setup hφ hsub
   obtain ⟨Cl, hl⟩ := lower_bound_fin hφ.subharmonic.continuous hΓ' hε hp hp'
     (fun f hf z ↦ hstar p hp f hf z) hsum
   obtain ⟨Cu, hu⟩ := plancherel_polya hφ hfin hp hp'

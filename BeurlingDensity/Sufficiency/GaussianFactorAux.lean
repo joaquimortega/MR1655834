@@ -57,7 +57,8 @@ lemma enorm_mul_exp_eq (φ : ℂ → ℝ) (f : ℂ → ℂ) (z : ℂ) :
 /-- For continuous `f, φ` and `0 < p < ∞`, the Fock norm is the `L^p` integral norm. -/
 lemma fockNorm_eq_lintegral {φ : ℂ → ℝ} {f : ℂ → ℂ} (hφ : Continuous φ) (hf : Continuous f)
     {p : ℝ≥0∞} (hp0 : p ≠ 0) (hp : p ≠ ∞) :
-    fockNorm φ p f = (∫⁻ z, ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) ^ p.toReal) ^ (1 / p.toReal) := by
+    fockNorm φ p f =
+      (∫⁻ z, ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) ^ p.toReal) ^ (1 / p.toReal) := by
   have hm : AEStronglyMeasurable (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) volume :=
     (hf.mul (Complex.continuous_ofReal.comp hφ.neg.rexp)).aestronglyMeasurable
   simp only [fockNorm, hp, ↓reduceIte, eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp hm,
@@ -75,7 +76,8 @@ lemma gaussShift_memFock {φ : ℂ → ℝ} {ε : ℝ} (hφ : Continuous φ) (h�
   rw [fockNorm_eq_lintegral hψ hg.continuous (by norm_num) (by norm_num)]
   simp only [ENNReal.toReal_ofNat, one_div]
   refine lt_top_iff_ne_top.2 (ENNReal.rpow_ne_top_of_nonneg (by norm_num) (lt_top_iff_ne_top.1 ?_))
-  have hle : ∀ w, ENNReal.ofReal (‖gaussShift ε f z w‖ * Real.exp (-(φ w + ε * ‖w‖ ^ 2))) ^ (2 : ℝ) ≤
+  have hle : ∀ w,
+      ENNReal.ofReal (‖gaussShift ε f z w‖ * Real.exp (-(φ w + ε * ‖w‖ ^ 2))) ^ (2 : ℝ) ≤
       c ^ (2 : ℝ) * ENNReal.ofReal (Real.exp (-(2 * ε) * ‖w - z‖ ^ 2)) := fun w ↦ by
     rw [gaussShift_ofReal_eq, ENNReal.mul_rpow_of_nonneg _ _ (by norm_num)]
     gcongr
@@ -101,7 +103,7 @@ theorem gaussShift_pointwise {φ : ℂ → ℝ} {μ : Measure ℂ} {m M ε : ℝ
         (∑' γ : Γ', (ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ)) *
           ENNReal.ofReal (Real.exp (-ε * ‖z - γ‖ ^ 2))) ^ (2 : ℝ)) ^ (1 / 2 : ℝ) := by
   have hM : 0 < M := hφ.hm.trans_le hφ.hmM
-  obtain ⟨C₁, hC₁, hC₁'⟩ := lemma1_pointwise M hM
+  obtain ⟨C₁, _, hC₁'⟩ := lemma1_pointwise M hM
   obtain ⟨C₃, hC₃, hC₃'⟩ := lemma1_pointwise (M + ε) (by linarith)
   obtain ⟨C₂, hC₂, hC₂'⟩ := hS
   have hψ := isBoundedLapWeight_add_quadratic hφ hε.le

@@ -1297,50 +1297,19 @@ private lemma delin_berndtsson_step {m M r₀ B₀ ε C : ℝ} (hm : 0 < m) (hB�
   exact delin_berndtsson_of_trunc hm hB₀ hε hε_B hε_m hC_eq hφ (fun z ↦ (hφ_lap z).1)
     ζ₀ hρ_cd hρ_bounds hρ_le_F hdbar_ρ hlap_ρ hg_meas hg_supp hg_int hu_sol hu_orth hu_int
 
-/-- Weighted `L²(e^{-2φ})` exponential decay for the minimal solution of `∂̄u = g` when `g` is
-supported in `ball ζ₀ r₀` (Delin–Berndtsson trick via `BOC.hormander`). -/
-theorem delin_berndtsson_decay_aux (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M) (hr₀ : 0 < r₀) :
-    ∃ C ε : ℝ, 0 < C ∧ 0 < ε ∧ ∀ (φ : ℂ → ℝ), ContDiff ℝ 2 φ →
-      (∀ z, m ≤ paperLap φ z ∧ paperLap φ z ≤ M) →
-      ∀ (ζ₀ : ℂ) (g : ℂ → ℂ), AEStronglyMeasurable g volume →
-        (∀ z ∉ ball ζ₀ r₀, g z = 0) →
-        (∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z))) < ∞ →
-        ∃ u : ℂ → ℂ, IsWeakDbarSol univ u g ∧
-          (∀ f : ℂ → ℂ, MemFock φ 2 f →
-            ∫ z, u z * conj (f z) * (Real.exp (-2 * φ z) : ℂ) = 0) ∧
-          ∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * dist z ζ₀)) ≤
-            ENNReal.ofReal C * ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
-  obtain ⟨B₀, hB₀, hderiv_β⟩ := cutProfile_deriv_bounds
-  set ε : ℝ := min (2 * m / (B₀ + 1)) (Real.sqrt m / 2)
-  have hε : 0 < ε := lt_min (by positivity) (by positivity)
-  set C : ℝ := (4 / m) * Real.exp (2 * ε * (1 + r₀))
-  have _ : 0 < 1 + r₀ := by linarith [hr₀]
-  have hC : 0 < C := by positivity
-  refine ⟨C, ε, hC, hε, fun φ hφ hφ_lap ζ₀ g hg_meas hg_supp hg_int ↦ ?_⟩
-  have hbw := isBoundedLapWeight_of_contDiff hφ hm hmM hφ_lap
-  have hψ0_cd : ContDiffOn ℝ 2 (fun z ↦ 2 * φ z) univ := (contDiff_const.mul hφ).contDiffOn
-  have hψ0_lap : ∀ z ∈ univ, 2 * m ≤ BOC.lap (fun w ↦ 2 * φ w) z := fun z _ ↦ by
-    rw [BOC.lap_const_mul 2 hφ.contDiffAt, ← paperLap_eq_boc_lap]
-    linarith [(hφ_lap z).1]
-  have hg_int0 : ∫⁻ z in univ,
-      ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-(2 * φ z)) / (2 * m)) < ∞ := by
-    rw [Measure.restrict_univ]
-    have heq : (fun z ↦ ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-(2 * φ z)) / (2 * m))) =
-        fun z ↦ ENNReal.ofReal (2 * m)⁻¹ * ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
-      ext z; rw [← ENNReal.ofReal_mul (by positivity)]; congr 1; ring_nf
-    rw [heq, lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-    exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hg_int
-  obtain ⟨u₀, hu₀_bound, hu₀_sol⟩ := BOC.hormander isOpen_univ hψ0_cd continuousOn_const
-    (fun _ _ ↦ by positivity) hψ0_lap hg_meas.restrict hg_int0
-  rw [Measure.restrict_univ] at hu₀_bound
+/-- Subtracting the Fock-space projection from a weak solution `u₀` of `∂̄u = g` gives a weak
+solution `u` orthogonal to the Fock space, with finite weighted `L²` norm. -/
+private lemma exists_orthogonal_solution {φ : ℂ → ℝ} {m M : ℝ} (hφ : ContDiff ℝ 2 φ)
+    (hbw : IsBoundedLapWeight φ (volume.withDensity fun z ↦ ENNReal.ofReal (paperLap φ z)) m M)
+    {g u₀ : ℂ → ℂ}
+    (hu₀_sol : IsWeakDbarSol univ u₀ g)
+    (hu₀_int : ∫⁻ z, ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-2 * φ z)) < ∞) :
+    ∃ u : ℂ → ℂ, IsWeakDbarSol univ u g ∧
+      (∀ f : ℂ → ℂ, MemFock φ 2 f →
+        ∫ z, u z * conj (f z) * (Real.exp (-2 * φ z) : ℂ) = 0) ∧
+      ∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z)) < ∞ := by
   have hu₀_meas : AEStronglyMeasurable u₀ volume :=
     hu₀_sol.1.aestronglyMeasurable.mono_measure (by rw [Measure.restrict_univ])
-  have hu₀_int : ∫⁻ z, ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-2 * φ z)) < ∞ := by
-    have heq : (fun z ↦ ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-2 * φ z))) =
-        fun z ↦ ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-(2 * φ z))) := by
-      ext z; ring_nf
-    rw [heq]
-    exact hu₀_bound.trans_lt (by simpa only [Measure.restrict_univ] using hg_int0)
   have hu₀_lp : MemLp (fun z ↦ u₀ z * (Real.exp (-φ z) : ℂ)) 2 volume :=
     (memLp_two_mul_exp_iff hφ.continuous hu₀_meas).mpr hu₀_int
   let U₀ : Lp ℂ 2 volume := hu₀_lp.toLp
@@ -1399,6 +1368,55 @@ theorem delin_berndtsson_decay_aux (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M)
         ← Lp.norm_def, ← Lp.norm_def]
       exact hnorm_le
     exact ENNReal.pow_lt_top (heLp_le.trans_lt (Lp.memLp _).eLpNorm_lt_top)
+  exact ⟨u, hu_sol, hu_orth, hu_int⟩
+
+/-- Weighted `L²(e^{-2φ})` exponential decay for the minimal solution of `∂̄u = g` when `g` is
+supported in `ball ζ₀ r₀` (Delin–Berndtsson trick via `BOC.hormander`). -/
+theorem delin_berndtsson_decay_aux (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M) (hr₀ : 0 < r₀) :
+    ∃ C ε : ℝ, 0 < C ∧ 0 < ε ∧ ∀ (φ : ℂ → ℝ), ContDiff ℝ 2 φ →
+      (∀ z, m ≤ paperLap φ z ∧ paperLap φ z ≤ M) →
+      ∀ (ζ₀ : ℂ) (g : ℂ → ℂ), AEStronglyMeasurable g volume →
+        (∀ z ∉ ball ζ₀ r₀, g z = 0) →
+        (∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z))) < ∞ →
+        ∃ u : ℂ → ℂ, IsWeakDbarSol univ u g ∧
+          (∀ f : ℂ → ℂ, MemFock φ 2 f →
+            ∫ z, u z * conj (f z) * (Real.exp (-2 * φ z) : ℂ) = 0) ∧
+          ∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * dist z ζ₀)) ≤
+            ENNReal.ofReal C * ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
+  obtain ⟨B₀, hB₀, hderiv_β⟩ := cutProfile_deriv_bounds
+  set ε : ℝ := min (2 * m / (B₀ + 1)) (Real.sqrt m / 2)
+  have hε : 0 < ε := lt_min (by positivity) (by positivity)
+  set C : ℝ := (4 / m) * Real.exp (2 * ε * (1 + r₀))
+  have _ : 0 < 1 + r₀ := by linarith [hr₀]
+  have hC : 0 < C := by positivity
+  refine ⟨C, ε, hC, hε, fun φ hφ hφ_lap ζ₀ g hg_meas hg_supp hg_int ↦ ?_⟩
+  have hbw := isBoundedLapWeight_of_contDiff hφ hm hmM hφ_lap
+  have hψ0_cd : ContDiffOn ℝ 2 (fun z ↦ 2 * φ z) univ := (contDiff_const.mul hφ).contDiffOn
+  have hψ0_lap : ∀ z ∈ univ, 2 * m ≤ BOC.lap (fun w ↦ 2 * φ w) z := fun z _ ↦ by
+    rw [BOC.lap_const_mul 2 hφ.contDiffAt, ← paperLap_eq_boc_lap]
+    linarith [(hφ_lap z).1]
+  have hg_int0 : ∫⁻ z in univ,
+      ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-(2 * φ z)) / (2 * m)) < ∞ := by
+    rw [Measure.restrict_univ]
+    have heq : (fun z ↦ ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-(2 * φ z)) / (2 * m))) =
+        fun z ↦ ENNReal.ofReal (2 * m)⁻¹ * ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
+      ext z; rw [← ENNReal.ofReal_mul (by positivity)]; congr 1; ring_nf
+    rw [heq, lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hg_int
+  obtain ⟨u₀, hu₀_bound, hu₀_sol⟩ := BOC.hormander isOpen_univ hψ0_cd continuousOn_const
+    (fun _ _ ↦ by positivity) hψ0_lap hg_meas.restrict hg_int0
+  rw [Measure.restrict_univ] at hu₀_bound
+  have hu₀_meas : AEStronglyMeasurable u₀ volume :=
+    hu₀_sol.1.aestronglyMeasurable.mono_measure (by rw [Measure.restrict_univ])
+  have hu₀_int : ∫⁻ z, ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-2 * φ z)) < ∞ := by
+    have heq : (fun z ↦ ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-2 * φ z))) =
+        fun z ↦ ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-(2 * φ z))) := by
+      ext z; ring_nf
+    rw [heq]
+    exact hu₀_bound.trans_lt (by simpa only [Measure.restrict_univ] using hg_int0)
+  obtain ⟨u, hu_sol, hu_orth, hu_int⟩ := exists_orthogonal_solution hφ hbw hu₀_sol hu₀_int
+  have hu_meas : AEStronglyMeasurable u volume :=
+    hu_sol.1.aestronglyMeasurable.mono_measure (by rw [Measure.restrict_univ])
   refine ⟨u, hu_sol, hu_orth, ?_⟩
   let fN : ℕ → ℂ → ℝ≥0∞ := fun N z ↦
     ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * radialTrunc ζ₀ N z))

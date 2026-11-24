@@ -5,6 +5,7 @@ import BeurlingDensity.Translations
 import BeurlingDensity.CompactwiseLimits
 import BeurlingDensity.NonstrictDensity
 import BeurlingDensity.InterpNecessity
+import BeurlingDensity.SamplingNecessity.ReductionAux
 
 /-!
 # M11 — Strict necessary conditions for sampling (Section 7, Lemma 8, Theorem 1 necessity)
@@ -59,7 +60,30 @@ subsequence `Γ' ⊆ Γ` with `D^-_φ(Γ') > 2/π`. -/
 theorem theorem1_necessity {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)
     {Γ : Set ℂ} (hS : IsSampling φ p Γ) :
-    IsFiniteUnionSeparated Γ ∧ ∃ Γ' ⊆ Γ, IsSeparated Γ' ∧ criticalDensity < lowerDensity μ Γ' :=
-  sorry
+    IsFiniteUnionSeparated Γ ∧ ∃ Γ' ⊆ Γ, IsSeparated Γ' ∧ criticalDensity < lowerDensity μ Γ' := by
+  obtain ⟨Γ', hΓ'sub, hsep', hS'⟩ := prop2 hφ hp hS
+  have hfin : IsFiniteUnionSeparated Γ := by
+    refine (prop1 hφ hp hp' Γ).1 ?_
+    obtain ⟨C, hC, hbd⟩ := hS
+    refine ⟨C, fun f hf ↦ ?_⟩
+    have hC0 : (C : ℝ≥0∞) ≠ 0 := by exact_mod_cast hC.ne'
+    exact (ENNReal.inv_mul_le_iff hC0 ENNReal.coe_ne_top).1 ((hbd f hf).1 hp')
+  have htop : IsSampling φ ∞ Γ' := by
+    refine (theorem3 hφ (BOC.IsSeparated.isClosed hsep')).2 fun q hW ↦ ?_
+    obtain ⟨Λ, ψ⟩ := q
+    obtain ⟨hΛc, a, hconv, hψconv⟩ := hW
+    obtain ⟨ν, hψ⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ hψconv
+    obtain ⟨δ, hδ, hδsep⟩ := hsep'
+    have hsepΛ : IsSeparated Λ := ⟨δ, hδ, isSeparated_of_tendstoCompactwise hΛc hconv hδ
+      (fun j x hx y hy hxy ↦ by
+        obtain ⟨x', hx', rfl⟩ := hx
+        obtain ⟨y', hy', rfl⟩ := hy
+        have hne : x' ≠ y' := fun h ↦ hxy (by rw [h])
+        simpa [dist_sub_right] using hδsep x' hx' y' hy' hne)⟩
+    have hSΛ := lemma3 hφ hp ⟨δ, hδ, hδsep⟩ hS' ⟨hΛc, a, hconv, hψconv⟩
+    exact isUniquenessSet_top_of_isSampling hψ hp hp' hsepΛ hSΛ
+      (fun Γ₁ hΓ₁ γ₀ ↦ isSampling_diff_singleton hψ hp hp' hΓ₁ γ₀)
+  obtain ⟨Γ'', h1, h2, h3⟩ := theorem1_top_necessity hφ htop
+  exact ⟨hfin, Γ'', h1.trans hΓ'sub, h2, h3⟩
 
 end BD

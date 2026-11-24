@@ -7,6 +7,7 @@ import BerndtssonOrtegaCerda.Complex.Weyl
 import BeurlingDensity.BergmanAndDbar.DelinBerndtssonAux
 import BeurlingDensity.BergmanAndDbar.TheoremAAux
 import BeurlingDensity.BergmanAndDbar.TheoremBAux
+import BeurlingDensity.BergmanAndDbar.TheoremBDiagAux
 import BeurlingDensity.BergmanAndDbar.ProjectionAux
 import BeurlingDensity.BergmanAndDbar.DualityAux
 

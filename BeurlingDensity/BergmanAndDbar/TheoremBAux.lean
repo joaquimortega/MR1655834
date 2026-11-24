@@ -2,13 +2,14 @@ import BeurlingDensity.Defs
 import BeurlingDensity.Regularization
 import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BergmanAndDbar.DelinBerndtssonAux
+import BeurlingDensity.BergmanAndDbar.TheoremABSharedAux
 import BerndtssonOrtegaCerda.Complex.Pompeiu
 import BerndtssonOrtegaCerda.Complex.Weyl
 
 /-!
-# M03 (auxiliary) — Theorem B, diagonal lower bound, and uniform peak functions
+# M03 (auxiliary) — Theorem B (off-diagonal decay of the Bergman kernel)
 
-Proves `theoremB_aux`, `bergmanKernel_diag_lower_aux`, `exists_uniform_peak_aux`, and supporting
+Proves `theoremB_aux` and supporting
 Bergman kernel helpers for `BeurlingDensity/BergmanAndDbar.lean`.
 -/
 
@@ -23,24 +24,6 @@ namespace BD
 
 private lemma sqrt_exp_two (x : ℝ) : Real.sqrt (Real.exp (2 * x)) = Real.exp x := by
   rw [show 2 * x = x + x by ring, Real.exp_add, Real.sqrt_mul_self (Real.exp_pos _).le]
-
-private lemma l2_norm_le_sqrt_of_sq_le {μ : Measure ℂ} {f : ℂ → ℂ}
-    (hf : AEStronglyMeasurable f μ) {C : ℝ} (hC : 0 ≤ C)
-    (hsq : ∫⁻ w, ‖f w‖ₑ ^ (2 : ℝ) ∂μ ≤ ENNReal.ofReal C) :
-    eLpNorm f 2 μ ≤ ENNReal.ofReal (Real.sqrt C) := by
-  have h1 : eLpNorm f 2 μ ≤ (ENNReal.ofReal C) ^ (1 / 2 : ℝ) := by
-    rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by norm_num) hf,
-      ENNReal.toReal_ofNat]
-    exact ENNReal.rpow_le_rpow hsq (by norm_num)
-  rwa [Real.sqrt_eq_rpow, ← ENNReal.ofReal_rpow_of_nonneg hC (by norm_num)]
-
-private lemma eLpNorm_two_le_sqrt_of_lintegral {φ : ℂ → ℝ} (hφ : Continuous φ) {f : ℂ → ℂ}
-    (hf : AEStronglyMeasurable f volume) {C : ℝ} (hC : 0 ≤ C)
-    (hsq : ∫⁻ w, ENNReal.ofReal (‖f w‖ ^ 2 * Real.exp (-2 * φ w)) ≤ ENNReal.ofReal C) :
-    eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) 2 volume ≤ ENNReal.ofReal (Real.sqrt C) := by
-  refine l2_norm_le_sqrt_of_sq_le ?_ hC ?_
-  · simpa only [neg_one_mul] using aeStronglyMeasurable_mul_exp hφ hf (-1)
-  · simpa only [eNorm_mul_exp_sq] using hsq
 
 /-! ### Bergman kernel uniqueness, existence, and extremal inequality -/
 
@@ -415,6 +398,301 @@ private lemma lintegral_ball_sq_mul_exp_le {φ : ℂ → ℝ} {ζ₀ : ℂ} {M B
           ← ENNReal.ofReal_mul (by positivity)]
         congr 1; ring
 
+/-! ### The peak function `G` and its `L²` bounds -/
+
+/-- The peak function `G(w) = ρ(w - ζ₀) e^{2φ(w) - conj h(w)}` used to build the Bergman kernel
+at `ζ₀`, where `h` is a local holomorphic approximation of `φ`. -/
+private def peakG (φ : ℂ → ℝ) (h : ℂ → ℂ) (ζ₀ : ℂ) : ℂ → ℂ := fun w ↦
+  (peakKernel (w - ζ₀) : ℂ) * Complex.exp (2 * (φ w : ℂ) - conj (h w))
+
+/-- The peak function `G` vanishes outside `B(ζ₀, 1/2)`. -/
+private lemma peakG_eq_zero {φ : ℂ → ℝ} {h : ℂ → ℂ} {ζ₀ w : ℂ} (hw : w ∉ ball ζ₀ (1 / 2)) :
+    peakG φ h ζ₀ w = 0 := by
+  obtain ⟨-, -, hpk_supp, -⟩ := peakKernel_props
+  simp [peakG, hpk_supp (w - ζ₀) (by simpa [mem_ball, dist_eq_norm] using hw)]
+
+/-- The support of `G` lies in `B̄(ζ₀, 1/2)`. -/
+private lemma tsupport_peakG_subset (φ : ℂ → ℝ) (h : ℂ → ℂ) (ζ₀ : ℂ) :
+    tsupport (peakG φ h ζ₀) ⊆ closedBall ζ₀ (1 / 2) :=
+  closure_minimal (fun _ hw ↦ by_contra fun hmem ↦
+    hw (peakG_eq_zero fun hb ↦ hmem (ball_subset_closedBall hb))) isClosed_closedBall
+
+/-- The peak function `G` is `C²`. -/
+private lemma contDiff_peakG {φ : ℂ → ℝ} {h : ℂ → ℂ} {ζ₀ : ℂ} (hφ : ContDiff ℝ 2 φ)
+    (hh : DifferentiableOn ℂ h (ball ζ₀ 2)) : ContDiff ℝ 2 (peakG φ h ζ₀) := by
+  have hpk_cd := peakKernel_props.1
+  have h1 : ContDiffOn ℝ 2 (fun w ↦ (peakKernel (w - ζ₀) : ℂ)) (ball ζ₀ 2) :=
+    ((Complex.ofRealCLM.contDiff.comp (hpk_cd.comp (contDiff_id.sub contDiff_const))).of_le
+      (by norm_num)).contDiffOn
+  have hhh : ContDiffOn ℝ 2 h (ball ζ₀ 2) := (hh.contDiffOn isOpen_ball).restrict_scalars ℝ
+  have hcφ : ContDiffOn ℝ 2 (fun w ↦ 2 * (φ w : ℂ)) (ball ζ₀ 2) :=
+    (contDiff_const.mul (Complex.ofRealCLM.contDiff.comp hφ)).contDiffOn
+  exact BOC.contDiff_of_contDiffOn_of_tsupport_subset isOpen_ball
+    (h1.mul (hcφ.sub (Complex.conjCLE.contDiff.comp_contDiffOn hhh)).cexp)
+    ((tsupport_peakG_subset φ h ζ₀).trans (closedBall_subset_ball (by norm_num)))
+
+/-- `∂̄G` vanishes outside `B(ζ₀, 1)`. -/
+private lemma dbar_peakG_eq_zero {φ : ℂ → ℝ} {h : ℂ → ℂ} {ζ₀ w : ℂ} (hw : w ∉ ball ζ₀ 1) :
+    dbar (peakG φ h ζ₀) w = 0 :=
+  BOC.dbar_eq_zero_of_notMem_tsupport fun ht ↦
+    hw (closedBall_subset_ball (by norm_num) (tsupport_peakG_subset φ h ζ₀ ht))
+
+/-- The modulus of `e^{2φ(w) - conj h(w)}` is `e^{2φ(w) - Re h(w)}`. -/
+private lemma norm_cexp_two_sub_conj (φ : ℂ → ℝ) (h : ℂ → ℂ) (w : ℂ) :
+    ‖Complex.exp (2 * (φ w : ℂ) - conj (h w))‖ = Real.exp (2 * φ w - (h w).re) := by
+  rw [Complex.norm_exp, sub_re, mul_re, re_ofNat, ofReal_re, im_ofNat, ofReal_im,
+    mul_zero, sub_zero, conj_re]
+
+/-- Pointwise bound `e^{2(2φ - Re h)} e^{-2φ} ≤ e^{384 M} e^{2φ(ζ₀)}` from the local
+approximation `|φ - φ(ζ₀) - Re h| ≤ 192 M`. -/
+private lemma exp_sq_mul_exp_neg_le {φ : ℂ → ℝ} {h : ℂ → ℂ} {ζ₀ w : ℂ} {M : ℝ}
+    (hval : |φ w - φ ζ₀ - (h w).re| ≤ 192 * M) :
+    Real.exp (2 * φ w - (h w).re) ^ 2 * Real.exp (-2 * φ w) ≤
+      Real.exp (384 * M) * Real.exp (2 * φ ζ₀) := by
+  have := (abs_le.mp hval).2
+  rw [sq, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
+  exact Real.exp_le_exp.mpr (by linarith)
+
+/-- `L²` bound for the peak function `G`. -/
+private lemma lintegral_peakG_sq_le {φ : ℂ → ℝ} {h : ℂ → ℂ} {ζ₀ : ℂ} {M B₀ : ℝ}
+    (hB₀ : ∀ u, peakKernel u ≤ B₀) (hval : ∀ w ∈ ball ζ₀ 2, |φ w - φ ζ₀ - (h w).re| ≤ 192 * M) :
+    ∫⁻ w, ENNReal.ofReal (‖peakG φ h ζ₀ w‖ ^ 2 * Real.exp (-2 * φ w)) ≤
+      ENNReal.ofReal (Real.pi * B₀ ^ 2 * Real.exp (384 * M) * Real.exp (2 * φ ζ₀)) := by
+  obtain ⟨-, hpk_nn, -⟩ := peakKernel_props
+  refine (lintegral_sq_mul_exp_le_of_ball (c := ζ₀) (r := 1)
+    (D := B₀ ^ 2 * Real.exp (384 * M) * Real.exp (2 * φ ζ₀)) zero_le_one
+    (fun w hw ↦ peakG_eq_zero fun hb ↦ hw (ball_subset_ball (by norm_num) hb))
+    fun w hw ↦ ?_).trans_eq (by rw [one_pow, mul_one]; congr 1; ring)
+  rw [show ‖peakG φ h ζ₀ w‖ = ‖(peakKernel (w - ζ₀) : ℂ)‖ *
+      ‖Complex.exp (2 * (φ w : ℂ) - conj (h w))‖ from norm_mul _ _, norm_cexp_two_sub_conj,
+    mul_pow, mul_assoc, Complex.norm_real, Real.norm_of_nonneg (hpk_nn _)]
+  calc peakKernel (w - ζ₀) ^ 2 * (Real.exp (2 * φ w - (h w).re) ^ 2 * Real.exp (-2 * φ w))
+      ≤ B₀ ^ 2 * (Real.exp (384 * M) * Real.exp (2 * φ ζ₀)) :=
+        mul_le_mul (pow_le_pow_left₀ (hpk_nn _) (hB₀ (w - ζ₀)) 2)
+          (exp_sq_mul_exp_neg_le (hval w (ball_subset_ball (by norm_num) hw)))
+          (by positivity) (by positivity)
+    _ = _ := by ring
+
+/-- Formula for `∂̄G` via the product rule. -/
+private lemma dbar_peakG_eq {φ : ℂ → ℝ} {h : ℂ → ℂ} {ζ₀ w : ℂ} (hφ : ContDiff ℝ 2 φ)
+    (hh : DifferentiableOn ℂ h (ball ζ₀ 2)) (hw : w ∈ ball ζ₀ 2) :
+    dbar (peakG φ h ζ₀) w = (dbar (BOC.cplx peakKernel) (w - ζ₀) +
+      (peakKernel (w - ζ₀) : ℂ) * dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w) *
+      Complex.exp (2 * (φ w : ℂ) - conj (h w)) := by
+  have hpk_cd := peakKernel_props.1
+  have hpkR : DifferentiableAt ℝ (fun u ↦ (peakKernel (u - ζ₀) : ℂ)) w :=
+    ((Complex.ofRealCLM.contDiff.comp (hpk_cd.comp
+      (contDiff_id.sub contDiff_const))).differentiable (by simp)) w
+  have hhR : DifferentiableAt ℝ h w :=
+    (hh.differentiableAt (isOpen_ball.mem_nhds hw)).restrictScalars ℝ
+  have hφR : DifferentiableAt ℝ φ w := (hφ.differentiable (by simp)) w
+  have hexp_argR : DifferentiableAt ℝ (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w :=
+    ((ofRealCLM.differentiableAt.comp w hφR).const_mul 2).sub (BOC.differentiableAt_conj hhR)
+  rw [dbar_eq_boc_dbar, show peakG φ h ζ₀ = fun u ↦ (peakKernel (u - ζ₀) : ℂ) *
+      Complex.exp (2 * (φ u : ℂ) - conj (h u)) from rfl,
+    BOC.dbar_mul hpkR hexp_argR.cexp, BOC.dbar_cexp hexp_argR, ← dbar_eq_boc_dbar,
+    ← dbar_eq_boc_dbar, show dbar (fun u ↦ (peakKernel (u - ζ₀) : ℂ)) w =
+      BOC.dbar (fun u ↦ BOC.cplx peakKernel (u - ζ₀)) w from rfl,
+    BOC.dbar_comp_sub (BOC.cplx peakKernel) ζ₀ w,
+    show BOC.dbar (BOC.cplx peakKernel) (w - ζ₀) = dbar (BOC.cplx peakKernel) (w - ζ₀) from rfl]
+  ring
+
+/-- `L²` bound for `∂̄G`. -/
+private lemma lintegral_dbar_peakG_sq_le {φ : ℂ → ℝ} {h : ℂ → ℂ} {ζ₀ : ℂ} {M B₀ B₁ : ℝ}
+    (hφ : ContDiff ℝ 2 φ) (hh : DifferentiableOn ℂ h (ball ζ₀ 2)) (hB₀ : 0 ≤ B₀)
+    (hB₀_le : ∀ u, peakKernel u ≤ B₀) (hB₁_le : ∀ u, ‖dbar (BOC.cplx peakKernel) u‖ ≤ B₁)
+    (hval : ∀ w ∈ ball ζ₀ 2, |φ w - φ ζ₀ - (h w).re| ≤ 192 * M)
+    (hgrad : ∀ w ∈ ball ζ₀ 2, ‖fderiv ℝ (fun u ↦ φ u - (h u).re) w‖ ≤ 48 * M) :
+    ∫⁻ w, ENNReal.ofReal (‖dbar (peakG φ h ζ₀) w‖ ^ 2 * Real.exp (-2 * φ w)) ≤
+      ENNReal.ofReal (Real.pi * (B₁ + B₀ * (96 * M)) ^ 2 * Real.exp (384 * M) *
+        Real.exp (2 * φ ζ₀)) := by
+  obtain ⟨-, hpk_nn, -⟩ := peakKernel_props
+  refine (lintegral_sq_mul_exp_le_of_ball (c := ζ₀) (r := 1)
+    (D := (B₁ + B₀ * (96 * M)) ^ 2 * Real.exp (384 * M) * Real.exp (2 * φ ζ₀)) zero_le_one
+    (fun w hw ↦ dbar_peakG_eq_zero hw) fun w hw ↦ ?_).trans_eq
+    (by rw [one_pow, mul_one]; congr 1; ring)
+  have hw2 : w ∈ ball ζ₀ 2 := ball_subset_ball (by norm_num) hw
+  have hdbar_arg : ‖dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w‖ ≤ 96 * M := by
+    rw [dbar_two_cplx_sub_conj_holo isOpen_ball hw2 ((hφ.differentiable (by simp)) w) hh,
+      norm_mul, show ‖(2 : ℂ)‖ = 2 by norm_num]
+    calc 2 * ‖dbar (BOC.cplx (fun u ↦ φ u - (h u).re)) w‖
+        ≤ 2 * ‖fderiv ℝ (fun u ↦ φ u - (h u).re) w‖ := by gcongr; exact dbar_cplx_norm_le
+      _ ≤ 2 * (48 * M) := by gcongr; exact hgrad w hw2
+      _ = 96 * M := by ring
+  have hfac_norm : ‖dbar (BOC.cplx peakKernel) (w - ζ₀) +
+      (peakKernel (w - ζ₀) : ℂ) * dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w‖ ≤
+      B₁ + B₀ * (96 * M) := by
+    refine (norm_add_le _ _).trans (add_le_add (hB₁_le _) ?_)
+    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (hpk_nn _)]
+    exact mul_le_mul (hB₀_le _) hdbar_arg (norm_nonneg _) hB₀
+  rw [dbar_peakG_eq hφ hh hw2, norm_mul, norm_cexp_two_sub_conj, mul_pow, mul_assoc]
+  calc ‖dbar (BOC.cplx peakKernel) (w - ζ₀) +
+          (peakKernel (w - ζ₀) : ℂ) * dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w‖ ^ 2 *
+          (Real.exp (2 * φ w - (h w).re) ^ 2 * Real.exp (-2 * φ w))
+      ≤ (B₁ + B₀ * (96 * M)) ^ 2 * (Real.exp (384 * M) * Real.exp (2 * φ ζ₀)) :=
+        mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) hfac_norm 2)
+          (exp_sq_mul_exp_neg_le (hval w hw2)) (by positivity) (by positivity)
+    _ = _ := by ring
+
+/-! ### Correcting the peak function -/
+
+/-- Correcting `G` by a solution `u` of `∂̄u = ∂̄G` with finite weighted `L²` norm gives an entire
+function `H = G - u` with controlled Fock norm. -/
+private lemma exists_corrected_peak {φ : ℂ → ℝ} {G u : ℂ → ℂ} {a b : ℝ} (hφ : Continuous φ)
+    (hG_cd : ContDiff ℝ 2 G) (ha : 0 ≤ a) (hb : 0 ≤ b)
+    (hu_sol : IsWeakDbarSol univ u (dbar G))
+    (hG_int : ∫⁻ w, ENNReal.ofReal (‖G w‖ ^ 2 * Real.exp (-2 * φ w)) ≤ ENNReal.ofReal a)
+    (hu_int : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w)) ≤ ENNReal.ofReal b) :
+    ∃ H : ℂ → ℂ, Differentiable ℂ H ∧ (∀ᵐ w ∂volume, H w = G w - u w) ∧
+      fockNorm φ 2 H ≤ ENNReal.ofReal (Real.sqrt a + Real.sqrt b) := by
+  have hG_sol : IsWeakDbarSol univ G (dbar G) :=
+    (isWeakDbarSol_iff_boc _ _ _).mpr
+      (BOC.isWeakDbarSol_of_contDiffOn isOpen_univ (hG_cd.of_le (by norm_num)).contDiffOn)
+  have hGu_sol : BOC.IsWeakDbarSol univ (G - u) 0 := by
+    simpa only [sub_self] using BOC.IsWeakDbarSol.sub
+      ((isWeakDbarSol_iff_boc _ _ _).mp hG_sol) ((isWeakDbarSol_iff_boc _ _ _).mp hu_sol)
+  obtain ⟨H, hH_diff, hH_ae⟩ := BOC.IsWeakDbarSol.exists_holomorphic isOpen_univ hGu_sol
+  rw [Measure.restrict_univ] at hH_ae
+  have hu_meas : AEStronglyMeasurable u volume :=
+    hu_sol.1.aestronglyMeasurable.mono_measure (by rw [Measure.restrict_univ])
+  refine ⟨H, differentiableOn_univ.mp hH_diff, hH_ae.mono fun w hw ↦ hw.symm, ?_⟩
+  have hH_lp_hae : (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) =ᵐ[volume]
+      (fun w ↦ G w * (Real.exp (-φ w) : ℂ)) - (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) := by
+    filter_upwards [hH_ae] with w hw; simp only [Pi.sub_apply] at hw ⊢; rw [← hw]; ring
+  have hG_norm := eLpNorm_mul_exp_two_le_ofReal_sqrt hφ hG_cd.continuous.aestronglyMeasurable
+    ha hG_int
+  have hu_norm := eLpNorm_mul_exp_two_le_ofReal_sqrt hφ hu_meas hb hu_int
+  simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
+  rw [eLpNorm_congr_ae hH_lp_hae]
+  calc eLpNorm ((fun w ↦ G w * (Real.exp (-φ w) : ℂ)) -
+          (fun w ↦ u w * (Real.exp (-φ w) : ℂ))) 2 volume
+      ≤ eLpNorm (fun w ↦ G w * (Real.exp (-φ w) : ℂ)) 2 volume +
+          eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 volume := eLpNorm_sub_le one_le_two
+    _ ≤ ENNReal.ofReal (Real.sqrt a) + ENNReal.ofReal (Real.sqrt b) := add_le_add hG_norm hu_norm
+    _ = _ := (ENNReal.ofReal_add (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)).symm
+
+/-- The peak function `G` reproduces holomorphic functions at `ζ₀` against the weight `e^{-2φ}`. -/
+private lemma peakG_reproducing {φ : ℂ → ℝ} {h f : ℂ → ℂ} {ζ₀ : ℂ}
+    (hh : DifferentiableOn ℂ h (ball ζ₀ 2)) (hh₀ : h ζ₀ = 0) (hf : Differentiable ℂ f) :
+    ∫ w, f w * conj (peakG φ h ζ₀ w) * (Real.exp (-2 * φ w) : ℂ) = f ζ₀ := by
+  have heq : (fun w ↦ f w * conj (peakG φ h ζ₀ w) * (Real.exp (-2 * φ w) : ℂ)) =
+      fun w ↦ (peakKernel (w - ζ₀) : ℂ) * (f w * Complex.exp (-h w)) := by
+    ext w
+    simp only [peakG, map_mul, Complex.conj_ofReal, map_sub, conj_conj, ← Complex.exp_conj,
+      map_ofNat]
+    have hex : Complex.exp (2 * (φ w : ℂ) - h w) * (Real.exp (-2 * φ w) : ℂ) =
+        Complex.exp (-h w) := by
+      rw [Complex.ofReal_exp, ← Complex.exp_add]; congr 1; push_cast; ring
+    calc f w * ((peakKernel (w - ζ₀) : ℂ) * Complex.exp (2 * (φ w : ℂ) - h w)) *
+          (Real.exp (-2 * φ w) : ℂ)
+        = (peakKernel (w - ζ₀) : ℂ) * (f w *
+            (Complex.exp (2 * (φ w : ℂ) - h w) * (Real.exp (-2 * φ w) : ℂ))) := by ring
+      _ = (peakKernel (w - ζ₀) : ℂ) * (f w * Complex.exp (-h w)) := by rw [hex]
+  rw [heq]; exact local_reproducing_integral hf hh hh₀
+
+/-- The corrected peak `H = G - u` reproduces the value at `ζ₀` on the Fock space `𝓕²_φ`. -/
+private lemma reproducing_corrected_peak {φ : ℂ → ℝ} {G u H : ℂ → ℂ} {ζ₀ : ℂ} {b : ℝ}
+    (hφ : Continuous φ) (hG_cont : Continuous G) (hG_ts : tsupport G ⊆ closedBall ζ₀ (1 / 2))
+    (hu_meas : AEStronglyMeasurable u volume)
+    (hu_int : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w)) ≤ ENNReal.ofReal b)
+    (hH_ae : ∀ᵐ w ∂volume, H w = G w - u w)
+    (hu_orth : ∀ f : ℂ → ℂ, MemFock φ 2 f →
+      ∫ z, u z * conj (f z) * (Real.exp (-2 * φ z) : ℂ) = 0)
+    (hG_rep : ∀ f : ℂ → ℂ, Differentiable ℂ f →
+      ∫ w, f w * conj (G w) * (Real.exp (-2 * φ w) : ℂ) = f ζ₀)
+    {f : ℂ → ℂ} (hf : MemFock φ 2 f) :
+    ∫ w, f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ) = f ζ₀ := by
+  have hu_lp := (memLp_two_mul_exp_iff hφ hu_meas).mpr (hu_int.trans_lt ENNReal.ofReal_lt_top)
+  have hf_lp := fockRep_memLp hφ hf
+  have hi_G : Integrable (fun w ↦ f w * conj (G w) * (Real.exp (-2 * φ w) : ℂ)) :=
+    ((hf.1.continuous.mul (Complex.conjCLE.continuous.comp hG_cont)).mul
+      (Complex.continuous_ofReal.comp
+        (hφ.const_mul (-2)).rexp)).integrable_of_hasCompactSupport
+      (((HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall ζ₀ (1 / 2))
+        fun w hw ↦ hG_ts (subset_tsupport G hw)).comp_left
+        Complex.conjCLE.map_zero).mul_left.mul_right)
+  have hi_u : Integrable (fun w ↦ f w * conj (u w) * (Real.exp (-2 * φ w) : ℂ)) := by
+    have hu_conj_lp : MemLp (fun w ↦ conj (u w) * (Real.exp (-φ w) : ℂ)) 2 volume := by
+      have h1 : AEStronglyMeasurable (fun w ↦ conj (u w) * (Real.exp (-φ w) : ℂ)) volume :=
+        (Complex.conjCLE.continuous.comp_aestronglyMeasurable hu_meas).mul
+          (Complex.continuous_ofReal.comp hφ.neg.rexp).aestronglyMeasurable
+      exact (eLpNorm_mono h1 fun w ↦ by simp).trans_lt hu_lp
+    exact (hf_lp.integrable_mul hu_conj_lp).congr (.of_forall fun w ↦ by
+      dsimp only [Pi.mul_apply]
+      rw [show f w * (Real.exp (-φ w) : ℂ) * (conj (u w) * (Real.exp (-φ w) : ℂ)) =
+          f w * conj (u w) * ((Real.exp (-φ w) * Real.exp (-φ w) : ℝ) : ℂ) by push_cast; ring,
+        ← Real.exp_add]
+      congr 3; ring)
+  have hconj_H : (fun w ↦ f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ)) =ᵐ[volume]
+      (fun w ↦ f w * conj (G w) * (Real.exp (-2 * φ w) : ℂ) -
+        f w * conj (u w) * (Real.exp (-2 * φ w) : ℂ)) := by
+    filter_upwards [hH_ae] with w hw; rw [hw, map_sub]; ring
+  have hu_orth' : ∫ w, f w * conj (u w) * (Real.exp (-2 * φ w) : ℂ) = 0 := by
+    have h0 := congrArg conj (hu_orth f hf)
+    rw [← integral_conj] at h0
+    simp only [map_zero, map_mul, conj_conj, Complex.conj_ofReal] at h0
+    rw [← h0]; exact integral_congr_ae (.of_forall fun w ↦ by ring)
+  rw [integral_congr_ae hconj_H, integral_sub hi_G hi_u, hG_rep f hf.1, hu_orth', sub_zero]
+
+/-- Pointwise bound for the corrected peak: near `ζ₀` from its Fock norm, far from `ζ₀` from the
+exponential decay of the correction `u`. -/
+private lemma norm_corrected_peak_le {φ : ℂ → ℝ} {G u H : ℂ → ℂ} {ζ₀ z : ℂ}
+    {ε C_pt X Y : ℝ} (hpt : LocalL2PointBound φ C_pt) (hC : 0 < C_pt) (hε : 0 < ε)
+    (hY : 0 ≤ Y) (hYX : Y ≤ X) (hφ : Continuous φ) (hH_diff : Differentiable ℂ H)
+    (hH_ae : ∀ᵐ w ∂volume, H w = G w - u w)
+    (hH_norm : fockNorm φ 2 H ≤ ENNReal.ofReal (X * Real.exp (φ ζ₀)))
+    (hG_supp : ∀ w ∉ ball ζ₀ (1 / 2), G w = 0) (hu_meas : AEStronglyMeasurable u volume)
+    (hu_decay : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε * dist w ζ₀)) ≤
+      ENNReal.ofReal (Y ^ 2 * Real.exp (2 * φ ζ₀))) :
+    ‖H z‖ ≤ C_pt * Real.exp (2 * ε) * X * Real.exp (φ z + φ ζ₀ - ε * dist z ζ₀) := by
+  have hX : 0 ≤ X := hY.trans hYX
+  have hexp_z : ‖H z‖ = (‖H z‖ * Real.exp (-φ z)) * Real.exp (φ z) := by
+    rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
+  by_cases hdist : dist z ζ₀ < 2
+  · have h3 : ‖H z‖ * Real.exp (-φ z) ≤ C_pt * (X * Real.exp (φ ζ₀)) :=
+      norm_mul_exp_le_of_eLpNorm_le hpt hC.le (by positivity) hH_diff.differentiableOn
+        (G := fun w ↦ H w * (Real.exp (-φ w) : ℂ)) Filter.EventuallyEq.rfl
+        (by simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte] at hH_norm
+            exact (eLpNorm_mono_measure _ Measure.restrict_le_self).trans hH_norm)
+    have hexp_dist : 1 ≤ Real.exp (2 * ε) * Real.exp (-ε * dist z ζ₀) := by
+      rw [← Real.exp_add, Real.one_le_exp_iff]; nlinarith [hε.le, hdist]
+    calc ‖H z‖ = (‖H z‖ * Real.exp (-φ z)) * Real.exp (φ z) := hexp_z
+      _ ≤ (C_pt * (X * Real.exp (φ ζ₀))) * Real.exp (φ z) := by gcongr
+      _ ≤ (C_pt * (X * Real.exp (φ ζ₀))) * Real.exp (φ z) *
+            (Real.exp (2 * ε) * Real.exp (-ε * dist z ζ₀)) := by
+          nth_rw 1 [← mul_one ((C_pt * (X * Real.exp (φ ζ₀))) * Real.exp (φ z))]; gcongr
+      _ = _ := by simp only [neg_mul, sub_eq_add_neg, Real.exp_add]; ring
+  · rw [not_lt] at hdist
+    have hae_ball : (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) =ᵐ[volume.restrict (ball z 1)]
+        fun w ↦ (fun w ↦ -u w) w * (Real.exp (-φ w) : ℂ) := by
+      filter_upwards [ae_restrict_of_ae hH_ae, ae_restrict_mem measurableSet_ball] with w hw hwb
+      rw [hw, hG_supp w (fun hb ↦ by
+        have := dist_triangle z w ζ₀; rw [mem_ball] at hwb hb; rw [dist_comm z w] at this
+        linarith), zero_sub]
+    have hdecay' : ∫⁻ w, ENNReal.ofReal (‖-u w‖ ^ 2 *
+        Real.exp (-2 * φ w + 2 * ε * dist w ζ₀)) ≤
+          ENNReal.ofReal (Y ^ 2 * Real.exp (2 * φ ζ₀)) := by
+      simpa only [norm_neg] using hu_decay
+    have h3 := norm_mul_exp_neg_le_of_far_decay hpt hC.le hε.le (by positivity) hφ hu_meas.neg
+      hdecay'
+      hH_diff.differentiableOn hae_ball
+    have hsq : Real.sqrt (Y ^ 2 * Real.exp (2 * φ ζ₀)) = Y * Real.exp (φ ζ₀) := by
+      rw [Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hY, sqrt_exp_two]
+    rw [hsq] at h3
+    calc ‖H z‖ = (‖H z‖ * Real.exp (-φ z)) * Real.exp (φ z) := hexp_z
+      _ ≤ (C_pt * (Real.exp (ε - ε * dist z ζ₀) * (Y * Real.exp (φ ζ₀)))) * Real.exp (φ z) := by
+          gcongr
+      _ ≤ (C_pt * (Real.exp (2 * ε - ε * dist z ζ₀) * (X * Real.exp (φ ζ₀)))) *
+            Real.exp (φ z) := by
+          have : Real.exp (ε - ε * dist z ζ₀) ≤ Real.exp (2 * ε - ε * dist z ζ₀) :=
+            Real.exp_le_exp.mpr (by linarith)
+          gcongr
+      _ = _ := by
+          rw [show 2 * ε - ε * dist z ζ₀ = 2 * ε + (-ε * dist z ζ₀) by ring,
+            show φ z + φ ζ₀ - ε * dist z ζ₀ = φ z + φ ζ₀ + (-ε * dist z ζ₀) by ring,
+            Real.exp_add, Real.exp_add, Real.exp_add]
+          ring
+
 private lemma theoremB_contDiff (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
     ∃ C ε : ℝ, 0 < C ∧ 0 < ε ∧ ∀ (φ : ℂ → ℝ), ContDiff ℝ 2 φ →
       (∀ z, m ≤ paperLap φ z ∧ paperLap φ z ≤ M) →
@@ -422,14 +700,12 @@ private lemma theoremB_contDiff (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
         ∀ z ζ : ℂ, ‖K z ζ‖ ≤ C * Real.exp (φ z + φ ζ - ε * dist z ζ) := by
   obtain ⟨C_DB, ε, hC_DB, hε, hDB⟩ := delin_berndtsson_decay_aux m M 1 hm hmM one_pos
   obtain ⟨C_pt, hC_pt, hpt⟩ := exists_local_pointwise_bound M 1 (hm.trans_le hmM) one_pos le_rfl
-  obtain ⟨hpk_cd, hpk_nn, hpk_supp, _, B₀, B₁, hB₀, _, hB₀_le, hB₁_le⟩ := peakKernel_props
+  obtain ⟨-, -, -, -, B₀, B₁, hB₀, -, hB₀_le, hB₁_le⟩ := peakKernel_props
   set A₁ : ℝ := Real.pi * B₀ ^ 2 * Real.exp (384 * M)
   set A₂ : ℝ := Real.pi * (B₁ + B₀ * (96 * M)) ^ 2 * Real.exp (384 * M)
-  set C_B : ℝ := C_pt * Real.exp (2 * ε) * (Real.sqrt A₁ + Real.sqrt (C_DB * A₂))
+  set X : ℝ := Real.sqrt A₁ + Real.sqrt (C_DB * A₂)
   have hA₁ : 0 < A₁ := by positivity
-  have hC_B : 0 < C_B := mul_pos (mul_pos hC_pt (Real.exp_pos _))
-    (add_pos_of_pos_of_nonneg (Real.sqrt_pos.mpr hA₁) (Real.sqrt_nonneg _))
-  refine ⟨C_B, ε, hC_B, hε, fun φ hφ hφ_lap ↦ ?_⟩
+  refine ⟨C_pt * Real.exp (2 * ε) * X, ε, by positivity, hε, fun φ hφ hφ_lap ↦ ?_⟩
   have hbw := isBoundedLapWeight_of_contDiff hφ hm hmM hφ_lap
   obtain ⟨K, hK⟩ := exists_isBergmanKernel hbw
   refine ⟨K, hK, fun z ζ₀ ↦ ?_⟩
@@ -439,105 +715,22 @@ private lemma theoremB_contDiff (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
     (R := 2) (R' := 3) (M := M) (by norm_num) (by norm_num) hφ.contDiffOn hM_lap
   have hh_val' : ∀ w ∈ ball ζ₀ 2, |φ w - φ ζ₀ - (h w).re| ≤ 192 * M := fun w hw ↦ by
     simpa only [show (32 : ℝ) * M * 2 * 3 = 192 * M by ring] using hh_val w hw
-  have hh_grad' : ∀ w ∈ ball ζ₀ 2, ‖fderiv ℝ (fun u ↦ φ u - (h u).re) w‖ ≤ 48 * M := fun w hw ↦ by
-    simpa only [show (16 : ℝ) * M * 3 = 48 * M by ring] using hh_grad w hw
-  let G : ℂ → ℂ := fun w ↦
-    (peakKernel (w - ζ₀) : ℂ) * Complex.exp (2 * (φ w : ℂ) - conj (h w))
-  have hG_supp : ∀ w ∉ ball ζ₀ (1 / 2), G w = 0 := fun w hw ↦ by
-    simp [G, hpk_supp (w - ζ₀) (by simpa [mem_ball, dist_eq_norm] using hw)]
-  have hG_tsupp : tsupport G ⊆ closedBall ζ₀ (1 / 2) :=
-    closure_minimal (fun w hw ↦ by_contra fun hmem ↦
-      hw (hG_supp w (fun hb ↦ hmem (ball_subset_closedBall hb)))) isClosed_closedBall
-  have hG_cd : ContDiff ℝ 2 G := by
-    have h1 : ContDiffOn ℝ 2 (fun w ↦ (peakKernel (w - ζ₀) : ℂ)) (ball ζ₀ 2) :=
-      ((Complex.ofRealCLM.contDiff.comp (hpk_cd.comp (contDiff_id.sub contDiff_const))).of_le
-        (by norm_num)).contDiffOn
-    have hhh : ContDiffOn ℝ 2 h (ball ζ₀ 2) := (hh.contDiffOn isOpen_ball).restrict_scalars ℝ
-    have hcφ : ContDiffOn ℝ 2 (fun w ↦ 2 * (φ w : ℂ)) (ball ζ₀ 2) :=
-      (contDiff_const.mul (Complex.ofRealCLM.contDiff.comp hφ)).contDiffOn
-    exact BOC.contDiff_of_contDiffOn_of_tsupport_subset isOpen_ball
-      (h1.mul (hcφ.sub (Complex.conjCLE.contDiff.comp_contDiffOn hhh)).cexp)
-      (hG_tsupp.trans (closedBall_subset_ball (by norm_num)))
-  have hg_cd : ContDiff ℝ 1 (dbar G) := by
-    rw [show dbar G = BOC.dbar G from rfl]; exact BOC.contDiff_dbar hG_cd
-  have hg_supp : ∀ w ∉ ball ζ₀ 1, dbar G w = 0 := fun w hw ↦
-    BOC.dbar_eq_zero_of_notMem_tsupport fun ht ↦
-      hw (closedBall_subset_ball (by norm_num) (hG_tsupp ht))
-  have hexp_sq : ∀ w ∈ ball ζ₀ 1,
-      Real.exp (2 * φ w - (h w).re) ^ 2 * Real.exp (-2 * φ w) ≤
-        Real.exp (384 * M) * Real.exp (2 * φ ζ₀) := fun w hw ↦ by
-    have hval := (abs_le.mp (hh_val' w (ball_subset_ball (by norm_num) hw))).2
-    rw [sq, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
-    exact Real.exp_le_exp.mpr (by linarith)
-  have hnorm_exp : ∀ w : ℂ, ‖Complex.exp (2 * (φ w : ℂ) - conj (h w))‖ =
-      Real.exp (2 * φ w - (h w).re) := fun w ↦ by
-    rw [Complex.norm_exp, sub_re, mul_re, re_ofNat, ofReal_re, im_ofNat, ofReal_im,
-      mul_zero, sub_zero, conj_re]
-  have hG_int : ∫⁻ w, ENNReal.ofReal (‖G w‖ ^ 2 * Real.exp (-2 * φ w)) ≤
-      ENNReal.ofReal (A₁ * Real.exp (2 * φ ζ₀)) := by
-    refine (lintegral_ball_sq_mul_exp_le (M := M) (B := B₀)
-        (fun w hw ↦ hG_supp w (fun hb ↦ hw (ball_subset_ball (by norm_num) hb)))
-        fun w hw ↦ ?_).trans_eq (congrArg ENNReal.ofReal (by simp only [A₁]))
-    rw [show ‖G w‖ = ‖(peakKernel (w - ζ₀) : ℂ)‖ *
-        ‖Complex.exp (2 * (φ w : ℂ) - conj (h w))‖ from norm_mul _ _, hnorm_exp, mul_pow,
-      mul_assoc, Complex.norm_real, Real.norm_of_nonneg (hpk_nn _)]
-    have hp2 := pow_le_pow_left₀ (hpk_nn _) (hB₀_le (w - ζ₀)) 2
-    calc peakKernel (w - ζ₀) ^ 2 * (Real.exp (2 * φ w - (h w).re) ^ 2 * Real.exp (-2 * φ w))
-        ≤ B₀ ^ 2 * (Real.exp (384 * M) * Real.exp (2 * φ ζ₀)) :=
-          mul_le_mul hp2 (hexp_sq w hw) (by positivity) (by positivity)
-      _ = B₀ ^ 2 * Real.exp (384 * M) * Real.exp (2 * φ ζ₀) := by ring
-  have hg_int : ∫⁻ w, ENNReal.ofReal (‖dbar G w‖ ^ 2 * Real.exp (-2 * φ w)) ≤
-      ENNReal.ofReal (A₂ * Real.exp (2 * φ ζ₀)) := by
-    refine (lintegral_ball_sq_mul_exp_le (M := M) (B := B₁ + B₀ * (96 * M)) hg_supp
-        fun w hw ↦ ?_).trans_eq (congrArg ENNReal.ofReal (by simp only [A₂]))
-    have hw2 : w ∈ ball ζ₀ 2 := ball_subset_ball (by norm_num) hw
-    have hpkR : DifferentiableAt ℝ (fun u ↦ (peakKernel (u - ζ₀) : ℂ)) w :=
-      ((Complex.ofRealCLM.contDiff.comp (hpk_cd.comp
-        (contDiff_id.sub contDiff_const))).differentiable (by simp)) w
-    have hhR : DifferentiableAt ℝ h w :=
-      (hh.differentiableAt (isOpen_ball.mem_nhds hw2)).restrictScalars ℝ
-    have hφR : DifferentiableAt ℝ φ w := (hφ.differentiable (by simp)) w
-    have hexp_argR : DifferentiableAt ℝ (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w :=
-      ((ofRealCLM.differentiableAt.comp w hφR).const_mul 2).sub (BOC.differentiableAt_conj hhR)
-    have hdbar_G : dbar G w = (dbar (BOC.cplx peakKernel) (w - ζ₀) +
-        (peakKernel (w - ζ₀) : ℂ) * dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w) *
-        Complex.exp (2 * (φ w : ℂ) - conj (h w)) := by
-      rw [dbar_eq_boc_dbar, show G = fun u ↦ (peakKernel (u - ζ₀) : ℂ) *
-          Complex.exp (2 * (φ u : ℂ) - conj (h u)) from rfl,
-        BOC.dbar_mul hpkR hexp_argR.cexp, BOC.dbar_cexp hexp_argR, ← dbar_eq_boc_dbar,
-        ← dbar_eq_boc_dbar, show dbar (fun u ↦ (peakKernel (u - ζ₀) : ℂ)) w =
-          BOC.dbar (fun u ↦ BOC.cplx peakKernel (u - ζ₀)) w from rfl,
-        BOC.dbar_comp_sub (BOC.cplx peakKernel) ζ₀ w,
-        show BOC.dbar (BOC.cplx peakKernel) (w - ζ₀) =
-          dbar (BOC.cplx peakKernel) (w - ζ₀) from rfl]
-      ring
-    have hdbar_arg : ‖dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w‖ ≤ 96 * M := by
-      rw [dbar_two_cplx_sub_conj_holo isOpen_ball hw2 hφR hh, norm_mul,
-        show ‖(2 : ℂ)‖ = 2 by norm_num]
-      calc 2 * ‖dbar (BOC.cplx (fun u ↦ φ u - (h u).re)) w‖
-          ≤ 2 * ‖fderiv ℝ (fun u ↦ φ u - (h u).re) w‖ := by gcongr; exact dbar_cplx_norm_le
-        _ ≤ 2 * (48 * M) := by gcongr; exact hh_grad' w hw2
-        _ = 96 * M := by ring
-    have hfac_norm : ‖dbar (BOC.cplx peakKernel) (w - ζ₀) +
-        (peakKernel (w - ζ₀) : ℂ) * dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w‖ ≤
-        B₁ + B₀ * (96 * M) := by
-      refine (norm_add_le _ _).trans (add_le_add (hB₁_le _) ?_)
-      rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (hpk_nn _)]
-      exact mul_le_mul (hB₀_le _) hdbar_arg (norm_nonneg _) hB₀.le
-    rw [hdbar_G, norm_mul, hnorm_exp, mul_pow, mul_assoc]
-    have hpow2 := pow_le_pow_left₀ (norm_nonneg _) hfac_norm 2
-    calc ‖dbar (BOC.cplx peakKernel) (w - ζ₀) +
-            (peakKernel (w - ζ₀) : ℂ) * dbar (fun u ↦ 2 * (φ u : ℂ) - conj (h u)) w‖ ^ 2 *
-            (Real.exp (2 * φ w - (h w).re) ^ 2 * Real.exp (-2 * φ w))
-        ≤ (B₁ + B₀ * (96 * M)) ^ 2 * (Real.exp (384 * M) * Real.exp (2 * φ ζ₀)) :=
-          mul_le_mul hpow2 (hexp_sq w hw) (by positivity) (by positivity)
-      _ = (B₁ + B₀ * (96 * M)) ^ 2 * Real.exp (384 * M) * Real.exp (2 * φ ζ₀) := by ring
-  obtain ⟨u, hu_sol, hu_orth, hu_decay⟩ := hDB φ hφ hφ_lap ζ₀ (dbar G)
-    hg_cd.continuous.aestronglyMeasurable hg_supp (hg_int.trans_lt ENNReal.ofReal_lt_top)
+  have hh_grad' : ∀ w ∈ ball ζ₀ 2, ‖fderiv ℝ (fun u ↦ φ u - (h u).re) w‖ ≤ 48 * M :=
+    fun w hw ↦ by simpa only [show (16 : ℝ) * M * 3 = 48 * M by ring] using hh_grad w hw
+  have hG_cd := contDiff_peakG hφ hh
+  have hg_cd : ContDiff ℝ 1 (dbar (peakG φ h ζ₀)) := by
+    rw [show dbar (peakG φ h ζ₀) = BOC.dbar (peakG φ h ζ₀) from rfl]
+    exact BOC.contDiff_dbar (hG_cd.of_le (by norm_num))
+  have hG_int := lintegral_peakG_sq_le hB₀_le hh_val'
+  have hg_int := lintegral_dbar_peakG_sq_le hφ hh hB₀.le hB₀_le hB₁_le hh_val' hh_grad'
+  obtain ⟨u, hu_sol, hu_orth, hu_decay⟩ := hDB φ hφ hφ_lap ζ₀ (dbar (peakG φ h ζ₀))
+    hg_cd.continuous.aestronglyMeasurable (fun w hw ↦ dbar_peakG_eq_zero hw)
+    (hg_int.trans_lt ENNReal.ofReal_lt_top)
   have hu_decay' : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε * dist w ζ₀)) ≤
       ENNReal.ofReal (C_DB * A₂ * Real.exp (2 * φ ζ₀)) := by
     refine hu_decay.trans ?_
-    calc ENNReal.ofReal C_DB * ∫⁻ w, ENNReal.ofReal (‖dbar G w‖ ^ 2 * Real.exp (-2 * φ w))
+    calc ENNReal.ofReal C_DB * ∫⁻ w, ENNReal.ofReal (‖dbar (peakG φ h ζ₀) w‖ ^ 2 *
+          Real.exp (-2 * φ w))
         ≤ ENNReal.ofReal C_DB * ENNReal.ofReal (A₂ * Real.exp (2 * φ ζ₀)) := by gcongr
       _ = ENNReal.ofReal (C_DB * A₂ * Real.exp (2 * φ ζ₀)) := by
           rw [← ENNReal.ofReal_mul hC_DB.le]; congr 1; ring
@@ -547,209 +740,178 @@ private lemma theoremB_contDiff (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
     have hexp : Real.exp (-2 * φ w) ≤ Real.exp (-2 * φ w + 2 * ε * dist w ζ₀) :=
       Real.exp_le_exp.mpr (by linarith [mul_nonneg hε.le (dist_nonneg : 0 ≤ dist w ζ₀)])
     gcongr
-  have hG_sol : IsWeakDbarSol univ G (dbar G) :=
-    (isWeakDbarSol_iff_boc _ _ _).mpr
-      (BOC.isWeakDbarSol_of_contDiffOn isOpen_univ (hG_cd.of_le (by norm_num)).contDiffOn)
-  have hGu_sol : BOC.IsWeakDbarSol univ (G - u) 0 := by
-    simpa only [sub_self] using BOC.IsWeakDbarSol.sub
-      ((isWeakDbarSol_iff_boc _ _ _).mp hG_sol) ((isWeakDbarSol_iff_boc _ _ _).mp hu_sol)
-  obtain ⟨H, hH_diff, hH_ae⟩ := BOC.IsWeakDbarSol.exists_holomorphic isOpen_univ hGu_sol
-  rw [Measure.restrict_univ] at hH_ae
-  have hH_diff' : Differentiable ℂ H := differentiableOn_univ.mp hH_diff
   have hu_meas : AEStronglyMeasurable u volume :=
     hu_sol.1.aestronglyMeasurable.mono_measure (by rw [Measure.restrict_univ])
-  have hu_lp := (memLp_two_mul_exp_iff hφ.continuous hu_meas).mpr
-    (hu_int.trans_lt ENNReal.ofReal_lt_top)
-  have hH_lp_hae : (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) =ᵐ[volume]
-      (fun w ↦ G w * (Real.exp (-φ w) : ℂ)) - (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) := by
-    filter_upwards [hH_ae] with w hw; simp only [Pi.sub_apply] at hw ⊢; rw [← hw]; ring
-  have hG_norm : eLpNorm (fun w ↦ G w * (Real.exp (-φ w) : ℂ)) 2 volume ≤
-      ENNReal.ofReal (Real.sqrt A₁ * Real.exp (φ ζ₀)) := by
-    refine (eLpNorm_two_le_sqrt_of_lintegral hφ.continuous hG_cd.continuous.aestronglyMeasurable
-      (by positivity) hG_int).trans_eq (congrArg ENNReal.ofReal ?_)
-    rw [Real.sqrt_mul hA₁.le, sqrt_exp_two]
-  have hu_norm : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 volume ≤
-      ENNReal.ofReal (Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀)) := by
-    refine (eLpNorm_two_le_sqrt_of_lintegral hφ.continuous hu_meas (by positivity)
-      hu_int).trans_eq (congrArg ENNReal.ofReal ?_)
-    rw [Real.sqrt_mul (by positivity), sqrt_exp_two]
-  have hH_norm : fockNorm φ 2 H ≤
-      ENNReal.ofReal ((Real.sqrt A₁ + Real.sqrt (C_DB * A₂)) * Real.exp (φ ζ₀)) := by
-    simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-    rw [eLpNorm_congr_ae hH_lp_hae]
-    calc eLpNorm ((fun w ↦ G w * (Real.exp (-φ w) : ℂ)) -
-            (fun w ↦ u w * (Real.exp (-φ w) : ℂ))) 2 volume
-        ≤ eLpNorm (fun w ↦ G w * (Real.exp (-φ w) : ℂ)) 2 volume +
-            eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 volume := eLpNorm_sub_le one_le_two
-      _ ≤ ENNReal.ofReal (Real.sqrt A₁ * Real.exp (φ ζ₀)) +
-            ENNReal.ofReal (Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀)) := add_le_add hG_norm hu_norm
-      _ = ENNReal.ofReal ((Real.sqrt A₁ + Real.sqrt (C_DB * A₂)) * Real.exp (φ ζ₀)) := by
-          rw [← ENNReal.ofReal_add (by positivity) (by positivity)]; congr 1; ring
-  have hH_mem : MemFock φ 2 H := ⟨hH_diff', hH_norm.trans_lt ENNReal.ofReal_lt_top⟩
-  have hH_rep : ∀ f : ℂ → ℂ, MemFock φ 2 f →
-      ∫ w, f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ) = f ζ₀ := fun f hf ↦ by
-    have hf_lp := fockRep_memLp hφ.continuous hf
-    have hi_G : Integrable (fun w ↦ f w * conj (G w) * (Real.exp (-2 * φ w) : ℂ)) :=
-      ((hf.1.continuous.mul (Complex.conjCLE.continuous.comp hG_cd.continuous)).mul
-        (Complex.continuous_ofReal.comp
-          (hφ.continuous.const_mul (-2)).rexp)).integrable_of_hasCompactSupport
-        (((HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall ζ₀ (1 / 2))
-          fun w hw ↦ hG_tsupp (subset_tsupport G hw)).comp_left
-          Complex.conjCLE.map_zero).mul_left.mul_right)
-    have hi_u : Integrable (fun w ↦ f w * conj (u w) * (Real.exp (-2 * φ w) : ℂ)) := by
-      have hu_conj_lp : MemLp (fun w ↦ conj (u w) * (Real.exp (-φ w) : ℂ)) 2 volume := by
-        have h1 : AEStronglyMeasurable (fun w ↦ conj (u w) * (Real.exp (-φ w) : ℂ)) volume :=
-          (Complex.conjCLE.continuous.comp_aestronglyMeasurable hu_meas).mul
-            (Complex.continuous_ofReal.comp hφ.continuous.neg.rexp).aestronglyMeasurable
-        exact (eLpNorm_mono h1 fun w ↦ by simp).trans_lt hu_lp
-      exact (hf_lp.integrable_mul hu_conj_lp).congr (.of_forall fun w ↦ by
-        dsimp only [Pi.mul_apply]
-        rw [show f w * (Real.exp (-φ w) : ℂ) * (conj (u w) * (Real.exp (-φ w) : ℂ)) =
-            f w * conj (u w) * ((Real.exp (-φ w) * Real.exp (-φ w) : ℝ) : ℂ) by push_cast; ring,
-          ← Real.exp_add]
-        congr 3; ring)
-    have hconj_H : (fun w ↦ f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ)) =ᵐ[volume]
-        (fun w ↦ f w * conj (G w) * (Real.exp (-2 * φ w) : ℂ) -
-          f w * conj (u w) * (Real.exp (-2 * φ w) : ℂ)) := by
-      filter_upwards [hH_ae] with w hw; simp only [Pi.sub_apply] at hw; rw [← hw, map_sub]; ring
-    have hu_orth' : ∫ w, f w * conj (u w) * (Real.exp (-2 * φ w) : ℂ) = 0 := by
-      have h0 := congrArg conj (hu_orth f hf)
-      rw [← integral_conj] at h0
-      simp only [map_zero, map_mul, conj_conj, Complex.conj_ofReal] at h0
-      rw [← h0]; exact integral_congr_ae (.of_forall fun w ↦ by ring)
-    have hG_rep : ∫ w, f w * conj (G w) * (Real.exp (-2 * φ w) : ℂ) = f ζ₀ := by
-      have heq : (fun w ↦ f w * conj (G w) * (Real.exp (-2 * φ w) : ℂ)) =
-          fun w ↦ (peakKernel (w - ζ₀) : ℂ) * (f w * Complex.exp (-h w)) := by
-        ext w
-        simp only [G, map_mul, Complex.conj_ofReal, map_sub, conj_conj, ← Complex.exp_conj,
-          map_ofNat]
-        have hex : Complex.exp (2 * (φ w : ℂ) - h w) * (Real.exp (-2 * φ w) : ℂ) =
-            Complex.exp (-h w) := by
-          rw [Complex.ofReal_exp, ← Complex.exp_add]; congr 1; push_cast; ring
-        calc f w * ((peakKernel (w - ζ₀) : ℂ) * Complex.exp (2 * (φ w : ℂ) - h w)) *
-              (Real.exp (-2 * φ w) : ℂ)
-            = (peakKernel (w - ζ₀) : ℂ) * (f w *
-                (Complex.exp (2 * (φ w : ℂ) - h w) * (Real.exp (-2 * φ w) : ℂ))) := by ring
-          _ = (peakKernel (w - ζ₀) : ℂ) * (f w * Complex.exp (-h w)) := by rw [hex]
-      rw [heq]; exact local_reproducing_integral hf.1 hh hh₀
-    rw [integral_congr_ae hconj_H, integral_sub hi_G hi_u, hG_rep, hu_orth', sub_zero]
+  obtain ⟨H, hH_diff, hH_ae, hH_norm'⟩ := exists_corrected_peak hφ.continuous hG_cd
+    (a := A₁ * Real.exp (2 * φ ζ₀)) (b := C_DB * A₂ * Real.exp (2 * φ ζ₀)) (by positivity)
+    (by positivity) hu_sol hG_int hu_int
+  have hH_norm : fockNorm φ 2 H ≤ ENNReal.ofReal (X * Real.exp (φ ζ₀)) := by
+    have e1 : Real.sqrt (A₁ * Real.exp (2 * φ ζ₀)) = Real.sqrt A₁ * Real.exp (φ ζ₀) := by
+      rw [Real.sqrt_mul hA₁.le, sqrt_exp_two]
+    have e2 : Real.sqrt (C_DB * A₂ * Real.exp (2 * φ ζ₀)) =
+        Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀) := by
+      rw [Real.sqrt_mul (by positivity), sqrt_exp_two]
+    refine hH_norm'.trans_eq (congrArg ENNReal.ofReal ?_)
+    rw [e1, e2]; simp only [X]; ring
+  have hH_mem : MemFock φ 2 H := ⟨hH_diff, hH_norm.trans_lt ENNReal.ofReal_lt_top⟩
   have hH_eq_K : H = fun w ↦ K w ζ₀ := by
     refine memFock_eq_of_rep_eq hφ.continuous hH_mem (hK.1 ζ₀) fun f hf ↦ ?_
-    rw [hH_rep f hf, hK.2.2 f hf ζ₀]
+    rw [reproducing_corrected_peak hφ.continuous hG_cd.continuous
+      (tsupport_peakG_subset φ h ζ₀) hu_meas hu_int hH_ae hu_orth
+      (fun f hf ↦ peakG_reproducing hh hh₀ hf) hf, hK.2.2 f hf ζ₀]
     refine integral_congr_ae (.of_forall fun w ↦ ?_)
     dsimp only; rw [hK.2.1 ζ₀ w]; ring
   rw [← congrFun hH_eq_K z]
-  by_cases hdist : dist z ζ₀ < 2
-  · have h1 := hpt φ _ m hbw 2 one_le_two ENNReal.ofNat_ne_top z H hH_diff'.differentiableOn
-    have h2 : eLpNorm (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) 2 (volume.restrict (ball z 1)) ≤
-        fockNorm φ 2 H := by
-      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-      exact eLpNorm_mono_measure _ Measure.restrict_le_self
-    have h3 : ENNReal.ofReal (‖H z‖ * Real.exp (-φ z)) ≤
-        ENNReal.ofReal (C_pt * (Real.sqrt A₁ + Real.sqrt (C_DB * A₂)) * Real.exp (φ ζ₀)) := by
-      calc ENNReal.ofReal (‖H z‖ * Real.exp (-φ z))
-          ≤ ENNReal.ofReal C_pt * fockNorm φ 2 H := h1.trans (mul_le_mul_of_nonneg_left h2 bot_le)
-        _ ≤ ENNReal.ofReal C_pt *
-              ENNReal.ofReal ((Real.sqrt A₁ + Real.sqrt (C_DB * A₂)) * Real.exp (φ ζ₀)) :=
-            mul_le_mul_of_nonneg_left hH_norm bot_le
-        _ = ENNReal.ofReal (C_pt * (Real.sqrt A₁ + Real.sqrt (C_DB * A₂)) * Real.exp (φ ζ₀)) := by
-            rw [← ENNReal.ofReal_mul hC_pt.le]; congr 1; ring
-    rw [ENNReal.ofReal_le_ofReal_iff (by positivity)] at h3
-    have hexp_dist : 1 ≤ Real.exp (2 * ε) * Real.exp (-ε * dist z ζ₀) := by
-      rw [← Real.exp_add, Real.one_le_exp_iff]; nlinarith [hε.le, hdist]
-    calc ‖H z‖ = (‖H z‖ * Real.exp (-φ z)) * Real.exp (φ z) := by
-          rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
-      _ ≤ (C_pt * (Real.sqrt A₁ + Real.sqrt (C_DB * A₂)) * Real.exp (φ ζ₀)) * Real.exp (φ z) := by
-          gcongr
-      _ ≤ (C_pt * (Real.sqrt A₁ + Real.sqrt (C_DB * A₂)) * Real.exp (φ ζ₀)) * Real.exp (φ z) *
-            (Real.exp (2 * ε) * Real.exp (-ε * dist z ζ₀)) := by
-          nth_rw 1 [← mul_one (_ * Real.exp (φ z))]; gcongr
-      _ = C_B * Real.exp (φ z + φ ζ₀ - ε * dist z ζ₀) := by
-          simp only [C_B, sub_eq_add_neg, neg_mul, Real.exp_add]; ring
-  · rw [not_lt] at hdist
-    have hdisj : ∀ w ∈ ball z 1, G w = 0 := fun w hw ↦
-      hG_supp w (by rw [mem_ball] at hw ⊢; linarith [dist_triangle z w ζ₀, dist_comm z w])
-    have hae_ball : (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) =ᵐ[volume.restrict (ball z 1)]
-        fun w ↦ -u w * (Real.exp (-φ w) : ℂ) := by
-      filter_upwards [ae_restrict_of_ae hH_ae, ae_restrict_mem measurableSet_ball] with w hw hwb
-      simp only [Pi.sub_apply, hdisj w hwb, zero_sub] at hw; rw [← hw]
-    have hm_H : AEStronglyMeasurable (fun w ↦ H w * (Real.exp (-φ w) : ℂ))
-        (volume.restrict (ball z 1)) :=
-      (hH_diff'.continuous.mul
-        (Complex.continuous_ofReal.comp hφ.continuous.neg.rexp)).aestronglyMeasurable
-    have hsq_le : ∫⁻ w in ball z 1, ‖H w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ) ≤
-        ENNReal.ofReal (Real.exp (2 * ε - 2 * ε * dist z ζ₀) *
-          (C_DB * A₂ * Real.exp (2 * φ ζ₀))) := by
-      have hcongr : ∫⁻ w in ball z 1, ‖H w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ) =
-          ∫⁻ w in ball z 1, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w)) := by
-        refine lintegral_congr_ae ?_; filter_upwards [hae_ball] with w hw
-        rw [show ‖H w * (Real.exp (-φ w) : ℂ)‖ₑ = ‖-u w * (Real.exp (-φ w) : ℂ)‖ₑ by rw [hw]]
-        simpa using eNorm_mul_exp_sq (u := fun x ↦ -u x) (φ := φ) w
-      rw [hcongr]
-      calc ∫⁻ w in ball z 1, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w))
-          ≤ ∫⁻ w in ball z 1, ENNReal.ofReal (Real.exp (2 * ε - 2 * ε * dist z ζ₀)) *
-              ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε * dist w ζ₀)) := by
-            refine setLIntegral_mono' measurableSet_ball fun w hw ↦ ?_
-            rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]
-            refine ENNReal.ofReal_le_ofReal ?_
-            rw [mem_ball] at hw
-            have hdist_w : dist z ζ₀ - 1 ≤ dist w ζ₀ := by
-              linarith [dist_triangle z w ζ₀, dist_comm z w]
-            have hexp : Real.exp (-2 * φ w) ≤ Real.exp (2 * ε - 2 * ε * dist z ζ₀) *
-                Real.exp (-2 * φ w + 2 * ε * dist w ζ₀) := by
-              rw [← Real.exp_add]; exact Real.exp_le_exp.mpr (by nlinarith [hε.le])
-            calc ‖u w‖ ^ 2 * Real.exp (-2 * φ w)
-                ≤ ‖u w‖ ^ 2 * (Real.exp (2 * ε - 2 * ε * dist z ζ₀) *
-                    Real.exp (-2 * φ w + 2 * ε * dist w ζ₀)) := by gcongr
-              _ = _ := by ring
-        _ = ENNReal.ofReal (Real.exp (2 * ε - 2 * ε * dist z ζ₀)) *
-              ∫⁻ w in ball z 1,
-                ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε * dist w ζ₀)) :=
-            lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-        _ ≤ ENNReal.ofReal (Real.exp (2 * ε - 2 * ε * dist z ζ₀) *
-              (C_DB * A₂ * Real.exp (2 * φ ζ₀))) := by
-            rw [ENNReal.ofReal_mul (Real.exp_pos _).le]
-            gcongr; exact (lintegral_mono_set (subset_univ _)).trans
-              ((setLIntegral_univ _).le.trans hu_decay')
-    have hnorm_le : eLpNorm (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) 2
-        (volume.restrict (ball z 1)) ≤ ENNReal.ofReal
-          (Real.exp (ε - ε * dist z ζ₀) * Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀)) := by
-      refine (l2_norm_le_sqrt_of_sq_le hm_H (by positivity) hsq_le).trans_eq
-        (congrArg ENNReal.ofReal ?_)
-      have hsq1 : Real.sqrt (Real.exp (2 * ε - 2 * ε * dist z ζ₀)) =
-          Real.exp (ε - ε * dist z ζ₀) := by
-        rw [show 2 * ε - 2 * ε * dist z ζ₀ = (ε - ε * dist z ζ₀) + (ε - ε * dist z ζ₀) by ring,
-          Real.exp_add, Real.sqrt_mul_self (Real.exp_pos _).le]
-      rw [Real.sqrt_mul (Real.exp_pos _).le, Real.sqrt_mul (by positivity), hsq1, sqrt_exp_two]
-      ring
-    have h3 : ENNReal.ofReal (‖H z‖ * Real.exp (-φ z)) ≤ ENNReal.ofReal
-        (C_pt * Real.exp (ε - ε * dist z ζ₀) * Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀)) := by
-      calc ENNReal.ofReal (‖H z‖ * Real.exp (-φ z))
-          ≤ ENNReal.ofReal C_pt * eLpNorm (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) 2
-              (volume.restrict (ball z 1)) :=
-            hpt φ _ m hbw 2 one_le_two ENNReal.ofNat_ne_top z H hH_diff'.differentiableOn
-        _ ≤ ENNReal.ofReal C_pt * ENNReal.ofReal
-              (Real.exp (ε - ε * dist z ζ₀) * Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀)) :=
-            mul_le_mul_of_nonneg_left hnorm_le bot_le
-        _ = ENNReal.ofReal (C_pt * Real.exp (ε - ε * dist z ζ₀) *
-              Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀)) := by
-            rw [← ENNReal.ofReal_mul hC_pt.le]; congr 1; ring
-    rw [ENNReal.ofReal_le_ofReal_iff (by positivity)] at h3
-    have hC_sub : C_pt * Real.exp ε * Real.sqrt (C_DB * A₂) ≤ C_B := by
-      simp only [C_B]
-      have h1_exp : Real.exp ε ≤ Real.exp (2 * ε) := Real.exp_le_exp.mpr (by linarith)
-      have hsqA₁ : 0 ≤ Real.sqrt A₁ := Real.sqrt_nonneg _
-      have hsqA₂ : Real.sqrt (C_DB * A₂) ≤ Real.sqrt A₁ + Real.sqrt (C_DB * A₂) := by linarith
-      exact mul_le_mul (mul_le_mul_of_nonneg_left h1_exp hC_pt.le) hsqA₂ (Real.sqrt_nonneg _)
-        (by positivity)
-    calc ‖H z‖ = (‖H z‖ * Real.exp (-φ z)) * Real.exp (φ z) := by
-          rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
-      _ ≤ (C_pt * Real.exp (ε - ε * dist z ζ₀) * Real.sqrt (C_DB * A₂) * Real.exp (φ ζ₀)) *
-            Real.exp (φ z) := by gcongr
-      _ = (C_pt * Real.exp ε * Real.sqrt (C_DB * A₂)) *
-            Real.exp (φ z + φ ζ₀ - ε * dist z ζ₀) := by
-          rw [sub_eq_add_neg, sub_eq_add_neg, Real.exp_add, Real.exp_add, Real.exp_add]; ring
-      _ ≤ C_B * Real.exp (φ z + φ ζ₀ - ε * dist z ζ₀) := by gcongr
+  exact norm_corrected_peak_le (hpt φ _ m hbw 2 one_le_two ENNReal.ofNat_ne_top) hC_pt hε
+    (Real.sqrt_nonneg _) (le_add_of_nonneg_left (Real.sqrt_nonneg _)) hφ.continuous hH_diff
+    hH_ae hH_norm (fun w hw ↦ peakG_eq_zero hw) hu_meas
+    (by rwa [Real.sq_sqrt (by positivity)])
+
+/-! ### Passing from `C²` weights to general bounded-Laplacian weights -/
+
+/-- Smooth approximations `ψ_n ↓ φ` with `m ≤ Δψ_n ≤ M`, `0 ≤ ψ_n - φ ≤ M`, converging locally
+uniformly. -/
+private lemma exists_smooth_approx_seq {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) :
+    ∃ ψ : ℕ → ℂ → ℝ, (∀ n, ContDiff ℝ (⊤ : ℕ∞) (ψ n)) ∧
+      (∀ n w, m ≤ paperLap (ψ n) w ∧ paperLap (ψ n) w ≤ M) ∧
+      (∀ n w, 0 ≤ ψ n w - φ w ∧ ψ n w - φ w ≤ M) ∧ TendstoLocallyUniformly ψ φ atTop := by
+  let δ : ℕ → ℝ := fun n ↦ 1 / ((n : ℝ) + 1)
+  have hex : ∀ n, ∃ ψ : ℂ → ℝ, ContDiff ℝ (⊤ : ℕ∞) ψ ∧
+      (∀ w, m ≤ paperLap ψ w ∧ paperLap ψ w ≤ M) ∧
+      (∀ w, 0 ≤ ψ w - φ w ∧ ψ w - φ w ≤ M * δ n ^ 2) := fun n ↦ by
+    obtain ⟨ψ, h1, h2, _, h3, _, _⟩ := exists_smooth_mollification hφ (by positivity : 0 < δ n)
+    exact ⟨ψ, h1, h2, h3⟩
+  choose ψ hψ_cd hψ_lap hψ_sub using hex
+  have hδ0 : Tendsto δ atTop (𝓝 0) :=
+    tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds)
+  have hδ_le1 : ∀ n, δ n ≤ 1 := fun n ↦
+    div_le_one_of_le₀ (by linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n]) (by positivity)
+  refine ⟨ψ, hψ_cd, hψ_lap, fun n w ↦ ⟨(hψ_sub n w).1, ?_⟩, ?_⟩
+  · have hsq : δ n ^ 2 ≤ 1 := by nlinarith [hδ_le1 n, show (0 : ℝ) ≤ δ n by positivity]
+    exact (hψ_sub n w).2.trans (mul_le_of_le_one_right (hφ.hm.trans_le hφ.hmM).le hsq)
+  · rw [tendstoLocallyUniformly_iff_forall_isCompact]
+    intro S _; rw [Metric.tendstoUniformlyOn_iff]; intro r hr
+    have hlim : Tendsto (fun n ↦ M * δ n ^ 2) atTop (𝓝 0) := by
+      simpa using tendsto_const_nhds.mul (hδ0.pow 2)
+    obtain ⟨N, hN⟩ := eventually_atTop.mp (hlim.eventually (Iio_mem_nhds hr))
+    refine eventually_atTop.mpr ⟨N, fun n hn w _ ↦ ?_⟩
+    rw [Real.dist_eq, abs_sub_comm, abs_of_nonneg (hψ_sub n w).1]
+    exact (hψ_sub n w).2.trans_lt (hN n hn)
+
+/-- Kernel bounds pass to the locally uniform limit. -/
+private lemma norm_le_of_tendsto_kernel_bd {φ : ℂ → ℝ} {ψ : ℕ → ℂ → ℝ}
+    {Kn : ℕ → ℂ → ℂ → ℂ} {σ : ℕ → ℕ} {H : ℂ → ℂ} {ζ : ℂ} {C_B ε : ℝ}
+    (hψ_unif : TendstoLocallyUniformly ψ φ atTop) (hσ_mono : StrictMono σ)
+    (hH_loc : TendstoLocallyUniformly (fun j z ↦ Kn (σ j) z ζ) H atTop)
+    (hKn_bd : ∀ n z w, ‖Kn n z w‖ ≤ C_B * Real.exp (ψ n z + ψ n w - ε * dist z w)) (z : ℂ) :
+    ‖H z‖ ≤ C_B * Real.exp (φ z + φ ζ - ε * dist z ζ) := by
+  have h_lhs : Tendsto (fun j ↦ ‖Kn (σ j) z ζ‖) atTop (𝓝 ‖H z‖) :=
+    (hH_loc.tendstoLocallyUniformlyOn.tendsto_at (mem_univ z)).norm
+  have h_rhs : Tendsto (fun j ↦ C_B * Real.exp (ψ (σ j) z + ψ (σ j) ζ - ε * dist z ζ))
+      atTop (𝓝 (C_B * Real.exp (φ z + φ ζ - ε * dist z ζ))) := by
+    have hz := (hψ_unif.tendstoLocallyUniformlyOn.tendsto_at (mem_univ z)).comp
+      hσ_mono.tendsto_atTop
+    have hζ := (hψ_unif.tendstoLocallyUniformlyOn.tendsto_at (mem_univ ζ)).comp
+      hσ_mono.tendsto_atTop
+    exact tendsto_const_nhds.mul ((hz.add hζ).sub_const _).rexp
+  exact le_of_tendsto_of_tendsto h_lhs h_rhs (Eventually.of_forall fun j ↦ hKn_bd (σ j) z ζ)
+
+/-- An entire function with Gaussian-type decay `|H(w)| ≤ C e^{φ(w) + φ(ζ) - ε|w - ζ|}` lies in
+`𝓕²_φ`. -/
+private lemma memFock_two_of_exp_decay {φ : ℂ → ℝ} {H : ℂ → ℂ} {ζ : ℂ} {C_B ε : ℝ}
+    (hφ : Continuous φ) (hε : 0 < ε) (hH_diff : Differentiable ℂ H)
+    (hH_bd : ∀ z, ‖H z‖ ≤ C_B * Real.exp (φ z + φ ζ - ε * dist z ζ)) : MemFock φ 2 H := by
+  refine ⟨hH_diff, ?_⟩
+  simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
+  have hlt : eLpNorm (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) 2 volume ^ 2 < ∞ := by
+    rw [eLpNorm_two_sq_eq_lintegral hφ hH_diff.continuous.aestronglyMeasurable]
+    calc ∫⁻ w, ENNReal.ofReal (‖H w‖ ^ 2 * Real.exp (-2 * φ w))
+        ≤ ∫⁻ w, ENNReal.ofReal (C_B ^ 2 * Real.exp (2 * φ ζ)) *
+            ENNReal.ofReal (Real.exp (-(2 * ε) * dist w ζ)) := by
+          refine lintegral_mono fun w ↦ ?_
+          rw [← ENNReal.ofReal_mul (by positivity)]
+          refine ENNReal.ofReal_le_ofReal ?_
+          have h1 := pow_le_pow_left₀ (norm_nonneg _) (hH_bd w) 2
+          calc ‖H w‖ ^ 2 * Real.exp (-2 * φ w)
+              ≤ (C_B * Real.exp (φ w + φ ζ - ε * dist w ζ)) ^ 2 * Real.exp (-2 * φ w) := by
+                gcongr
+            _ = C_B ^ 2 * (Real.exp (φ w + φ ζ - ε * dist w ζ) *
+                  Real.exp (φ w + φ ζ - ε * dist w ζ) * Real.exp (-2 * φ w)) := by ring
+            _ = C_B ^ 2 * Real.exp (2 * φ ζ) * Real.exp (-(2 * ε) * dist w ζ) := by
+                rw [← Real.exp_add, ← Real.exp_add, mul_assoc (C_B ^ 2), ← Real.exp_add]
+                congr 2; ring
+      _ = ENNReal.ofReal (C_B ^ 2 * Real.exp (2 * φ ζ)) *
+            ∫⁻ w, ENNReal.ofReal (Real.exp (-(2 * ε) * dist w ζ)) :=
+          lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
+      _ < ∞ := by
+          rw [lintegral_exp_neg_mul_dist ζ (by positivity)]
+          exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top ENNReal.ofReal_lt_top
+  by_contra htop; rw [not_lt, top_le_iff] at htop; rw [htop] at hlt; exact lt_irrefl ∞ hlt
+
+/-- Dominated convergence: if the kernels `K_n(·, ζ)` for the approximating weights `ψ_n` reproduce
+`f` and converge locally uniformly to `H`, then `H` reproduces `f` for `φ`. -/
+private lemma tendsto_integral_kernel_rep {φ : ℂ → ℝ} {ψ : ℕ → ℂ → ℝ} {Kn : ℕ → ℂ → ℂ → ℂ}
+    {σ : ℕ → ℕ} {H f : ℂ → ℂ} {ζ : ℂ} {C_B ε M B_f : ℝ} (hC_B : 0 ≤ C_B) (hε : 0 < ε)
+    (hf : Continuous f)
+    (hψ_cont : ∀ n, Continuous (ψ n)) (hψ_unif : TendstoLocallyUniformly ψ φ atTop)
+    (hσ_mono : StrictMono σ) (hKn_cont : ∀ n, Continuous fun z ↦ Kn n z ζ)
+    (hKn_bd : ∀ n z w, ‖Kn n z w‖ ≤ C_B * Real.exp (ψ n z + ψ n w - ε * dist z w))
+    (hH_loc : TendstoLocallyUniformly (fun j z ↦ Kn (σ j) z ζ) H atTop)
+    (hM_sub : ∀ n w, 0 ≤ ψ n w - φ w ∧ ψ n w - φ w ≤ M)
+    (hf_bd : ∀ w, ‖f w‖ * Real.exp (-φ w) ≤ B_f)
+    (hF_int_val : ∀ j, ∫ w, f w * conj (Kn (σ j) w ζ) * (Real.exp (-2 * ψ (σ j) w) : ℂ) = f ζ) :
+    ∫ w, f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ) = f ζ := by
+  set bound : ℂ → ℝ := fun w ↦ C_B * Real.exp (φ ζ + M) * B_f * Real.exp (-ε * dist w ζ)
+  have hbound_int : Integrable bound := by
+    have h1 : ∫⁻ w, ENNReal.ofReal (Real.exp (-ε * dist w ζ)) < ∞ := by
+      rw [lintegral_exp_neg_mul_dist ζ hε]; exact ENNReal.ofReal_lt_top
+    exact (Integrable.const_mul ⟨(Real.continuous_exp.comp (continuous_const.mul
+      (continuous_id.dist continuous_const))).aestronglyMeasurable,
+      by simpa [hasFiniteIntegral_iff_norm, Real.norm_of_nonneg (Real.exp_pos _).le] using h1⟩ _)
+  let F : ℕ → ℂ → ℂ := fun j w ↦ f w * conj (Kn (σ j) w ζ) * (Real.exp (-2 * ψ (σ j) w) : ℂ)
+  have hF_meas : ∀ j, AEStronglyMeasurable (F j) volume := fun j ↦
+    ((hf.mul (Complex.conjCLE.continuous.comp (hKn_cont (σ j)))).mul
+      (Complex.continuous_ofReal.comp
+        ((hψ_cont (σ j)).const_mul (-2)).rexp)).aestronglyMeasurable
+  have hF_dom : ∀ j, ∀ᵐ w ∂volume, ‖F j w‖ ≤ bound w := fun j ↦ ae_of_all _ fun w ↦ by
+    simp only [F, norm_mul, Complex.norm_conj, Complex.norm_real,
+      Real.norm_of_nonneg (Real.exp_pos _).le, bound]
+    have h1 := hKn_bd (σ j) w ζ
+    have h2 : ψ (σ j) ζ ≤ φ ζ + M := by linarith [(hM_sub (σ j) ζ).2]
+    have h3 : φ w ≤ ψ (σ j) w := by linarith [(hM_sub (σ j) w).1]
+    have hexp_eq : Real.exp (ψ (σ j) w + ψ (σ j) ζ - ε * dist w ζ) * Real.exp (-2 * ψ (σ j) w) =
+        Real.exp (ψ (σ j) ζ) * Real.exp (-ψ (σ j) w) * Real.exp (-ε * dist w ζ) := by
+      rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add]; congr 1; ring
+    calc ‖f w‖ * ‖Kn (σ j) w ζ‖ * Real.exp (-2 * ψ (σ j) w)
+        ≤ ‖f w‖ * (C_B * Real.exp (ψ (σ j) w + ψ (σ j) ζ - ε * dist w ζ)) *
+            Real.exp (-2 * ψ (σ j) w) := by gcongr
+      _ = C_B * ‖f w‖ * (Real.exp (ψ (σ j) w + ψ (σ j) ζ - ε * dist w ζ) *
+            Real.exp (-2 * ψ (σ j) w)) := by ring
+      _ = C_B * ‖f w‖ * (Real.exp (ψ (σ j) ζ) * Real.exp (-ψ (σ j) w) *
+            Real.exp (-ε * dist w ζ)) := by rw [hexp_eq]
+      _ = C_B * (Real.exp (ψ (σ j) ζ) * (‖f w‖ * Real.exp (-ψ (σ j) w)) *
+            Real.exp (-ε * dist w ζ)) := by ring
+      _ ≤ C_B * (Real.exp (φ ζ + M) * (‖f w‖ * Real.exp (-φ w)) *
+            Real.exp (-ε * dist w ζ)) := by gcongr
+      _ ≤ C_B * (Real.exp (φ ζ + M) * B_f * Real.exp (-ε * dist w ζ)) := by
+          gcongr; exact hf_bd w
+      _ = C_B * Real.exp (φ ζ + M) * B_f * Real.exp (-ε * dist w ζ) := by ring
+  have hF_lim : ∀ᵐ w ∂volume,
+      Tendsto (fun j ↦ F j w) atTop (𝓝 (f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ))) :=
+    ae_of_all _ fun w ↦ by
+      have hK_lim : Tendsto (fun j ↦ conj (Kn (σ j) w ζ)) atTop (𝓝 (conj (H w))) :=
+        Complex.conjCLE.continuous.continuousAt.tendsto.comp
+          (hH_loc.tendstoLocallyUniformlyOn.tendsto_at (mem_univ w))
+      have hψ_lim : Tendsto (fun j ↦ (Real.exp (-2 * ψ (σ j) w) : ℂ)) atTop
+          (𝓝 (Real.exp (-2 * φ w) : ℂ)) :=
+        Complex.continuous_ofReal.continuousAt.tendsto.comp
+          ((tendsto_const_nhds.mul ((hψ_unif.tendstoLocallyUniformlyOn.tendsto_at
+            (mem_univ w)).comp hσ_mono.tendsto_atTop)).rexp)
+      exact (tendsto_const_nhds.mul hK_lim).mul hψ_lim
+  have htend := tendsto_integral_of_dominated_convergence bound hF_meas hbound_int hF_dom hF_lim
+  rw [show (fun j ↦ ∫ w, F j w) = fun _ ↦ f ζ from funext hF_int_val] at htend
+  exact tendsto_nhds_unique htend tendsto_const_nhds
 
 /-! ### Theorem B for general `IsBoundedLapWeight` -/
 
@@ -762,37 +924,12 @@ theorem theoremB_aux (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
   refine ⟨C_B, ε, hC_B, hε, fun φ μ hφ ↦ ?_⟩
   obtain ⟨K, hK⟩ := exists_isBergmanKernel hφ
   refine ⟨K, hK, fun z₀ ζ ↦ ?_⟩
-  let δ : ℕ → ℝ := fun n ↦ 1 / ((n : ℝ) + 1)
-  have hex : ∀ n, ∃ ψ : ℂ → ℝ, ContDiff ℝ (⊤ : ℕ∞) ψ ∧
-      (∀ w, m ≤ paperLap ψ w ∧ paperLap ψ w ≤ M) ∧
-      (∀ w, 0 ≤ ψ w - φ w ∧ ψ w - φ w ≤ M * δ n ^ 2) := fun n ↦ by
-    obtain ⟨ψ, h1, h2, _, h3, _, _⟩ := exists_smooth_mollification hφ (by positivity : 0 < δ n)
-    exact ⟨ψ, h1, h2, h3⟩
-  choose ψ hψ_cd hψ_lap hψ_sub using hex
-  have hδ0 : Tendsto δ atTop (𝓝 0) :=
-    tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds)
-  have hψ_unif : TendstoLocallyUniformly ψ φ atTop := by
-    rw [tendstoLocallyUniformly_iff_forall_isCompact]
-    intro S _; rw [Metric.tendstoUniformlyOn_iff]; intro r hr
-    have hlim : Tendsto (fun n ↦ M * δ n ^ 2) atTop (𝓝 0) := by
-      simpa using tendsto_const_nhds.mul (hδ0.pow 2)
-    obtain ⟨N, hN⟩ := eventually_atTop.mp (hlim.eventually (Iio_mem_nhds hr))
-    refine eventually_atTop.mpr ⟨N, fun n hn w _ ↦ ?_⟩
-    rw [Real.dist_eq, abs_sub_comm, abs_of_nonneg (hψ_sub n w).1]
-    exact (hψ_sub n w).2.trans_lt (hN n hn)
-  have hKn_ex : ∀ n, ∃ K_n : ℂ → ℂ → ℂ, IsBergmanKernel (ψ n) K_n ∧
-      ∀ z w : ℂ, ‖K_n z w‖ ≤ C_B * Real.exp (ψ n z + ψ n w - ε * dist z w) := fun n ↦
+  obtain ⟨ψ, hψ_cd, hψ_lap, hψ_sub, hψ_unif⟩ := exists_smooth_approx_seq hφ
+  choose Kn hKn hKn_bd using fun n ↦
     hcont (ψ n) ((hψ_cd n).of_le (by norm_num)) (hψ_lap n)
-  choose Kn hKn hKn_bd using hKn_ex
-  have hδ_le1 : ∀ n, δ n ≤ 1 := fun n ↦
-    div_le_one_of_le₀ (by linarith [show (0 : ℝ) ≤ n from Nat.cast_nonneg n]) (by positivity)
-  have hM_sub : ∀ n w, |ψ n w - φ w| ≤ M := fun n w ↦ by
-    rw [abs_of_nonneg (hψ_sub n w).1]
-    have hsq : δ n ^ 2 ≤ 1 := by nlinarith [hδ_le1 n, show (0 : ℝ) ≤ δ n by positivity]
-    exact (hψ_sub n w).2.trans (mul_le_of_le_one_right (hm.trans_le hmM).le hsq)
   have hKn_unif_bd : ∀ n z, ‖Kn n z ζ‖ ≤ (C_B * Real.exp (φ ζ + M)) * Real.exp (ψ n z) := by
     intro n z
-    have h1 : ψ n ζ ≤ φ ζ + M := by linarith [(abs_le.mp (hM_sub n ζ)).2]
+    have h1 : ψ n ζ ≤ φ ζ + M := by linarith [(hψ_sub n ζ).2]
     have h2 : ψ n z + ψ n ζ - ε * dist z ζ ≤ ψ n z + (φ ζ + M) := by
       linarith [mul_nonneg hε.le (dist_nonneg : 0 ≤ dist z ζ)]
     calc ‖Kn n z ζ‖ ≤ C_B * Real.exp (ψ n z + ψ n ζ - ε * dist z ζ) := hKn_bd n z ζ
@@ -800,45 +937,8 @@ theorem theoremB_aux (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
       _ = (C_B * Real.exp (φ ζ + M)) * Real.exp (ψ n z) := by rw [Real.exp_add]; ring
   obtain ⟨σ, H, hσ_mono, hH_diff, hH_loc, _⟩ := exists_subseq_tendstoLocallyUniformly_fock
     hψ_unif hφ.subharmonic.continuous (fun n ↦ ((hKn n).1 ζ).1) hKn_unif_bd
-  have hH_bd : ∀ z, ‖H z‖ ≤ C_B * Real.exp (φ z + φ ζ - ε * dist z ζ) := fun z ↦ by
-    have h_lhs : Tendsto (fun j ↦ ‖Kn (σ j) z ζ‖) atTop (𝓝 ‖H z‖) :=
-      (hH_loc.tendstoLocallyUniformlyOn.tendsto_at (mem_univ z)).norm
-    have h_rhs : Tendsto (fun j ↦ C_B * Real.exp (ψ (σ j) z + ψ (σ j) ζ - ε * dist z ζ))
-        atTop (𝓝 (C_B * Real.exp (φ z + φ ζ - ε * dist z ζ))) := by
-      have hz := (hψ_unif.tendstoLocallyUniformlyOn.tendsto_at (mem_univ z)).comp
-        hσ_mono.tendsto_atTop
-      have hζ := (hψ_unif.tendstoLocallyUniformlyOn.tendsto_at (mem_univ ζ)).comp
-        hσ_mono.tendsto_atTop
-      exact tendsto_const_nhds.mul ((hz.add hζ).sub_const _).rexp
-    exact le_of_tendsto_of_tendsto h_lhs h_rhs (Eventually.of_forall fun j ↦ hKn_bd (σ j) z ζ)
-  have hH_mem : MemFock φ 2 H := by
-    refine ⟨hH_diff, ?_⟩
-    simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-    have hlt : eLpNorm (fun w ↦ H w * (Real.exp (-φ w) : ℂ)) 2 volume ^ 2 < ∞ := by
-      rw [eLpNorm_two_sq_eq_lintegral hφ.subharmonic.continuous
-        hH_diff.continuous.aestronglyMeasurable]
-      calc ∫⁻ w, ENNReal.ofReal (‖H w‖ ^ 2 * Real.exp (-2 * φ w))
-          ≤ ∫⁻ w, ENNReal.ofReal (C_B ^ 2 * Real.exp (2 * φ ζ)) *
-              ENNReal.ofReal (Real.exp (-(2 * ε) * dist w ζ)) := by
-            refine lintegral_mono fun w ↦ ?_
-            rw [← ENNReal.ofReal_mul (by positivity)]
-            refine ENNReal.ofReal_le_ofReal ?_
-            have h1 := pow_le_pow_left₀ (norm_nonneg _) (hH_bd w) 2
-            calc ‖H w‖ ^ 2 * Real.exp (-2 * φ w)
-                ≤ (C_B * Real.exp (φ w + φ ζ - ε * dist w ζ)) ^ 2 * Real.exp (-2 * φ w) := by
-                  gcongr
-              _ = C_B ^ 2 * (Real.exp (φ w + φ ζ - ε * dist w ζ) *
-                    Real.exp (φ w + φ ζ - ε * dist w ζ) * Real.exp (-2 * φ w)) := by ring
-              _ = C_B ^ 2 * Real.exp (2 * φ ζ) * Real.exp (-(2 * ε) * dist w ζ) := by
-                  rw [← Real.exp_add, ← Real.exp_add, mul_assoc (C_B ^ 2), ← Real.exp_add]
-                  congr 2; ring
-        _ = ENNReal.ofReal (C_B ^ 2 * Real.exp (2 * φ ζ)) *
-              ∫⁻ w, ENNReal.ofReal (Real.exp (-(2 * ε) * dist w ζ)) :=
-            lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-        _ < ∞ := by
-            rw [lintegral_exp_neg_mul_dist ζ (by positivity)]
-            exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top ENNReal.ofReal_lt_top
-    by_contra htop; rw [not_lt, top_le_iff] at htop; rw [htop] at hlt; exact lt_irrefl ∞ hlt
+  have hH_bd := norm_le_of_tendsto_kernel_bd hψ_unif hσ_mono hH_loc hKn_bd
+  have hH_mem := memFock_two_of_exp_decay hφ.subharmonic.continuous hε hH_diff hH_bd
   have hH_rep : ∀ f : ℂ → ℂ, MemFock φ 2 f →
       ∫ w, f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ) = f ζ := fun f hf ↦ by
     obtain ⟨C_f, hC_f, hpt_f⟩ := lemma1_pointwise M (hm.trans_le hmM)
@@ -846,64 +946,16 @@ theorem theoremB_aux (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
       have h1 := hpt_f φ μ m hφ 2 one_le_two f hf w
       rwa [← ENNReal.ofReal_toReal hf.2.ne, ← ENNReal.ofReal_mul hC_f.le,
         ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-    set B_f : ℝ := C_f * (fockNorm φ 2 f).toReal
-    set bound : ℂ → ℝ := fun w ↦ C_B * Real.exp (φ ζ + M) * B_f * Real.exp (-ε * dist w ζ)
-    have hbound_int : Integrable bound := by
-      have h1 : ∫⁻ w, ENNReal.ofReal (Real.exp (-ε * dist w ζ)) < ∞ := by
-        rw [lintegral_exp_neg_mul_dist ζ hε]; exact ENNReal.ofReal_lt_top
-      exact (Integrable.const_mul ⟨(Real.continuous_exp.comp (continuous_const.mul
-        (continuous_id.dist continuous_const))).aestronglyMeasurable,
-        by simpa [hasFiniteIntegral_iff_norm, Real.norm_of_nonneg (Real.exp_pos _).le] using h1⟩ _)
-    let F : ℕ → ℂ → ℂ := fun j w ↦ f w * conj (Kn (σ j) w ζ) * (Real.exp (-2 * ψ (σ j) w) : ℂ)
-    have hF_meas : ∀ j, AEStronglyMeasurable (F j) volume := fun j ↦
-      ((hf.1.continuous.mul (Complex.conjCLE.continuous.comp ((hKn (σ j)).1 ζ).1.continuous)).mul
-        (Complex.continuous_ofReal.comp
-          ((hψ_cd (σ j)).continuous.const_mul (-2)).rexp)).aestronglyMeasurable
-    have hF_dom : ∀ j, ∀ᵐ w ∂volume, ‖F j w‖ ≤ bound w := fun j ↦ ae_of_all _ fun w ↦ by
-      simp only [F, norm_mul, Complex.norm_conj, Complex.norm_real,
-        Real.norm_of_nonneg (Real.exp_pos _).le, bound]
-      have h1 := hKn_bd (σ j) w ζ
-      have h2 : ψ (σ j) ζ ≤ φ ζ + M := by linarith [(abs_le.mp (hM_sub (σ j) ζ)).2]
-      have h3 : φ w ≤ ψ (σ j) w := by linarith [(hψ_sub (σ j) w).1]
-      have hexp_eq : Real.exp (ψ (σ j) w + ψ (σ j) ζ - ε * dist w ζ) * Real.exp (-2 * ψ (σ j) w) =
-          Real.exp (ψ (σ j) ζ) * Real.exp (-ψ (σ j) w) * Real.exp (-ε * dist w ζ) := by
-        rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add]; congr 1; ring
-      calc ‖f w‖ * ‖Kn (σ j) w ζ‖ * Real.exp (-2 * ψ (σ j) w)
-          ≤ ‖f w‖ * (C_B * Real.exp (ψ (σ j) w + ψ (σ j) ζ - ε * dist w ζ)) *
-              Real.exp (-2 * ψ (σ j) w) := by gcongr
-        _ = C_B * ‖f w‖ * (Real.exp (ψ (σ j) w + ψ (σ j) ζ - ε * dist w ζ) *
-              Real.exp (-2 * ψ (σ j) w)) := by ring
-        _ = C_B * ‖f w‖ * (Real.exp (ψ (σ j) ζ) * Real.exp (-ψ (σ j) w) *
-              Real.exp (-ε * dist w ζ)) := by rw [hexp_eq]
-        _ = C_B * (Real.exp (ψ (σ j) ζ) * (‖f w‖ * Real.exp (-ψ (σ j) w)) *
-              Real.exp (-ε * dist w ζ)) := by ring
-        _ ≤ C_B * (Real.exp (φ ζ + M) * (‖f w‖ * Real.exp (-φ w)) *
-              Real.exp (-ε * dist w ζ)) := by gcongr
-        _ ≤ C_B * (Real.exp (φ ζ + M) * B_f * Real.exp (-ε * dist w ζ)) := by
-            gcongr; exact hf_inf w
-        _ = C_B * Real.exp (φ ζ + M) * B_f * Real.exp (-ε * dist w ζ) := by ring
-    have hF_lim : ∀ᵐ w ∂volume,
-        Tendsto (fun j ↦ F j w) atTop (𝓝 (f w * conj (H w) * (Real.exp (-2 * φ w) : ℂ))) :=
-      ae_of_all _ fun w ↦ by
-        have hK_lim : Tendsto (fun j ↦ conj (Kn (σ j) w ζ)) atTop (𝓝 (conj (H w))) :=
-          Complex.conjCLE.continuous.continuousAt.tendsto.comp
-            (hH_loc.tendstoLocallyUniformlyOn.tendsto_at (mem_univ w))
-        have hψ_lim : Tendsto (fun j ↦ (Real.exp (-2 * ψ (σ j) w) : ℂ)) atTop
-            (𝓝 (Real.exp (-2 * φ w) : ℂ)) :=
-          Complex.continuous_ofReal.continuousAt.tendsto.comp
-            ((tendsto_const_nhds.mul ((hψ_unif.tendstoLocallyUniformlyOn.tendsto_at
-              (mem_univ w)).comp hσ_mono.tendsto_atTop)).rexp)
-        exact (tendsto_const_nhds.mul hK_lim).mul hψ_lim
-    have hF_int_val : ∀ j, ∫ w, F j w = f ζ := fun j ↦ by
-      have hf_j : MemFock (ψ (σ j)) 2 f :=
-        (memFock_iff_of_abs_sub_le (hψ_cd (σ j)).continuous.measurable
-          hφ.subharmonic.continuous.measurable (hM_sub (σ j)) 2 f).mpr hf
-      rw [(hKn (σ j)).2.2 f hf_j ζ]
-      refine integral_congr_ae (.of_forall fun w ↦ ?_)
-      simp only [F, (hKn (σ j)).2.1 ζ w]; ring
-    have htend := tendsto_integral_of_dominated_convergence bound hF_meas hbound_int hF_dom hF_lim
-    rw [show (fun j ↦ ∫ w, F j w) = fun _ ↦ f ζ from funext hF_int_val] at htend
-    exact tendsto_nhds_unique htend tendsto_const_nhds
+    refine tendsto_integral_kernel_rep hC_B.le hε hf.1.continuous (fun n ↦ (hψ_cd n).continuous)
+      hψ_unif hσ_mono (fun n ↦ ((hKn n).1 ζ).1.continuous) hKn_bd hH_loc hψ_sub hf_inf
+      fun j ↦ ?_
+    have hf_j : MemFock (ψ (σ j)) 2 f :=
+      (memFock_iff_of_abs_sub_le (hψ_cd (σ j)).continuous.measurable
+        hφ.subharmonic.continuous.measurable (fun w ↦ by
+          rw [abs_of_nonneg (hψ_sub (σ j) w).1]; exact (hψ_sub (σ j) w).2) 2 f).mpr hf
+    rw [(hKn (σ j)).2.2 f hf_j ζ]
+    refine integral_congr_ae (.of_forall fun w ↦ ?_)
+    simp only [(hKn (σ j)).2.1 ζ w]; ring
   have hH_eq_K : H = fun w ↦ K w ζ := by
     refine memFock_eq_of_rep_eq hφ.subharmonic.continuous hH_mem (hK.1 ζ) fun f hf ↦ ?_
     rw [hH_rep f hf, hK.2.2 f hf ζ]
@@ -922,470 +974,5 @@ theorem bergmanKernel_decay_of_isBergmanKernel (m M : ℝ) (hm : 0 < m) (hmM : m
   obtain ⟨K₀, hK₀, hbd⟩ := hB φ μ hφ
   rw [isBergmanKernel_unique hK hK₀]
   exact hbd z ζ
-
-/-! ### Diagonal lower bound and uniform peak functions -/
-
-/-- Auxiliary version of `BD.bergmanKernel_diag_lower`. -/
-theorem bergmanKernel_diag_lower_aux (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
-    ∃ c : ℝ, 0 < c ∧ ∀ (φ : ℂ → ℝ) (μ : Measure ℂ), IsBoundedLapWeight φ μ m M →
-      ∀ (K : ℂ → ℂ → ℂ), IsBergmanKernel φ K →
-        ∀ z : ℂ, c * Real.exp (2 * φ z) ≤ (K z z).re ∧ (K z z).im = 0 := by
-  let a : ℝ := 1 / m
-  let b : ℝ := 2 / m
-  have ha : 0 < a := by positivity
-  have hab : a < b := div_lt_div_of_pos_right (by norm_num) hm
-  obtain ⟨C_w, hC_w⟩ := BOC.exists_wFun_ge ha hab (by norm_num : (0 : ℝ) < 1 / 2)
-  obtain ⟨C_s, hC_s⟩ := BOC.exists_abs_sFun_le ha hab (1 / 4 : ℝ)
-  let χ₀ : ContDiffBump (0 : ℂ) := ⟨1 / 2, 1, by norm_num, by norm_num⟩
-  have hχ₀_cd : ContDiff ℝ (⊤ : ℕ∞) (fun u ↦ (χ₀ u : ℂ)) :=
-    Complex.ofRealCLM.contDiff.comp χ₀.contDiff
-  have hdχ₀_cont : Continuous (dbar (fun u ↦ (χ₀ u : ℂ))) := by
-    rw [show dbar (fun u ↦ (χ₀ u : ℂ)) = BOC.dbar (fun u ↦ (χ₀ u : ℂ)) from rfl]
-    exact (BOC.contDiff_dbar (hχ₀_cd.of_le (by norm_num))).continuous
-  obtain ⟨B_dχ, hB_dχ⟩ := hdχ₀_cont.bounded_above_of_compact_support
-    (BOC.hasCompactSupport_dbar (χ₀.hasCompactSupport.comp_left Complex.ofReal_zero))
-  set B : ℝ := max B_dχ 0
-  have hB_le : ∀ u, ‖dbar (fun v ↦ (χ₀ v : ℂ)) u‖ ≤ B := fun u ↦ (hB_dχ u).trans (le_max_left _ _)
-  set A₀ : ℝ := Real.pi * B ^ 2 * Real.exp (max C_w 0 + 192 * M)
-  set A : ℝ := Real.exp M * (Real.sqrt (Real.pi * Real.exp (192 * M)) + Real.sqrt (A₀ / m))
-  have hA : 0 < A := mul_pos (Real.exp_pos _)
-    (add_pos_of_pos_of_nonneg (Real.sqrt_pos.mpr (mul_pos Real.pi_pos (Real.exp_pos _)))
-      (Real.sqrt_nonneg _))
-  refine ⟨(A ^ 2)⁻¹, by positivity, fun φ μ hφ K hK z ↦ ?_⟩
-  obtain ⟨ψ, hψ_cd, hψ_lap, _, hψ_sub, _, _⟩ := exists_smooth_mollification hφ one_pos
-  have hψ_sub' : ∀ w, 0 ≤ ψ w - φ w ∧ ψ w - φ w ≤ M := fun w ↦ by
-    simpa only [one_pow, mul_one] using hψ_sub w
-  have hM_lap : ∀ w ∈ ball z 3, |BOC.lap ψ w| ≤ M := fun w _ ↦ by
-    rw [← paperLap_eq_boc_lap]
-    exact abs_le.mpr ⟨by linarith [(hψ_lap w).1, hm], (hψ_lap w).2⟩
-  obtain ⟨G, hG_diff, hG_z, hG_val⟩ := BOC.exists_local_holo_approx (φ := ψ) (a := z)
-    (R := 2) (R' := 3) (M := M) (by norm_num) (by norm_num)
-    (hψ_cd.of_le (by norm_num)).contDiffOn hM_lap
-  let h : ℂ → ℂ := fun w ↦ 2 * G w
-  have hh_diff : DifferentiableOn ℂ h (ball z 2) := hG_diff.const_mul 2
-  have hh_z : h z = 0 := by simp [h, hG_z]
-  have hh_val : ∀ w ∈ ball z 2, |ψ w - ψ z - (h w).re| ≤ 96 * M := fun w hw ↦ by
-    simpa only [h, mul_re, re_ofNat, im_ofNat, zero_mul, sub_zero,
-      show (16 : ℝ) * M * 2 * 3 = 96 * M by ring] using hG_val w hw
-  let χc : ℂ → ℂ := fun w ↦ (χ₀ (w - z) : ℂ)
-  have hχc_cd : ContDiff ℝ (⊤ : ℕ∞) χc := hχ₀_cd.comp (contDiff_id.sub contDiff_const)
-  have hχc_one : ∀ w ∈ closedBall z (1 / 2), χc w = 1 := fun w hw ↦ by
-    simp [χc, χ₀.one_of_mem_closedBall (by simpa [mem_closedBall, dist_eq_norm, χ₀] using hw)]
-  have hχc_zero : ∀ w ∉ ball z 1, χc w = 0 := fun w hw ↦ by
-    simp [χc, χ₀.zero_of_le_dist (by simpa [mem_ball, dist_eq_norm] using hw)]
-  let f₀ : ℂ → ℂ := fun w ↦ χc w * Complex.exp ((ψ z : ℂ) + h w)
-  have hf₀_tsupp : tsupport f₀ ⊆ closedBall z 1 :=
-    closure_minimal (fun w hw ↦ by_contra fun hnw ↦ hw (by
-      simp [f₀, hχc_zero w (fun hb ↦ hnw (ball_subset_closedBall hb))])) isClosed_closedBall
-  have hf₀_cd : ContDiff ℝ (⊤ : ℕ∞) f₀ := by
-    have h2 : ContDiffOn ℝ (⊤ : ℕ∞) (fun w ↦ Complex.exp ((ψ z : ℂ) + h w)) (ball z 2) :=
-      (contDiffOn_const.add ((hh_diff.contDiffOn isOpen_ball).restrict_scalars ℝ)).cexp
-    exact BOC.contDiff_of_contDiffOn_of_tsupport_subset isOpen_ball (hχc_cd.contDiffOn.mul h2)
-      (hf₀_tsupp.trans (closedBall_subset_ball (by norm_num)))
-  let g : ℂ → ℂ := dbar f₀
-  have hg_cd : ContDiff ℝ 1 g := by
-    rw [show g = BOC.dbar f₀ from rfl]; exact BOC.contDiff_dbar (hf₀_cd.of_le (by norm_num))
-  have hg_zero_ball : ∀ w ∈ ball z (1 / 2), g w = 0 := fun w hw ↦ by
-    have hev : f₀ =ᶠ[𝓝 w] fun u ↦ Complex.exp ((ψ z : ℂ) + h u) := by
-      filter_upwards [isOpen_ball.mem_nhds hw] with u hu
-      simp [f₀, hχc_one u (ball_subset_closedBall hu)]
-    have hdiff_u : DifferentiableAt ℂ (fun u ↦ Complex.exp ((ψ z : ℂ) + h u)) w :=
-      ((hh_diff.differentiableAt (isOpen_ball.mem_nhds
-        (ball_subset_ball (by norm_num) hw))).const_add _).cexp
-    rw [show g w = BOC.dbar f₀ w from rfl, BOC.dbar_congr hev,
-      BOC.dbar_eq_zero_of_differentiableAt hdiff_u]
-  have hg_zero_out : ∀ w ∉ closedBall z 1, g w = 0 := fun w hw ↦
-    BOC.dbar_eq_zero_of_notMem_tsupport fun ht ↦ hw (hf₀_tsupp ht)
-  have hg_eq_dχ : ∀ w ∈ closedBall z 1,
-      g w = dbar (fun v ↦ (χ₀ v : ℂ)) (w - z) * Complex.exp ((ψ z : ℂ) + h w) := fun w hw ↦ by
-    have hχd : DifferentiableAt ℝ χc w := (hχc_cd.differentiable (by simp)) w
-    have hhd : DifferentiableAt ℂ (fun u ↦ Complex.exp ((ψ z : ℂ) + h u)) w :=
-      ((hh_diff.differentiableAt
-        (isOpen_ball.mem_nhds (closedBall_subset_ball (by norm_num) hw))).const_add _).cexp
-    rw [show g w = BOC.dbar f₀ w from rfl, BOC.dbar_mul hχd (hhd.restrictScalars ℝ),
-      BOC.dbar_eq_zero_of_differentiableAt hhd, mul_zero, add_zero,
-      show χc = fun u ↦ (fun v ↦ (χ₀ v : ℂ)) (u - z) from rfl,
-      BOC.dbar_comp_sub (fun v ↦ (χ₀ v : ℂ)) z w]
-    rfl
-  let Ω : Set ℂ := ({z}ᶜ : Set ℂ)
-  let ψt : ℂ → ℝ := fun w ↦ 2 * ψ w + BOC.wFun a b (w - z)
-  have hψt_cd : ContDiffOn ℝ 2 ψt Ω :=
-    (contDiff_const.mul (hψ_cd.of_le (by norm_num))).contDiffOn.add
-      (((BOC.contDiffOn_wFun ha hab).of_le (by norm_num)).comp
-        (contDiff_id.sub contDiff_const).contDiffOn fun w hw ↦ sub_ne_zero.mpr hw)
-  have hψt_lap : ∀ w ∈ Ω, m ≤ BOC.lap ψt w := fun w hw ↦ by
-    have hne : w - z ≠ 0 := sub_ne_zero.mpr hw
-    have h1 : ContDiffAt ℝ 2 (fun u ↦ 2 * ψ u) w :=
-      (contDiff_const.mul (hψ_cd.of_le (by norm_num))).contDiffAt
-    have h2 : ContDiffAt ℝ 2 (fun u ↦ BOC.wFun a b (u - z)) w :=
-      (((BOC.contDiffOn_wFun ha hab).of_le (by norm_num)).contDiffAt
-        (isOpen_compl_singleton.mem_nhds hne)).comp w (contDiffAt_id.sub contDiffAt_const)
-    rw [show ψt = fun u ↦ 2 * ψ u + BOC.wFun a b (u - z) from rfl,
-      BOC.lap_add h1 h2, BOC.lap_const_mul 2 (hψ_cd.of_le (by norm_num)).contDiffAt,
-      BOC.lap_comp_sub, BOC.lap_wFun ha hab hne, ← paperLap_eq_boc_lap]
-    have hkl : Real.pi * BOC.kernel a b (w - z) ≤ m := calc
-      Real.pi * BOC.kernel a b (w - z) ≤ Real.pi * (Real.pi * a)⁻¹ :=
-        mul_le_mul_of_nonneg_left (BOC.kernel_le ha hab (w - z)) Real.pi_pos.le
-      _ = m := by dsimp [a]; field_simp [Real.pi_pos.ne', hm.ne']
-    linarith [(hψ_lap w).1, hkl]
-  have hg_int : ∫⁻ w in Ω, ENNReal.ofReal (‖g w‖ ^ 2 * Real.exp (-ψt w) / m) ≤
-      ENNReal.ofReal (A₀ / m) := by
-    calc ∫⁻ w in Ω, ENNReal.ofReal (‖g w‖ ^ 2 * Real.exp (-ψt w) / m)
-        ≤ ∫⁻ _ in closedBall z 1,
-            ENNReal.ofReal (B ^ 2 * Real.exp (max C_w 0 + 192 * M) / m) := by
-          rw [← lintegral_indicator isOpen_compl_singleton.measurableSet,
-            ← lintegral_indicator measurableSet_closedBall]
-          refine lintegral_mono fun w ↦ ?_
-          by_cases hwΩ : w ∈ Ω
-          · by_cases hwann : w ∈ closedBall z 1 \ ball z (1 / 2)
-            · rw [indicator_of_mem hwΩ, indicator_of_mem hwann.1]
-              refine ENNReal.ofReal_le_ofReal (div_le_div_of_nonneg_right ?_ hm.le)
-              have hw2 : w ∈ ball z 2 := closedBall_subset_ball (by norm_num) hwann.1
-              have hwf := hC_w (w - z) (by simpa [mem_ball, dist_eq_norm] using hwann.2)
-              have hwf' : -BOC.wFun a b (w - z) ≤ max C_w 0 := by linarith [le_max_left C_w 0]
-              have hval := (abs_le.mp (hh_val w hw2)).1
-              have hexp_le : Real.exp (2 * ψ z + 2 * (h w).re) * Real.exp (-ψt w) ≤
-                  Real.exp (max C_w 0 + 192 * M) := by
-                rw [← Real.exp_add]; exact Real.exp_le_exp.mpr (by simp only [ψt]; linarith)
-              have hgn : ‖g w‖ ≤ B * Real.exp (ψ z + (h w).re) := by
-                rw [hg_eq_dχ w hwann.1, norm_mul, Complex.norm_exp]
-                simpa using mul_le_mul_of_nonneg_right (hB_le (w - z)) (Real.exp_pos _).le
-              have hgsq : ‖g w‖ ^ 2 ≤ B ^ 2 * Real.exp (2 * ψ z + 2 * (h w).re) := by
-                have := pow_le_pow_left₀ (norm_nonneg _) hgn 2
-                rwa [mul_pow, show Real.exp (ψ z + (h w).re) ^ 2 =
-                  Real.exp (2 * ψ z + 2 * (h w).re) by rw [sq, ← Real.exp_add]; congr 1; ring]
-                  at this
-              calc ‖g w‖ ^ 2 * Real.exp (-ψt w)
-                  ≤ B ^ 2 * (Real.exp (2 * ψ z + 2 * (h w).re) * Real.exp (-ψt w)) := by
-                    rw [← mul_assoc]; gcongr
-                _ ≤ B ^ 2 * Real.exp (max C_w 0 + 192 * M) := by gcongr
-            · rw [indicator_of_mem hwΩ]
-              by_cases h1 : w ∈ closedBall z 1
-              · simp [hg_zero_ball w (by_contra fun hn ↦ hwann ⟨h1, hn⟩)]
-              · simp [hg_zero_out w h1]
-          · rw [indicator_of_notMem hwΩ]; exact bot_le
-      _ = ENNReal.ofReal (A₀ / m) := by
-          rw [setLIntegral_const, Complex.volume_closedBall]
-          simp only [ENNReal.ofReal_one, one_pow, one_mul, ← ENNReal.ofReal_coe_nnreal,
-            NNReal.coe_real_pi]
-          rw [← ENNReal.ofReal_mul (by positivity)]; congr 1; simp only [A₀]; ring
-  obtain ⟨v, hv_bound, hv_sol⟩ := BOC.hormander isOpen_compl_singleton hψt_cd continuousOn_const
-    (fun _ _ ↦ hm) hψt_lap hg_cd.continuous.aestronglyMeasurable
-    (hg_int.trans_lt ENNReal.ofReal_lt_top)
-  have hv_bound' : ∫⁻ w in Ω, ENNReal.ofReal (‖v w‖ ^ 2 * Real.exp (-ψt w)) ≤
-      ENNReal.ofReal (A₀ / m) := hv_bound.trans hg_int
-  have hv_psi_bound : ∫⁻ w in Ω, ENNReal.ofReal (‖v w‖ ^ 2 * Real.exp (-2 * ψ w)) ≤
-      ENNReal.ofReal (A₀ / m) := by
-    refine (setLIntegral_mono' isOpen_compl_singleton.measurableSet fun w hw ↦ ?_).trans hv_bound'
-    refine ENNReal.ofReal_le_ofReal ?_
-    have hwnon := BOC.wFun_nonpos ha hab (sub_ne_zero.mpr hw)
-    have hexp : Real.exp (-2 * ψ w) ≤ Real.exp (-ψt w) := by
-      simp only [ψt]; exact Real.exp_le_exp.mpr (by linarith)
-    gcongr
-  let Ω₀ : Set ℂ := ball z (1 / 2) \ {z}
-  have hΩ₀_open : IsOpen Ω₀ := isOpen_ball.sdiff isClosed_singleton
-  have hΩ₀_sub : Ω₀ ⊆ Ω := fun w hw ↦ hw.2
-  obtain ⟨V, hV_diff, hV_ae⟩ := BOC.IsWeakDbarSol.exists_holomorphic hΩ₀_open
-    ((hv_sol.mono hΩ₀_sub).congr hΩ₀_open fun w hw ↦ by simp [hg_zero_ball w hw.1])
-  have hV_L2 : ∫⁻ w in ball z (1 / 2), ENNReal.ofReal (‖V w‖ ^ 2 / ‖w - z‖ ^ 2) < ∞ := by
-    obtain ⟨B_ψ, hB_ψ⟩ := (isCompact_closedBall z (1 / 2)).exists_bound_of_continuousOn
-      hψ_cd.continuous.continuousOn
-    have hB_ψ' : ∀ w ∈ Ω₀, ψ w ≤ B_ψ := fun w hw ↦
-      (le_abs_self _).trans (hB_ψ w (ball_subset_closedBall hw.1))
-    have hset_ae : (ball z (1 / 2) : Set ℂ) =ᵐ[volume] Ω₀ := by
-      rw [ae_eq_set]
-      refine ⟨measure_mono_null (fun w hw ↦ by_contra fun hne ↦ hw.2 ⟨hw.1, hne⟩)
-        (measure_singleton z), by rw [sdiff_eq_empty.mpr sdiff_subset, measure_empty]⟩
-    rw [setLIntegral_congr hset_ae]
-    have hpt_V : ∀ w ∈ Ω₀, ENNReal.ofReal (‖V w‖ ^ 2 / ‖w - z‖ ^ 2) ≤
-        ENNReal.ofReal (Real.exp (2 * B_ψ + C_s)) *
-          ENNReal.ofReal (‖V w‖ ^ 2 * Real.exp (-ψt w)) := fun w hw ↦ by
-      rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]
-      refine ENNReal.ofReal_le_ofReal ?_
-      have hw_norm : ‖w - z‖ < 1 / 2 := by simpa [mem_ball, dist_eq_norm] using hw.1
-      have hw_sq : ‖w - z‖ ^ 2 ≤ 1 / 4 := calc
-        ‖w - z‖ ^ 2 ≤ (1 / 2 : ℝ) ^ 2 := pow_le_pow_left₀ (norm_nonneg _) hw_norm.le 2
-        _ = 1 / 4 := by norm_num
-      have hcs_le := (abs_le.mp (hC_s _ ⟨sq_nonneg _, hw_sq⟩)).2
-      have hne : w - z ≠ 0 := sub_ne_zero.mpr hw.2
-      have hexp : (‖w - z‖ ^ 2)⁻¹ ≤ Real.exp (2 * B_ψ + C_s) * Real.exp (-ψt w) := calc
-        (‖w - z‖ ^ 2)⁻¹ = Real.exp (-Real.log (‖w - z‖ ^ 2)) := by
-              rw [Real.exp_neg, Real.exp_log (by positivity)]
-          _ ≤ Real.exp (2 * B_ψ + C_s - ψt w) := by
-              refine Real.exp_le_exp.mpr ?_
-              have hbw' := hB_ψ' w hw
-              simp only [ψt, show BOC.wFun a b (w - z) =
-                Real.log (‖w - z‖ ^ 2) + BOC.sFun a b (‖w - z‖ ^ 2) from rfl]; linarith
-          _ = Real.exp (2 * B_ψ + C_s) * Real.exp (-ψt w) := by
-              rw [sub_eq_add_neg, Real.exp_add]
-      calc ‖V w‖ ^ 2 / ‖w - z‖ ^ 2 = ‖V w‖ ^ 2 * (‖w - z‖ ^ 2)⁻¹ := div_eq_mul_inv _ _
-        _ ≤ ‖V w‖ ^ 2 * (Real.exp (2 * B_ψ + C_s) * Real.exp (-ψt w)) := by gcongr
-        _ = Real.exp (2 * B_ψ + C_s) * (‖V w‖ ^ 2 * Real.exp (-ψt w)) := by ring
-    have hV_congr : ∫⁻ w in Ω₀, ENNReal.ofReal (‖V w‖ ^ 2 * Real.exp (-ψt w)) =
-        ∫⁻ w in Ω₀, ENNReal.ofReal (‖v w‖ ^ 2 * Real.exp (-ψt w)) := by
-      refine lintegral_congr_ae ?_; filter_upwards [hV_ae] with w hw; rw [hw]
-    calc ∫⁻ w in Ω₀, ENNReal.ofReal (‖V w‖ ^ 2 / ‖w - z‖ ^ 2)
-        ≤ ∫⁻ w in Ω₀, ENNReal.ofReal (Real.exp (2 * B_ψ + C_s)) *
-            ENNReal.ofReal (‖V w‖ ^ 2 * Real.exp (-ψt w)) :=
-          setLIntegral_mono' hΩ₀_open.measurableSet hpt_V
-      _ = ENNReal.ofReal (Real.exp (2 * B_ψ + C_s)) *
-            ∫⁻ w in Ω₀, ENNReal.ofReal (‖v w‖ ^ 2 * Real.exp (-ψt w)) := by
-          rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, hV_congr]
-      _ ≤ ENNReal.ofReal (Real.exp (2 * B_ψ + C_s)) * ENNReal.ofReal (A₀ / m) := by
-          gcongr; exact (lintegral_mono_set hΩ₀_sub).trans hv_bound'
-      _ < ∞ := ENNReal.mul_lt_top ENNReal.ofReal_lt_top ENNReal.ofReal_lt_top
-  obtain ⟨V_ext, hV_ext_diff, hV_ext_z, hV_ext_eq⟩ :=
-    BOC.removable_of_lintegral_div_normSq (by norm_num : (0 : ℝ) < 1 / 2) hV_diff hV_L2
-  have hf₀_sol : BOC.IsWeakDbarSol Ω f₀ g :=
-    (BOC.isWeakDbarSol_of_contDiffOn isOpen_univ
-      (hf₀_cd.of_le (by norm_num)).contDiffOn).mono (subset_univ Ω)
-  have hfv_sol : BOC.IsWeakDbarSol Ω (f₀ - v) 0 := by
-    simpa only [sub_self] using BOC.IsWeakDbarSol.sub hf₀_sol hv_sol
-  obtain ⟨F₀, hF₀_diff, hF₀_ae⟩ :=
-    BOC.IsWeakDbarSol.exists_holomorphic isOpen_compl_singleton hfv_sol
-  have hF₀_near : ∀ w ∈ Ω₀, F₀ w = f₀ w - V_ext w := by
-    have hF₀_ae0 : F₀ =ᵐ[volume.restrict Ω₀] fun w ↦ f₀ w - V_ext w := by
-      filter_upwards [ae_restrict_of_ae_restrict_of_subset hΩ₀_sub hF₀_ae, hV_ae,
-        ae_restrict_mem hΩ₀_open.measurableSet] with w hw1 hw2 hw0
-      rw [← hw1, Pi.sub_apply, hw2, hV_ext_eq w hw0]
-    exact Measure.eqOn_open_of_ae_eq hF₀_ae0 hΩ₀_open (hF₀_diff.continuousOn.mono hΩ₀_sub)
-      ((hf₀_cd.continuous.continuousOn).sub (hV_ext_diff.continuousOn.mono sdiff_subset))
-  let F : ℂ → ℂ := Function.update F₀ z (Real.exp (ψ z) : ℂ)
-  have hF_diff : Differentiable ℂ F := fun w ↦ by
-    by_cases hwz : w = z
-    · subst hwz
-      have hev : F =ᶠ[𝓝 w] fun u ↦ f₀ u - V_ext u := by
-        filter_upwards [ball_mem_nhds w (by norm_num : (0 : ℝ) < 1 / 2)] with u hu
-        by_cases huz : u = w
-        · subst huz
-          have hf₀_z : f₀ u = (Real.exp (ψ u) : ℂ) := by
-            simp [f₀, hχc_one u (mem_closedBall_self (by norm_num)), hh_z, Complex.ofReal_exp]
-          simp [F, hf₀_z, hV_ext_z]
-        · simp [F, Function.update_of_ne huz, hF₀_near u ⟨hu, huz⟩]
-      have hf₀_hol : DifferentiableAt ℂ f₀ w := by
-        have hev_f₀ : f₀ =ᶠ[𝓝 w] fun u ↦ Complex.exp ((ψ w : ℂ) + h u) := by
-          filter_upwards [ball_mem_nhds w (by norm_num : (0 : ℝ) < 1 / 2)] with u hu
-          simp [f₀, hχc_one u (ball_subset_closedBall hu)]
-        exact (((hh_diff.differentiableAt (isOpen_ball.mem_nhds
-          (mem_ball_self (by norm_num)))).const_add _).cexp).congr_of_eventuallyEq hev_f₀
-      exact (hf₀_hol.sub
-        (hV_ext_diff.differentiableAt (ball_mem_nhds w (by norm_num)))).congr_of_eventuallyEq hev
-    · have hwΩ : w ∈ Ω := hwz
-      have hev : F =ᶠ[𝓝 w] F₀ := by
-        filter_upwards [isOpen_compl_singleton.mem_nhds hwΩ] with u hu
-        exact Function.update_of_ne hu _ _
-      exact (hF₀_diff.differentiableAt
-        (isOpen_compl_singleton.mem_nhds hwΩ)).congr_of_eventuallyEq hev
-  have hF_z : F z = (Real.exp (ψ z) : ℂ) := Function.update_self _ _ _
-  have hF_ae_Ω : (fun w ↦ F w * (Real.exp (-ψ w) : ℂ)) =ᵐ[volume.restrict Ω]
-      fun w ↦ (f₀ w - v w) * (Real.exp (-ψ w) : ℂ) := by
-    filter_upwards [hF₀_ae, ae_restrict_mem isOpen_compl_singleton.measurableSet] with w hw hwΩ
-    dsimp only [F]; rw [Function.update_of_ne hwΩ, ← hw]; rfl
-  have hvol_Ω : volume.restrict Ω = volume := by
-    have hset : (Ω : Set ℂ) =ᵐ[volume] univ := by
-      rw [ae_eq_set]
-      refine ⟨by rw [sdiff_eq_empty.mpr (subset_univ _), measure_empty],
-        measure_mono_null (fun w hw ↦ by_contra fun hne ↦ hw.2 hne) (measure_singleton z)⟩
-    rw [Measure.restrict_congr_set hset, Measure.restrict_univ]
-  have hf₀_norm : eLpNorm (fun w ↦ f₀ w * (Real.exp (-ψ w) : ℂ)) 2 volume ≤
-      ENNReal.ofReal (Real.sqrt (Real.pi * Real.exp (192 * M))) := by
-    refine eLpNorm_two_le_sqrt_of_lintegral hψ_cd.continuous hf₀_cd.continuous.aestronglyMeasurable
-      (by positivity) ?_
-    have hsupp' : Function.support
-        (fun w ↦ ENNReal.ofReal (‖f₀ w‖ ^ 2 * Real.exp (-2 * ψ w))) ⊆ ball z 1 := fun w hw ↦ by
-      by_contra hnw; simp [f₀, hχc_zero w hnw] at hw
-    rw [← setLIntegral_eq_of_support_subset hsupp']
-    calc ∫⁻ w in ball z 1, ENNReal.ofReal (‖f₀ w‖ ^ 2 * Real.exp (-2 * ψ w))
-        ≤ ∫⁻ _ in ball z 1, ENNReal.ofReal (Real.exp (192 * M)) := by
-          refine setLIntegral_mono' measurableSet_ball fun w hw ↦ ENNReal.ofReal_le_ofReal ?_
-          have hval := (abs_le.mp (hh_val w (ball_subset_ball (by norm_num) hw))).1
-          have hχ1 : ‖χc w‖ ≤ 1 := by
-            simp only [χc, Complex.norm_real, Real.norm_of_nonneg χ₀.nonneg]; exact χ₀.le_one
-          have hfn : ‖f₀ w‖ ^ 2 ≤ Real.exp (2 * ψ z + 2 * (h w).re) := by
-            rw [show f₀ w = χc w * Complex.exp ((ψ z : ℂ) + h w) from rfl,
-              norm_mul, Complex.norm_exp, add_re, ofReal_re, mul_pow,
-              show Real.exp (ψ z + (h w).re) ^ 2 = Real.exp (2 * ψ z + 2 * (h w).re) by
-                rw [sq, ← Real.exp_add]; congr 1; ring]
-            have hχ2 : ‖χc w‖ ^ 2 ≤ 1 := by nlinarith [hχ1, norm_nonneg (χc w)]
-            simpa using mul_le_mul_of_nonneg_right hχ2 (Real.exp_pos _).le
-          calc ‖f₀ w‖ ^ 2 * Real.exp (-2 * ψ w)
-              ≤ Real.exp (2 * ψ z + 2 * (h w).re) * Real.exp (-2 * ψ w) := by gcongr
-            _ ≤ Real.exp (192 * M) := by
-                rw [← Real.exp_add]; exact Real.exp_le_exp.mpr (by linarith)
-      _ = ENNReal.ofReal (Real.pi * Real.exp (192 * M)) := by
-          rw [setLIntegral_const, BOC.volume_ball_complex z zero_le_one, one_pow, mul_one,
-            ← ENNReal.ofReal_mul (Real.exp_pos _).le]; ring_nf
-  have hv_norm : eLpNorm (fun w ↦ v w * (Real.exp (-ψ w) : ℂ)) 2 (volume.restrict Ω) ≤
-      ENNReal.ofReal (Real.sqrt (A₀ / m)) := by
-    have hv_meas_Ω : AEStronglyMeasurable (fun w ↦ v w * (Real.exp (-ψ w) : ℂ))
-        (volume.restrict Ω) :=
-      hv_sol.1.aestronglyMeasurable.mul
-        (Complex.continuous_ofReal.comp hψ_cd.continuous.neg.rexp).aestronglyMeasurable
-    refine l2_norm_le_sqrt_of_sq_le hv_meas_Ω (by positivity) ?_
-    have hcongr : ∫⁻ w in Ω, ‖v w * (Real.exp (-ψ w) : ℂ)‖ₑ ^ (2 : ℝ) =
-        ∫⁻ w in Ω, ENNReal.ofReal (‖v w‖ ^ 2 * Real.exp (-2 * ψ w)) :=
-      setLIntegral_congr_fun isOpen_compl_singleton.measurableSet fun w _ ↦ eNorm_mul_exp_sq w
-    rw [hcongr]; exact hv_psi_bound
-  have hF_norm : fockNorm ψ 2 F ≤
-      ENNReal.ofReal (Real.sqrt (Real.pi * Real.exp (192 * M)) + Real.sqrt (A₀ / m)) := by
-    simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-    rw [← hvol_Ω, eLpNorm_congr_ae hF_ae_Ω,
-      show (fun w ↦ (f₀ w - v w) * (Real.exp (-ψ w) : ℂ)) =
-        (fun w ↦ f₀ w * (Real.exp (-ψ w) : ℂ)) - (fun w ↦ v w * (Real.exp (-ψ w) : ℂ)) by
-          ext w; simp [sub_mul]]
-    calc eLpNorm ((fun w ↦ f₀ w * (Real.exp (-ψ w) : ℂ)) -
-            (fun w ↦ v w * (Real.exp (-ψ w) : ℂ))) 2 (volume.restrict Ω)
-        ≤ eLpNorm (fun w ↦ f₀ w * (Real.exp (-ψ w) : ℂ)) 2 (volume.restrict Ω) +
-            eLpNorm (fun w ↦ v w * (Real.exp (-ψ w) : ℂ)) 2 (volume.restrict Ω) :=
-          eLpNorm_sub_le one_le_two
-      _ ≤ eLpNorm (fun w ↦ f₀ w * (Real.exp (-ψ w) : ℂ)) 2 volume +
-            eLpNorm (fun w ↦ v w * (Real.exp (-ψ w) : ℂ)) 2 (volume.restrict Ω) := by
-          gcongr; exact Measure.restrict_le_self
-      _ ≤ ENNReal.ofReal (Real.sqrt (Real.pi * Real.exp (192 * M))) +
-            ENNReal.ofReal (Real.sqrt (A₀ / m)) := add_le_add hf₀_norm hv_norm
-      _ = ENNReal.ofReal (Real.sqrt (Real.pi * Real.exp (192 * M)) + Real.sqrt (A₀ / m)) :=
-          (ENNReal.ofReal_add (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)).symm
-  let f : ℂ → ℂ := fun w ↦ (Real.exp (φ z - ψ z) : ℂ) * F w
-  have hf_diff : Differentiable ℂ f := hF_diff.const_mul _
-  have hf_z : f z = (Real.exp (φ z) : ℂ) := by
-    simp only [f, hF_z, ← Complex.ofReal_mul, ← Real.exp_add, sub_add_cancel]
-  have hf_norm : fockNorm φ 2 f ≤ ENNReal.ofReal A := by
-    have h1 := fockNorm_le_of_abs_sub_le hφ.subharmonic.continuous.measurable
-      hψ_cd.continuous.measurable
-      (fun w ↦ by rw [abs_sub_comm, abs_of_nonneg (hψ_sub' w).1]; exact (hψ_sub' w).2) 2 f
-    have h2 : fockNorm ψ 2 f ≤ fockNorm ψ 2 F := by
-      have hexp_le1 : ‖(Real.exp (φ z - ψ z) : ℂ)‖ ≤ 1 := by
-        rw [Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le, Real.exp_le_one_iff]
-        linarith [(hψ_sub' z).1]
-      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-      rw [show (fun w ↦ f w * (Real.exp (-ψ w) : ℂ)) =
-          (Real.exp (φ z - ψ z) : ℂ) • (fun w ↦ F w * (Real.exp (-ψ w) : ℂ)) by
-            ext w; simp [f, mul_assoc],
-        eLpNorm_const_smul]
-      calc ‖(Real.exp (φ z - ψ z) : ℂ)‖ₑ * eLpNorm (fun w ↦ F w * (Real.exp (-ψ w) : ℂ)) 2 volume
-          ≤ 1 * eLpNorm (fun w ↦ F w * (Real.exp (-ψ w) : ℂ)) 2 volume := by
-            gcongr; rw [← ofReal_norm, ENNReal.ofReal_le_one]; exact hexp_le1
-        _ = eLpNorm (fun w ↦ F w * (Real.exp (-ψ w) : ℂ)) 2 volume := one_mul _
-    calc fockNorm φ 2 f ≤ ENNReal.ofReal (Real.exp M) * fockNorm ψ 2 F :=
-          h1.trans (mul_le_mul_of_nonneg_left h2 bot_le)
-      _ ≤ ENNReal.ofReal (Real.exp M) *
-            ENNReal.ofReal (Real.sqrt (Real.pi * Real.exp (192 * M)) + Real.sqrt (A₀ / m)) :=
-          mul_le_mul_of_nonneg_left hF_norm bot_le
-      _ = ENNReal.ofReal A := by rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]
-  have hf_mem : MemFock φ 2 f := ⟨hf_diff, hf_norm.trans_lt ENNReal.ofReal_lt_top⟩
-  obtain ⟨him, hcs⟩ := bergmanKernel_diag_cs_le hφ.subharmonic.continuous hK hf_mem z
-  refine ⟨?_, him⟩
-  have hfn_real : (fockNorm φ 2 f).toReal ≤ A := ENNReal.toReal_le_of_le_ofReal hA.le hf_norm
-  have hnorm_fz : ‖f z‖ ^ 2 = Real.exp (2 * φ z) := by
-    rw [hf_z, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le, sq, ← Real.exp_add]
-    congr 1; ring
-  have hK_nn : 0 ≤ (K z z).re := by
-    by_contra hlt; rw [not_le] at hlt
-    have hle0 : (K z z).re * (fockNorm φ 2 f).toReal ^ 2 ≤ 0 :=
-      mul_nonpos_of_nonpos_of_nonneg hlt.le (sq_nonneg _)
-    linarith [Real.exp_pos (2 * φ z), hnorm_fz, hcs]
-  have hle : Real.exp (2 * φ z) ≤ (K z z).re * A ^ 2 := calc
-    Real.exp (2 * φ z) = ‖f z‖ ^ 2 := hnorm_fz.symm
-    _ ≤ (K z z).re * (fockNorm φ 2 f).toReal ^ 2 := hcs
-    _ ≤ (K z z).re * A ^ 2 := by gcongr
-  rw [← div_le_iff₀ (sq_pos_of_pos hA), div_eq_mul_inv, mul_comm] at hle
-  exact hle
-
-/-- Auxiliary version of `BD.exists_uniform_peak`. -/
-theorem exists_uniform_peak_aux {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
-    (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) :
-    ∃ C : ℝ≥0, 0 < C ∧ ∀ z : ℂ, ∃ f : ℂ → ℂ,
-      MemFock φ p f ∧ f z = (Real.exp (φ z) : ℂ) ∧ fockNorm φ p f ≤ C := by
-  obtain ⟨C_B, ε, hC_B, hε, hB⟩ := theoremB_aux m M hφ.hm hφ.hmM
-  obtain ⟨K, hK, hK_bd⟩ := hB φ μ hφ
-  obtain ⟨c, hc, hdiag⟩ := bergmanKernel_diag_lower_aux m M hφ.hm hφ.hmM
-  set C_peak : ℝ := (C_B / c) * max 1 (2 * Real.pi / ε ^ 2)
-  have hC_peak : 0 < C_peak := by positivity
-  refine ⟨C_peak.toNNReal, Real.toNNReal_pos.mpr hC_peak, fun z ↦ ?_⟩
-  obtain ⟨hdiag_re, hdiag_im⟩ := hdiag φ μ hφ K hK z
-  have hKzz_pos : 0 < (K z z).re := lt_of_lt_of_le (by positivity) hdiag_re
-  have hKzz_ne : K z z ≠ 0 := fun h0 ↦ by simp [h0] at hKzz_pos
-  have hKzz_norm : c * Real.exp (2 * φ z) ≤ ‖K z z‖ := by
-    have hre : ‖K z z‖ = (K z z).re := by
-      rw [← Complex.re_add_im (K z z), hdiag_im, ofReal_zero, zero_mul, add_zero,
-        Complex.norm_real, Real.norm_of_nonneg hKzz_pos.le, Complex.ofReal_re]
-    rwa [hre]
-  let f : ℂ → ℂ := fun w ↦ (K w z / K z z) * (Real.exp (φ z) : ℂ)
-  have hf_diff : Differentiable ℂ f := (((hK.1 z).1.div_const _).mul_const _)
-  have hf_z : f z = (Real.exp (φ z) : ℂ) := by simp [f, div_self hKzz_ne]
-  have hf_pt : ∀ w, ‖f w‖ * Real.exp (-φ w) ≤ (C_B / c) * Real.exp (-ε * dist w z) := fun w ↦ by
-    simp only [f, norm_mul, norm_div, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
-    have hexp : Real.exp (φ w + φ z - ε * dist w z) * Real.exp (φ z) * Real.exp (-φ w) =
-        Real.exp (2 * φ z) * Real.exp (-ε * dist w z) := by
-      rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add]; congr 1; ring
-    have h2ne : Real.exp (2 * φ z) ≠ 0 := (Real.exp_pos _).ne'
-    calc (‖K w z‖ / ‖K z z‖) * Real.exp (φ z) * Real.exp (-φ w)
-        ≤ (C_B * Real.exp (φ w + φ z - ε * dist w z)) / (c * Real.exp (2 * φ z)) *
-            Real.exp (φ z) * Real.exp (-φ w) := by gcongr; exact hK_bd w z
-      _ = C_B * (Real.exp (φ w + φ z - ε * dist w z) * Real.exp (φ z) * Real.exp (-φ w)) /
-            (c * Real.exp (2 * φ z)) := by ring
-      _ = (C_B / c) * Real.exp (-ε * dist w z) := by rw [hexp]; field_simp [h2ne]
-  have hf_norm : fockNorm φ p f ≤ (C_peak.toNNReal : ℝ≥0∞) := by
-    rw [← ENNReal.ofReal_coe_nnreal, Real.coe_toNNReal C_peak hC_peak.le]
-    by_cases hp_inf : p = ∞
-    · simp only [fockNorm, hp_inf, ↓reduceIte]
-      refine iSup_le fun w ↦ ENNReal.ofReal_le_ofReal ?_
-      have hexp1 : Real.exp (-ε * dist w z) ≤ 1 :=
-        Real.exp_le_one_iff.mpr (by nlinarith [hε.le, (dist_nonneg : 0 ≤ dist w z)])
-      calc ‖f w‖ * Real.exp (-φ w) ≤ (C_B / c) * Real.exp (-ε * dist w z) := hf_pt w
-        _ ≤ (C_B / c) * 1 := mul_le_mul_of_nonneg_left hexp1 (by positivity)
-        _ ≤ (C_B / c) * max 1 (2 * Real.pi / ε ^ 2) :=
-            mul_le_mul_of_nonneg_left (le_max_left _ _) (by positivity)
-    · have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
-      set q : ℝ := p.toReal
-      have hq1 : 1 ≤ q := ENNReal.toReal_mono hp_inf hp
-      have hq0 : 0 < q := by linarith
-      have hm_f : AEStronglyMeasurable (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) volume :=
-        (hf_diff.continuous.mul
-          (Complex.continuous_ofReal.comp hφ.subharmonic.continuous.neg.rexp)).aestronglyMeasurable
-      have hpow : eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume ^ q ≤
-          ENNReal.ofReal ((C_B / c) ^ q * (2 * Real.pi / ε ^ 2)) := by
-        rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp_inf hm_f, one_div,
-          ← ENNReal.rpow_mul, inv_mul_cancel₀ hq0.ne', ENNReal.rpow_one]
-        calc ∫⁻ w, ‖f w * (Real.exp (-φ w) : ℂ)‖ₑ ^ q
-            ≤ ∫⁻ w, ENNReal.ofReal ((C_B / c) ^ q) *
-                ENNReal.ofReal (Real.exp (-(q * ε) * dist w z)) := by
-              refine lintegral_mono fun w ↦ ?_
-              rw [← ofReal_norm, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hq0.le,
-                ← ENNReal.ofReal_mul (by positivity)]
-              refine ENNReal.ofReal_le_ofReal ?_
-              rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
-              calc (‖f w‖ * Real.exp (-φ w)) ^ q
-                  ≤ ((C_B / c) * Real.exp (-ε * dist w z)) ^ q :=
-                    Real.rpow_le_rpow (by positivity) (hf_pt w) hq0.le
-                _ = (C_B / c) ^ q * Real.exp (-(q * ε) * dist w z) := by
-                    rw [Real.mul_rpow (by positivity) (Real.exp_pos _).le, ← Real.exp_mul]
-                    congr 2; ring
-          _ = ENNReal.ofReal ((C_B / c) ^ q) * ENNReal.ofReal (2 * Real.pi / (q * ε) ^ 2) := by
-              rw [lintegral_const_mul' _ _ ENNReal.ofReal_ne_top,
-                lintegral_exp_neg_mul_dist z (by positivity)]
-          _ ≤ ENNReal.ofReal ((C_B / c) ^ q * (2 * Real.pi / ε ^ 2)) := by
-              rw [← ENNReal.ofReal_mul (by positivity)]
-              refine ENNReal.ofReal_le_ofReal ?_
-              have hq_sq : ε ^ 2 ≤ (q * ε) ^ 2 :=
-                pow_le_pow_left₀ hε.le (le_mul_of_one_le_left hε.le hq1) 2
-              have hdiv : 2 * Real.pi / (q * ε) ^ 2 ≤ 2 * Real.pi / ε ^ 2 :=
-                div_le_div_of_nonneg_left (by positivity) (by positivity) hq_sq
-              gcongr
-      have hnorm_le := ENNReal.rpow_le_rpow hpow (one_div_nonneg.mpr hq0.le)
-      rw [← ENNReal.rpow_mul, mul_one_div_cancel hq0.ne', ENNReal.rpow_one,
-        ENNReal.ofReal_rpow_of_nonneg (by positivity) (one_div_nonneg.mpr hq0.le),
-        Real.mul_rpow (by positivity) (by positivity),
-        ← Real.rpow_mul (by positivity), mul_one_div_cancel hq0.ne', Real.rpow_one] at hnorm_le
-      simp only [fockNorm, hp_inf, ↓reduceIte]
-      refine hnorm_le.trans (ENNReal.ofReal_le_ofReal ?_)
-      have hmax_rpow : (2 * Real.pi / ε ^ 2) ^ (1 / q) ≤ max 1 (2 * Real.pi / ε ^ 2) := by
-        rcases le_or_gt (2 * Real.pi / ε ^ 2) 1 with h1 | h1
-        · exact (Real.rpow_le_one (by positivity) h1 (by positivity)).trans (le_max_left _ _)
-        · have hq_inv : 1 / q ≤ 1 := div_le_one_of_le₀ hq1 hq0.le
-          exact ((Real.rpow_le_rpow_of_exponent_le h1.le hq_inv).trans_eq
-            (Real.rpow_one _)).trans (le_max_right _ _)
-      exact mul_le_mul_of_nonneg_left hmax_rpow (by positivity)
-  exact ⟨f, ⟨hf_diff, hf_norm.trans_lt ENNReal.coe_lt_top⟩, hf_z, hf_norm⟩
 
 end BD

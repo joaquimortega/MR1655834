@@ -21,8 +21,9 @@ noncomputable section
 namespace BD
 
 /-- A sufficiently small perturbation of a separated set is injective. -/
-lemma injective_of_dist_lt {Γ : Set ℂ} {η δ : ℝ} (hη : 0 < η) (hsep : ∀ a ∈ Γ, ∀ b ∈ Γ, a ≠ b → η ≤ dist a b)
-    (hδ_eta : δ ≤ η / 4) {e : Γ → ℂ} (he : ∀ γ : Γ, dist (e γ) γ < δ) : Function.Injective e := by
+lemma injective_of_dist_lt {Γ : Set ℂ} {η δ : ℝ} (hη : 0 < η)
+    (hsep : ∀ a ∈ Γ, ∀ b ∈ Γ, a ≠ b → η ≤ dist a b) (hδ_eta : δ ≤ η / 4) {e : Γ → ℂ} (he : ∀ γ : Γ, dist (e γ) γ < δ) :
+    Function.Injective e := by
   intro γ₁ γ₂ heq
   by_contra hne
   have hne' : (γ₁ : ℂ) ≠ (γ₂ : ℂ) := fun h ↦ hne (Subtype.ext h)

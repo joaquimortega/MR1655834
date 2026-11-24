@@ -2,6 +2,7 @@ import BeurlingDensity.Defs
 import BeurlingDensity.Regularization
 import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BergmanAndDbar.DelinBerndtssonAux
+import BeurlingDensity.BergmanAndDbar.TheoremALocalAux
 import BerndtssonOrtegaCerda.Complex.Pompeiu
 import BerndtssonOrtegaCerda.Complex.Weyl
 
@@ -22,16 +23,6 @@ noncomputable section
 namespace BD
 
 /-! ### General `L¹`, `L^p`, Hölder, and weak `∂̄` helpers -/
-
-private lemma contDiff_of_contDiffOn_of_tsupport_subset {E F : Type*}
-    [NormedAddCommGroup E] [NormedSpace ℝ E] [NormedAddCommGroup F] [NormedSpace ℝ F]
-    {n : WithTop ℕ∞} {Ω : Set E} (hΩ : IsOpen Ω) {f : E → F}
-    (hf : ContDiffOn ℝ n f Ω) (hs : tsupport f ⊆ Ω) : ContDiff ℝ n f := by
-  rw [contDiff_iff_contDiffAt]; intro x
-  by_cases hx : x ∈ Ω
-  · exact hf.contDiffAt (hΩ.mem_nhds hx)
-  · exact contDiffAt_const.congr_of_eventuallyEq
-      (notMem_tsupport_iff_eventuallyEq.mp fun h ↦ hx (hs h))
 
 private lemma isWeakDbarSol_congr_ae {u u' g : ℂ → ℂ} (hu : IsWeakDbarSol univ u g)
     (hae : u' =ᵐ[volume] u) : IsWeakDbarSol univ u' g := by
@@ -155,19 +146,6 @@ private lemma locallyIntegrable_of_eLpNorm_mul_exp_lt_top {φ : ℂ → ℝ} (h�
     LocallyIntegrableOn g univ :=
   LocallyIntegrable.locallyIntegrableOn (fun x ↦ ⟨closedBall x 1, closedBall_mem_nhds x one_pos,
     integrableOn_compact_of_eLpNorm_mul_exp_lt_top hφ hp hg hgp (isCompact_closedBall x 1)⟩) univ
-
-private lemma eLpNorm_two_le_of_sq_le {s : Set ℂ} {g : ℂ → ℂ}
-    (hg : AEStronglyMeasurable g (volume.restrict s)) {R : ℝ} (hR : 0 ≤ R)
-    (hsq : ∫⁻ w in s, ‖g w‖ₑ ^ (2 : ℝ) ≤ ENNReal.ofReal R) :
-    eLpNorm g 2 (volume.restrict s) ≤ ENNReal.ofReal (Real.sqrt R) := by
-  have h1 : eLpNorm g 2 (volume.restrict s) ^ 2 ≤ ENNReal.ofReal R := by
-    rwa [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by norm_num) hg,
-      ENNReal.toReal_ofNat, one_div, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul,
-      Nat.cast_ofNat, inv_mul_cancel₀ (by norm_num), ENNReal.rpow_one]
-  have h2 := ENNReal.rpow_le_rpow h1 (by norm_num : (0 : ℝ) ≤ 1 / 2)
-  rwa [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, Nat.cast_ofNat,
-    mul_one_div_cancel (by norm_num), ENNReal.rpow_one,
-    ENNReal.ofReal_rpow_of_nonneg hR (by norm_num), ← Real.sqrt_eq_rpow] at h2
 
 private lemma lintegral_mul_rpow_le_of_one_le {α : Type*} [MeasurableSpace α] {ν : Measure α}
     {A B : α → ℝ≥0∞} (hA : AEMeasurable A ν) (hB : AEMeasurable B ν) {q : ℝ} (hq : 1 ≤ q) :
@@ -425,19 +403,14 @@ private lemma build_local_v {M : ℝ} {φ : ℂ → ℝ} (hφ : ContDiff ℝ 2 �
         ENNReal.ofReal (Real.exp (2 * (480 * M)) / Real.pi) *
           ∫⁻ ζ in unitSquare k, locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ) := by
   set c := sqCenter k
+  obtain ⟨h, hh, hhb⟩ := exists_holo_approx_radius_five hφ hbounds c
   set K₀ := 480 * M
-  obtain ⟨G, hGd, _, hGb⟩ := BOC.exists_local_holo_approx (φ := φ) (a := c) (R := 5) (R' := 6)
-    (M := M) (by norm_num) (by norm_num) hφ.contDiffOn fun z _ ↦ by
-      rw [← paperLap_eq_boc_lap]; exact hbounds z
-  set h : ℂ → ℂ := fun w ↦ 2 * G w
-  have hh : DifferentiableOn ℂ h (ball c 5) := hGd.const_mul 2
-  have hhb : ∀ z ∈ ball c 5, |φ z - φ c - (h z).re| ≤ K₀ := fun z hz ↦ by
-    simpa only [h, mul_re, re_ofNat, im_ofNat, zero_mul, sub_zero,
-      show (16 : ℝ) * M * 5 * 6 = K₀ by ring] using hGb z hz
   have hsq_sub_ball : unitSquare k ⊆ ball c (3 / 4) :=
     fun _ hz ↦ dist_lt_three_quarters_of_mem_unitSquare hz
   have hsq_sub_ball5 : unitSquare k ⊆ ball c 5 :=
     hsq_sub_ball.trans (ball_subset_ball (by norm_num))
+  have hhbU : ∀ z ∈ unitSquare k, |φ z - φ c - (h z).re| ≤ K₀ :=
+    fun z hz ↦ hhb z (hsq_sub_ball5 hz)
   set fk : ℂ → ℂ := (unitSquare k).indicator f
   set F : ℂ → ℂ := (unitSquare k).indicator (fun ζ ↦ f ζ * Complex.exp (-h ζ))
   have hA_lt :
@@ -449,258 +422,57 @@ private lemma build_local_v {M : ℝ} {φ : ℂ → ℝ} (hφ : ContDiff ℝ 2 �
       ((hf.mul (Complex.continuous_ofReal.comp
         hφ.continuous.neg.rexp).aestronglyMeasurable).mono_measure Measure.restrict_le_self)
   have hF_meas : AEStronglyMeasurable F volume :=
-    (aestronglyMeasurable_indicator_iff (measurableSet_unitSquare k)).mpr
-      ((hf.mono_measure Measure.restrict_le_self).mul
-        ((hh.neg.cexp.continuousOn.mono hsq_sub_ball5).aestronglyMeasurable
-          (measurableSet_unitSquare k)))
+    aestronglyMeasurable_indicator_mul_cexp_neg (measurableSet_unitSquare k) hsq_sub_ball5 hh hf
   have hF_L1_le : ∫⁻ ζ, ‖F ζ‖ₑ ≤ ENNReal.ofReal (Real.exp (K₀ + φ c)) *
-      eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p (volume.restrict (unitSquare k)) := by
-    calc ∫⁻ ζ, ‖F ζ‖ₑ
-        = ∫⁻ ζ in unitSquare k, ‖f ζ * Complex.exp (-h ζ)‖ₑ := by
-          rw [← lintegral_indicator (measurableSet_unitSquare k)]
-          exact lintegral_congr fun ζ ↦ by by_cases hζ : ζ ∈ unitSquare k <;> simp [F, hζ]
-      _ ≤ ∫⁻ ζ in unitSquare k, ENNReal.ofReal (Real.exp (K₀ + φ c)) *
-            ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ := by
-          refine setLIntegral_mono_ae' (measurableSet_unitSquare k) (ae_of_all _ fun ζ hζ ↦ ?_)
-          rw [← ofReal_norm, ← ofReal_norm, ← ENNReal.ofReal_mul (Real.exp_pos _).le]
-          refine ENNReal.ofReal_le_ofReal ?_
-          have hbd := (abs_le.mp (hhb ζ (hsq_sub_ball5 hζ))).2
-          rw [norm_mul, Complex.norm_exp, neg_re, norm_mul, Complex.norm_real,
-            Real.norm_of_nonneg (Real.exp_pos _).le]
-          have hexp : Real.exp (-(h ζ).re) ≤ Real.exp (K₀ + φ c) * Real.exp (-φ ζ) := by
-            rw [← Real.exp_add]; exact Real.exp_le_exp.mpr (by linarith)
-          exact (mul_le_mul_of_nonneg_left hexp (norm_nonneg _)).trans_eq (by ring)
-      _ = _ := lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-      _ ≤ _ := by gcongr
+      eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p (volume.restrict (unitSquare k)) :=
+    (lintegral_norm_indicator_mul_cexp_neg_le (measurableSet_unitSquare k) f hhbU).trans
+      (mul_le_mul_of_nonneg_left hA1 zero_le)
   have hF_int : Integrable F :=
     ⟨hF_meas, hF_L1_le.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top hA_lt)⟩
-  let χ : ℂ → ℂ := fun z ↦ (stdBump (z - c) : ℂ)
-  have hχ_cd : ContDiff ℝ (⊤ : ℕ∞) χ :=
-    (Complex.ofRealCLM.contDiff.comp stdBump.contDiff).comp (contDiff_id.sub contDiff_const)
-  have hχ_tsupp : tsupport χ ⊆ closedBall c 2 := closure_minimal (fun z hz ↦ by
-    by_contra hz'; apply hz; rw [mem_closedBall, not_le, dist_eq_norm] at hz'
-    simp [χ, stdBump.zero_of_le_dist (show stdBump.rOut ≤ dist (z - c) 0 by
-      simpa [stdBump, dist_zero_right] using hz'.le)]) isClosed_closedBall
-  have hχ_one : ∀ z ∈ closedBall c 1, χ z = 1 := fun z hz ↦ by
-    simp [χ, stdBump.one_of_mem_closedBall
-      (by simpa [stdBump, mem_closedBall, dist_eq_norm] using hz)]
-  have hχ_norm : ∀ z, ‖χ z‖ ≤ 1 := fun z ↦ by
-    simpa [χ, Real.norm_of_nonneg stdBump.nonneg] using stdBump.le_one
-  let η : ℂ → ℂ := fun z ↦ χ z * Complex.exp (h z)
-  have hη_tsupp : tsupport η ⊆ closedBall c 2 := tsupport_mul_subset_left.trans hχ_tsupp
-  have hη_cd : ContDiff ℝ (⊤ : ℕ∞) η :=
-    contDiff_of_contDiffOn_of_tsupport_subset isOpen_ball
-      (hχ_cd.contDiffOn.mul ((hh.cexp.contDiffOn isOpen_ball).restrict_scalars ℝ))
-      (hη_tsupp.trans (closedBall_subset_ball (by norm_num)))
-  have hη_dbar : ∀ z, dbar η z = dbar χ z * Complex.exp (h z) := fun z ↦ by
-    by_cases hz : z ∈ ball c 5
-    · have he_d : DifferentiableAt ℂ (fun w ↦ Complex.exp (h w)) z :=
-        hh.cexp.differentiableAt (isOpen_ball.mem_nhds hz)
-      rw [dbar_eq_boc_dbar, BOC.dbar_mul (hχ_cd.differentiable (by simp) z)
-        (he_d.restrictScalars ℝ), BOC.dbar_eq_zero_of_differentiableAt he_d,
-        mul_zero, add_zero, ← dbar_eq_boc_dbar]
-    · have hz2 : z ∉ closedBall c 2 := fun h ↦ hz (closedBall_subset_ball (by norm_num) h)
-      rw [dbar_eq_boc_dbar, dbar_eq_boc_dbar,
-        BOC.dbar_congr (notMem_tsupport_iff_eventuallyEq.mp fun h ↦ hz2 (hη_tsupp h)),
-        BOC.dbar_congr (notMem_tsupport_iff_eventuallyEq.mp fun h ↦ hz2 (hχ_tsupp h))]
-      simp [BOC.dbar]
-  have hdbar_η_zero_ball1 : ∀ z ∈ ball c 1, dbar η z = 0 := fun z hz ↦ by
-    have hev : χ =ᶠ[𝓝 z] fun _ ↦ (1 : ℂ) := by
-      filter_upwards [isOpen_ball.mem_nhds hz] with w hw using hχ_one w (ball_subset_closedBall hw)
-    rw [hη_dbar z, dbar_eq_boc_dbar, BOC.dbar_congr hev]; simp [BOC.dbar]
-  have hdbar_η_zero_out : ∀ z ∉ closedBall c 2, dbar η z = 0 := fun z hz ↦ by
-    rw [dbar_eq_boc_dbar, BOC.dbar_congr
-      (notMem_tsupport_iff_eventuallyEq.mp fun h ↦ hz (hη_tsupp h))]
-    simp [BOC.dbar]
-  let CF := BOC.cauchyTransform F
-  let v : ℂ → ℂ := fun z ↦ η z * CF z
-  let g : ℂ → ℂ := fun z ↦ -(dbar η z * CF z)
-  have hCF_sol : IsWeakDbarSol univ CF F := isWeakDbarSol_cauchyTransform_of_integrable hF_int
-  have hv_loc : LocallyIntegrableOn v univ := by
-    rw [show v = fun z ↦ CF z * η z from by ext z; simp [v, mul_comm]]
-    exact hCF_sol.1.mul_continuousOn hη_cd.continuous.continuousOn isClosed_univ.isLocallyClosed
-  have hv_meas : AEStronglyMeasurable v volume := by
-    rw [← Measure.restrict_univ (μ := volume)]; exact hv_loc.aestronglyMeasurable
-  have hF_tsupp : tsupport F ⊆ closedBall c (3 / 4) := closure_minimal (fun z hz ↦ by
-    by_contra hz'; apply hz
-    simp [F, show z ∉ unitSquare k from fun h ↦ hz' (ball_subset_closedBall (hsq_sub_ball h))])
-    isClosed_closedBall
-  have hCF_diff : DifferentiableOn ℂ CF (closedBall c (3 / 4))ᶜ :=
-    BOC.differentiableOn_cauchyTransform hF_int (disjoint_compl_right.mono_left hF_tsupp)
-  have hdbar_η_tsupp : tsupport (BOC.dbar η) ⊆ (closedBall c (3 / 4))ᶜ :=
-    (show tsupport (BOC.dbar η) ⊆ (ball c 1)ᶜ from closure_minimal (fun z hz hmem ↦
-      (Function.mem_support.mp hz) (by rw [← dbar_eq_boc_dbar]; exact hdbar_η_zero_ball1 z hmem))
-      isOpen_ball.isClosed_compl).trans
-      (compl_subset_compl.mpr (closedBall_subset_ball (by norm_num)))
-  have hg_cont : Continuous g := by
-    have h1 := BOC.continuous_mul_of_tsupport_subset
-      (isClosed_closedBall (x := c) (ε := (3 / 4 : ℝ))).isOpen_compl hCF_diff.continuousOn
-      (BOC.continuous_dbar (BOC.contDiff_one_of_top hη_cd)) hdbar_η_tsupp
-    rw [show g = fun z ↦ -(CF z * BOC.dbar η z) from by ext z; simp [g, dbar_eq_boc_dbar, mul_comm]]
-    exact h1.neg
-  have hg_supp : ∀ z ∉ closedBall c 2, g z = 0 := fun z hz ↦ by simp [g, hdbar_η_zero_out z hz]
+  obtain ⟨χ, hχ_cd, hχ_tsupp, hχ_one, hχ_norm, hχ_zero, hdχ_ball1, hdχ_out, hdχ_B⟩ :=
+    exists_cutoff_of_bump stdBump (r := 1) (R := 2) rfl rfl c hB_χ
+  obtain ⟨hη_cd, hη_tsupp, hη_dbar⟩ := cutoff_mul_cexp_props (by norm_num) hχ_cd hχ_tsupp hh
+  set η : ℂ → ℂ := fun z ↦ χ z * Complex.exp (h z)
+  have hdbar_η_ball1 : ∀ z ∈ ball c 1, dbar η z = 0 := fun z hz ↦ by
+    rw [hη_dbar z, hdχ_ball1 z hz, zero_mul]
+  have hdbar_η_out : ∀ z ∉ closedBall c 2, dbar η z = 0 := fun z hz ↦ by
+    rw [hη_dbar z, hdχ_out z hz, zero_mul]
+  set CF := BOC.cauchyTransform F
+  set v : ℂ → ℂ := fun z ↦ η z * CF z
+  set g : ℂ → ℂ := fun z ↦ -(dbar η z * CF z)
+  have hF_tsupp : tsupport F ⊆ closedBall c (3 / 4) :=
+    tsupport_indicator_subset_closedBall hsq_sub_ball _
+  have hg_cont : Continuous g :=
+    continuous_dbar_mul_cauchyTransform hF_int hF_tsupp hη_cd hdbar_η_ball1
+  have hg_supp : ∀ z ∉ closedBall c 2, g z = 0 := fun z hz ↦ by simp [g, hdbar_η_out z hz]
+  have hg_cs : HasCompactSupport g := HasCompactSupport.of_support_subset_isCompact
+    (isCompact_closedBall c 2) fun z hz ↦ by by_contra h; exact hz (hg_supp z h)
   have hfk_int : Integrable fk :=
     ((integrableOn_compact_of_eLpNorm_mul_exp_lt_top hφ.continuous hp hf hfp
       (isCompact_closedBall c 1)).mono_set (hsq_sub_ball.trans (ball_subset_closedBall.trans
       (closedBall_subset_closedBall (by norm_num))))).integrable_indicator
       (measurableSet_unitSquare k)
-  have hfg_loc : LocallyIntegrableOn (fk - g) univ :=
-    (hfk_int.sub (hg_cont.integrable_of_hasCompactSupport
-      (HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall c 2) fun z hz ↦ by
-        by_contra h; exact hz (hg_supp z h)))).locallyIntegrable.locallyIntegrableOn _
-  have hv_sol : IsWeakDbarSol univ v (fk - g) := by
-    refine ⟨hv_loc, hfg_loc, fun α hα hαc _ ↦ ?_⟩
-    let αt : ℂ → ℂ := fun z ↦ η z * α z
-    have hweak := hCF_sol.2.2 αt (hη_cd.mul hα) hαc.mul_left (subset_univ _)
-    have hα1 := BOC.contDiff_one_of_top hα
-    have hi_g : Integrable fun z ↦ (dbar η z * CF z) * α z := by
-      rw [show (fun z ↦ (dbar η z * CF z) * α z) = fun z ↦ (-g z) * α z from by ext z; simp [g]]
-      exact (hg_cont.neg.mul hα1.continuous).integrable_of_hasCompactSupport hαc.mul_left
-    have hi_v : Integrable fun z ↦ v z * dbar α z :=
-      BOC.integrable_mul_dbar_of_locallyIntegrableOn hv_loc hα1 hαc (subset_univ _)
-    have hi_fk : Integrable fun z ↦ fk z * α z := by
-      obtain ⟨B_α, hB_α⟩ := hαc.isCompact.exists_bound_of_continuousOn hα1.continuous.continuousOn
-      refine (hfk_int.norm.mul_const (max B_α 0)).mono'
-        (hfk_int.aestronglyMeasurable.mul hα1.continuous.aestronglyMeasurable)
-        (ae_of_all _ fun z ↦ ?_)
-      rw [norm_mul]; refine mul_le_mul_of_nonneg_left ?_ (norm_nonneg _)
-      by_cases hz : z ∈ tsupport α
-      · exact (hB_α z hz).trans (le_max_left _ _)
-      · rw [image_eq_zero_of_notMem_tsupport hz, norm_zero]; exact le_max_right _ _
-    have hd_αt : ∀ z, dbar αt z = dbar η z * α z + η z * dbar α z := fun z ↦ by
-      rw [dbar_eq_boc_dbar, BOC.dbar_mul (hη_cd.differentiable (by simp) z)
-        (hα.differentiable (by simp) z), ← dbar_eq_boc_dbar, ← dbar_eq_boc_dbar]
-    have heq1 : (fun z ↦ CF z * dbar αt z) =
-        fun z ↦ (dbar η z * CF z) * α z + v z * dbar α z := by
-      ext z; rw [hd_αt z]; simp only [v]; ring
-    have heq2 : (fun z ↦ F z * αt z) = fun z ↦ fk z * α z := by
-      ext z; by_cases hz : z ∈ unitSquare k
-      · have hχ1 : χ z = 1 := hχ_one z (ball_subset_closedBall (hsq_sub_ball.trans
-          (ball_subset_ball (by norm_num)) hz))
-        simp only [F, fk, αt, η, indicator_of_mem hz, hχ1, one_mul]
-        rw [mul_assoc (f z), ← mul_assoc (Complex.exp (-h z)), ← Complex.exp_add,
-          neg_add_cancel, Complex.exp_zero, one_mul]
-      · simp [F, fk, hz]
-    rw [heq1, heq2, integral_add hi_g hi_v] at hweak
-    rw [show (fun z ↦ (fk - g) z * α z) = fun z ↦ fk z * α z + (dbar η z * CF z) * α z from by
-      ext z; simp only [g, Pi.sub_apply]; ring, integral_add hi_fk hi_g]
-    linear_combination hweak
-  have hv_supp : ∀ z ∉ ball c 2, v z = 0 := fun z hz ↦ by
-    rw [mem_ball, not_lt, dist_eq_norm] at hz
-    simp [v, η, χ, stdBump.zero_of_le_dist (show stdBump.rOut ≤ dist (z - c) 0 by
-      simpa [stdBump, dist_zero_right] using hz)]
-  refine ⟨v, g, h, hv_meas, hg_cont, hg_supp, hh, hhb, hv_sol, hv_supp, ?_, ?_⟩
-  · intro z
-    by_cases hz1 : z ∈ ball c 1
-    · rw [show g z = 0 by simp [g, hdbar_η_zero_ball1 z hz1], norm_zero, zero_mul]; positivity
-    · by_cases hz2 : z ∈ closedBall c 2
-      · have h1_le : 1 ≤ dist z c := by simpa [mem_ball] using hz1
-        have hCF_le : ‖CF z‖ ≤ (4 / Real.pi) * Real.exp (K₀ + φ c) *
-            (eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p
-              (volume.restrict (unitSquare k))).toReal := by
-          have hpt : ∀ ζ, ‖F ζ / (z - ζ)‖ₑ ≤ 4 * ‖F ζ‖ₑ := fun ζ ↦ by
-            by_cases hζ : ζ ∈ unitSquare k
-            · have hζc := dist_lt_three_quarters_of_mem_unitSquare hζ
-              have htri := dist_triangle z ζ c
-              have hdzζ : (1 / 4 : ℝ) ≤ ‖z - ζ‖ := by rw [← dist_eq_norm]; linarith
-              rw [div_eq_mul_inv, eNorm_mul, mul_comm, ← ofReal_norm, norm_inv,
-                show (4 : ℝ≥0∞) = ENNReal.ofReal 4 by norm_num]
-              exact mul_le_mul_of_nonneg_right
-                (ENNReal.ofReal_le_ofReal (inv_le_of_inv_le₀ (by norm_num) (by linarith))) zero_le
-            · simp [F, hζ]
-          have hnorm_int : ‖∫ ζ, F ζ / (z - ζ)‖ ≤ 4 * (∫⁻ ζ, ‖F ζ‖ₑ).toReal := by
-            have h1 : ‖∫ ζ, F ζ / (z - ζ)‖ₑ ≤ ∫⁻ ζ, 4 * ‖F ζ‖ₑ :=
-              (eNorm_integral_le_lintegral_eNorm _).trans (lintegral_mono hpt)
-            rw [lintegral_const_mul' _ _ (by norm_num), ← ofReal_norm] at h1
-            have h2 := ENNReal.toReal_mono (ENNReal.mul_ne_top (by norm_num) hF_int.2.ne) h1
-            rwa [ENNReal.toReal_ofReal (norm_nonneg _), ENNReal.toReal_mul,
-              show (4 : ℝ≥0∞).toReal = 4 by norm_num] at h2
-          have hF_toReal : (∫⁻ ζ, ‖F ζ‖ₑ).toReal ≤ Real.exp (K₀ + φ c) *
-              (eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p
-                (volume.restrict (unitSquare k))).toReal := by
-            have hle := ENNReal.toReal_mono (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hA_lt.ne)
-              hF_L1_le
-            rwa [ENNReal.toReal_mul, ENNReal.toReal_ofReal (Real.exp_pos _).le] at hle
-          dsimp only [CF]; rw [BOC.cauchyTransform, norm_mul, norm_div, norm_one,
-            Complex.norm_real, Real.norm_of_nonneg Real.pi_pos.le]
-          exact (mul_le_mul_of_nonneg_left (hnorm_int.trans (mul_le_mul_of_nonneg_left hF_toReal
-            (by norm_num))) (by positivity)).trans_eq (by ring)
-        have hdbar_χ : ‖dbar χ z‖ ≤ B_χ := by
-          rw [dbar_eq_boc_dbar, BOC.dbar_comp_sub (fun w ↦ (stdBump w : ℂ)) c z, ← dbar_eq_boc_dbar]
-          exact hB_χ (z - c)
-        have hexp_z : ‖Complex.exp (h z)‖ * Real.exp (-φ z) ≤ Real.exp (K₀ - φ c) := by
-          rw [Complex.norm_exp, ← Real.exp_add]
-          exact Real.exp_le_exp.mpr
-            (by linarith [(abs_le.mp (hhb z (closedBall_subset_ball (by norm_num) hz2))).1])
-        have hexp_cancel : Real.exp (K₀ - φ c) * Real.exp (K₀ + φ c) = Real.exp (2 * K₀) := by
-          rw [← Real.exp_add]; congr 1; ring
-        calc ‖g z‖ * Real.exp (-φ z)
-            = ‖dbar χ z‖ * (‖Complex.exp (h z)‖ * Real.exp (-φ z)) * ‖CF z‖ := by
-              simp only [g, norm_neg, hη_dbar z, norm_mul]; ring
-          _ ≤ B_χ * Real.exp (K₀ - φ c) * ((4 / Real.pi) * Real.exp (K₀ + φ c) *
-                (eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p
-                  (volume.restrict (unitSquare k))).toReal) := by gcongr
-          _ = _ := by rw [← hexp_cancel]; ring
-      · rw [hg_supp z hz2, norm_zero, zero_mul]; positivity
-  · intro z
-    by_cases hz : z ∈ ball c 2
-    · have hz5 : z ∈ ball c 5 := ball_subset_ball (by norm_num) hz
-      have hCF_e : ‖CF z‖ₑ ≤ ENNReal.ofReal (1 / Real.pi) * ∫⁻ ζ, ‖F ζ / (z - ζ)‖ₑ := by
-        dsimp only [CF]
-        rw [BOC.cauchyTransform, eNorm_mul, ← ofReal_norm, norm_div, norm_one,
-          Complex.norm_real, Real.norm_of_nonneg Real.pi_pos.le]
-        exact mul_le_mul_of_nonneg_left (eNorm_integral_le_lintegral_eNorm _) zero_le
-      have hexp_z : ‖Complex.exp (h z)‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
-          ENNReal.ofReal (Real.exp (K₀ - φ c)) := by
-        rw [← ofReal_norm, Complex.norm_exp, ← ENNReal.ofReal_mul (Real.exp_pos _).le,
-          ← Real.exp_add]
-        exact ENNReal.ofReal_le_ofReal
-          (Real.exp_le_exp.mpr (by linarith [(abs_le.mp (hhb z hz5)).1]))
-      have hint_F : ∫⁻ ζ, ‖F ζ / (z - ζ)‖ₑ ≤ ENNReal.ofReal (Real.exp (K₀ + φ c)) *
-          ∫⁻ ζ in unitSquare k, locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ := by
-        calc ∫⁻ ζ, ‖F ζ / (z - ζ)‖ₑ
-            = ∫⁻ ζ in unitSquare k, ‖f ζ * Complex.exp (-h ζ) / (z - ζ)‖ₑ := by
-              rw [← lintegral_indicator (measurableSet_unitSquare k)]
-              exact lintegral_congr fun ζ ↦ by by_cases hζ : ζ ∈ unitSquare k <;> simp [F, hζ]
-          _ ≤ ∫⁻ ζ in unitSquare k, ENNReal.ofReal (Real.exp (K₀ + φ c)) *
-                (locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ) := by
-              refine setLIntegral_mono_ae' (measurableSet_unitSquare k) (ae_of_all _ fun ζ hζ ↦ ?_)
-              have hdzζ : z - ζ ∈ ball (0 : ℂ) 3 := by
-                rw [mem_ball, dist_zero_right, ← dist_eq_norm]
-                have h1 : dist z c < 2 := hz
-                have h2 : dist ζ c < 3 / 4 := dist_lt_three_quarters_of_mem_unitSquare hζ
-                linarith [dist_triangle_right z ζ c]
-              have hbd := (abs_le.mp (hhb ζ (hsq_sub_ball5 hζ))).2
-              have hexp : Real.exp (-(h ζ).re) ≤ Real.exp (K₀ + φ c) * Real.exp (-φ ζ) := by
-                rw [← Real.exp_add]; exact Real.exp_le_exp.mpr (by linarith)
-              have hreal : ‖f ζ * Complex.exp (-h ζ) / (z - ζ)‖ ≤
-                  Real.exp (K₀ + φ c) * (‖z - ζ‖⁻¹ * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖) := by
-                rw [norm_div, norm_mul, Complex.norm_exp, neg_re, norm_mul, Complex.norm_real,
-                  Real.norm_of_nonneg (Real.exp_pos _).le, div_eq_mul_inv]
-                exact (mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hexp (norm_nonneg _))
-                  (inv_nonneg.mpr (norm_nonneg _))).trans_eq (by ring)
-              simp only [locCauchyKernel, indicator_of_mem hdzζ, ← ofReal_norm]
-              refine (ENNReal.ofReal_le_ofReal hreal).trans_eq ?_
-              rw [ENNReal.ofReal_mul (Real.exp_pos _).le,
-                ENNReal.ofReal_mul (inv_nonneg.mpr (norm_nonneg _))]
-          _ = _ := lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-      have hc_eq : ENNReal.ofReal (Real.exp (K₀ - φ c)) *
-          (ENNReal.ofReal (1 / Real.pi) * ENNReal.ofReal (Real.exp (K₀ + φ c))) =
-          ENNReal.ofReal (Real.exp (2 * K₀) / Real.pi) := by
-        rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (Real.exp_pos _).le]
-        congr 1; rw [mul_left_comm, ← Real.exp_add]
-        simp only [show (K₀ - φ c) + (K₀ + φ c) = 2 * K₀ by ring]; ring
-      calc ‖v z‖ₑ * ENNReal.ofReal (Real.exp (-φ z))
-          = ‖χ z‖ₑ * (‖Complex.exp (h z)‖ₑ * ENNReal.ofReal (Real.exp (-φ z))) * ‖CF z‖ₑ := by
-            simp only [v, η, eNorm_mul]; ring
-        _ ≤ 1 * ENNReal.ofReal (Real.exp (K₀ - φ c)) *
-              (ENNReal.ofReal (1 / Real.pi) * (ENNReal.ofReal (Real.exp (K₀ + φ c)) *
-                ∫⁻ ζ in unitSquare k, locCauchyKernel (z - ζ) *
-                  ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ)) := by
-            gcongr
-            · rw [← ofReal_norm, ENNReal.ofReal_le_one]; exact hχ_norm z
-            · exact hCF_e.trans (mul_le_mul_of_nonneg_left hint_F zero_le)
-        _ = _ := by rw [← hc_eq]; ring
+  have hFη : ∀ z, F z * η z = fk z :=
+    indicator_mul_cexp_neg_mul_cutoff (U := unitSquare k) fun z hz ↦ hχ_one z
+      (ball_subset_closedBall (hsq_sub_ball.trans (ball_subset_ball (by norm_num)) hz))
+  have hv_sol : IsWeakDbarSol univ v (fk - g) :=
+    isWeakDbarSol_cutoff_mul_cauchyTransform (isWeakDbarSol_cauchyTransform_of_integrable hF_int)
+      hη_cd hFη hfk_int hg_cont hg_cs
+  have hv_meas : AEStronglyMeasurable v volume := by
+    have := hv_sol.1.aestronglyMeasurable; rwa [Measure.restrict_univ] at this
+  have hv_supp : ∀ z ∉ ball c 2, v z = 0 := fun z hz ↦ by simp [v, η, hχ_zero z hz]
+  refine ⟨v, g, h, hv_meas, hg_cont, hg_supp, hh, hhb, hv_sol, hv_supp, fun z ↦ ?_, fun z ↦ ?_⟩
+  · exact norm_cutoff_correction_le (c := c) (hη_dbar z) (hdbar_η_ball1 z) (hdbar_η_out z)
+      hB_χ0.le (hdχ_B z) (fun hz2 ↦ hhb z (closedBall_subset_ball (by norm_num) hz2))
+      ENNReal.toReal_nonneg
+      fun hz1 ↦ norm_cauchyTransform_le_of_far (U := unitSquare k) hsq_sub_ball
+        (fun ζ hζ ↦ by simp [F, hζ]) hF_int (Real.exp_pos _).le hF_L1_le hA_lt.ne hz1
+  · by_cases hz : z ∈ ball c 2
+    · have hint_F := lintegral_norm_div_le_kernel (U := unitSquare k) (measurableSet_unitSquare k)
+        hsq_sub_ball (mem_ball.mp hz) f hhbU
+      exact eNorm_cutoff_mul_exp_mul_le (φ := φ) (z := z) (K₀ := K₀) (E := φ c) (hχ_norm z)
+        (eNorm_cexp_mul_exp_neg_le (hhb z (ball_subset_ball (by norm_num) hz)))
+        ((eNorm_cauchyTransform_le F z).trans (mul_le_mul_of_nonneg_left hint_F zero_le))
     · simp [hv_supp z hz]
 
 private lemma build_local_w {m M C_DB ε C_pt C₁ : ℝ}
@@ -739,22 +511,7 @@ private lemma build_local_w {m M C_DB ε C_pt C₁ : ℝ}
     simp only [R_db]; rw [Real.sqrt_mul (by positivity), Real.sqrt_sq (by positivity)]; ring
   have hg_supp3 : ∀ z ∉ ball c 3, g z = 0 :=
     fun z hz ↦ hg_supp z fun hm' ↦ hz (closedBall_subset_ball (by norm_num) hm')
-  have hg_L2 : ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) ≤
-      ENNReal.ofReal (Real.pi * 9 * (C₁ * A_real) ^ 2) := by
-    calc ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z))
-        ≤ ∫⁻ z, (ball c 3).indicator (fun _ ↦ ENNReal.ofReal ((C₁ * A_real) ^ 2)) z :=
-          lintegral_mono fun z ↦ by
-            by_cases hz : z ∈ ball c 3
-            · rw [indicator_of_mem hz]; refine ENNReal.ofReal_le_ofReal ?_
-              rw [show ‖g z‖ ^ 2 * Real.exp (-2 * φ z) = (‖g z‖ * Real.exp (-φ z)) ^ 2 by
-                rw [mul_pow, ← Real.exp_nat_mul]; ring_nf]
-              exact pow_le_pow_left₀ (by positivity) (hg_bd z) 2
-            · simp [hg_supp3 z hz]
-      _ = ENNReal.ofReal ((C₁ * A_real) ^ 2) * volume (ball c 3) := by
-          rw [lintegral_indicator measurableSet_ball, setLIntegral_const, mul_comm]
-      _ = _ := by
-          rw [BOC.volume_ball_complex c (by norm_num), ← ENNReal.ofReal_mul (by positivity)]
-          congr 1; ring
+  have hg_L2 := lintegral_sq_mul_exp_le_of_bound (c := c) hg_supp3 hg_bd
   obtain ⟨w₀, hw₀_sol, _, hw₀_decay⟩ := hdb φ hφ hφ_lap c g hg_cont.aestronglyMeasurable
     hg_supp3 (hg_L2.trans_lt ENNReal.ofReal_lt_top)
   have hw₀_decay' :
@@ -768,225 +525,543 @@ private lemma build_local_w {m M C_DB ε C_pt C₁ : ℝ}
     Complex.continuous_ofReal.comp hφ.continuous.neg.rexp
   have hw₀_w_meas : AEStronglyMeasurable (fun w ↦ w₀ w * (Real.exp (-φ w) : ℂ)) volume :=
     hw₀_meas.mul hexp_meas.aestronglyMeasurable
-  have hbw := isBoundedLapWeight_of_contDiff hφ hm hmM hφ_lap
+  have hpt2 : LocalL2PointBound φ C_pt :=
+    hpt φ _ m (isBoundedLapWeight_of_contDiff hφ hm hmM hφ_lap) 2 one_le_two (by norm_num)
   have hw₀_L2_ball : ∀ z : ℂ, eLpNorm (fun w ↦ w₀ w * (Real.exp (-φ w) : ℂ)) 2
       (volume.restrict (ball z 1)) ≤ ENNReal.ofReal (Real.sqrt R_db) := fun z ↦ by
-    refine eLpNorm_two_le_of_sq_le (hw₀_w_meas.mono_measure Measure.restrict_le_self)
-      (by positivity) ?_
-    calc ∫⁻ w in ball z 1, ‖w₀ w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ)
-        ≤ ∫⁻ w, ENNReal.ofReal (‖w₀ w‖ ^ 2 * Real.exp (-2 * φ w)) := by
-          rw [setLIntegral_congr_fun measurableSet_ball fun w _ ↦ eNorm_mul_exp_sq w]
-          exact setLIntegral_le_lintegral _ _
-      _ ≤ ∫⁻ w, ENNReal.ofReal (‖w₀ w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε * dist w c)) :=
-          lintegral_mono fun w ↦ ENNReal.ofReal_le_ofReal (by
-            have : 0 ≤ 2 * ε * dist w c := mul_nonneg (by positivity) dist_nonneg
-            gcongr; linarith)
-      _ ≤ ENNReal.ofReal R_db := hw₀_decay'
-  set Ω_far : Set ℂ := (closedBall c 3)ᶜ
-  have hw₀_far : BOC.IsWeakDbarSol Ω_far w₀ 0 :=
-    (((isWeakDbarSol_iff_boc _ _ _).mp hw₀_sol).mono (subset_univ Ω_far)).congr
-      isClosed_closedBall.isOpen_compl
-      fun z hz ↦ hg_supp3 z fun hm' ↦ hz (ball_subset_closedBall hm')
-  obtain ⟨H_far, hH_far_diff, hH_far_ae⟩ :=
-    hw₀_far.exists_holomorphic isClosed_closedBall.isOpen_compl
+    simpa using eLpNorm_mul_exp_ball_le_of_decay (c := c) (z := z) (s := 1)
+      (hw₀_w_meas.mono_measure Measure.restrict_le_self) zero_le_one (by positivity)
+      (fun w _ ↦ by rw [one_mul]; exact Real.one_le_exp (by positivity)) hw₀_decay'
+  obtain ⟨H_far, hH_far_ae, hH_far_bd'⟩ := exists_far_field hpt2 hC_pt.le hε.le (by positivity)
+    hφ.continuous hw₀_sol hg_supp3 hw₀_decay'
   have hH_far_bd : ∀ z : ℂ, 4 ≤ dist z c → ‖H_far z‖ * Real.exp (-φ z) ≤
       C_pt * Real.exp ε * Real.sqrt (C_DB * Real.pi * 9) * C₁ *
-        Real.exp (-ε * dist z c) * A_real := fun z hz ↦ by
-    have hsub : ball z 1 ⊆ Ω_far := fun w hw ↦ by
-      rw [mem_compl_iff, mem_closedBall, not_le]
-      have htri := dist_triangle z w c
-      rw [dist_comm z w] at htri; linarith [mem_ball.mp hw]
-    have hpt_z := hpt φ _ m hbw 2 one_le_two (by norm_num) z H_far (hH_far_diff.mono hsub)
-    have hae_z : (fun w ↦ H_far w * (Real.exp (-φ w) : ℂ)) =ᵐ[volume.restrict (ball z 1)]
-        fun w ↦ w₀ w * (Real.exp (-φ w) : ℂ) :=
-      (ae_restrict_of_ae_restrict_of_subset hsub hH_far_ae).mono fun _ hw ↦ by simp only [hw]
-    rw [eLpNorm_congr_ae hae_z] at hpt_z
-    have hL2_z : eLpNorm (fun w ↦ w₀ w * (Real.exp (-φ w) : ℂ)) 2 (volume.restrict (ball z 1)) ≤
-        ENNReal.ofReal (Real.sqrt (Real.exp (2 * ε - 2 * ε * dist z c) * R_db)) := by
-      refine eLpNorm_two_le_of_sq_le (hw₀_w_meas.mono_measure Measure.restrict_le_self)
-        (by positivity) ?_
-      calc ∫⁻ w in ball z 1, ‖w₀ w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ)
-          = ∫⁻ w in ball z 1, ENNReal.ofReal (‖w₀ w‖ ^ 2 * Real.exp (-2 * φ w)) :=
-            setLIntegral_congr_fun measurableSet_ball fun w _ ↦ eNorm_mul_exp_sq w
-        _ ≤ ∫⁻ w in ball z 1, ENNReal.ofReal (Real.exp (2 * ε - 2 * ε * dist z c)) *
-              ENNReal.ofReal (‖w₀ w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε * dist w c)) := by
-            refine setLIntegral_mono_ae' measurableSet_ball (ae_of_all _ fun w hw ↦ ?_)
-            rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]; refine ENNReal.ofReal_le_ofReal ?_
-            have htri := dist_triangle z w c; have hdw : dist w z < 1 := hw
-            rw [dist_comm z w] at htri
-            have hexp : Real.exp (-2 * φ w) ≤ Real.exp (2 * ε - 2 * ε * dist z c) *
-                Real.exp (-2 * φ w + 2 * ε * dist w c) := by
-              rw [← Real.exp_add]; exact Real.exp_le_exp.mpr (by nlinarith)
-            exact (mul_le_mul_of_nonneg_left hexp (sq_nonneg _)).trans_eq (by ring)
-        _ = ENNReal.ofReal (Real.exp (2 * ε - 2 * ε * dist z c)) * ∫⁻ w in ball z 1,
-              ENNReal.ofReal (‖w₀ w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε * dist w c)) :=
-            lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-        _ ≤ _ := by
-            rw [ENNReal.ofReal_mul (Real.exp_pos _).le]
-            exact mul_le_mul_of_nonneg_left ((setLIntegral_le_lintegral _ _).trans hw₀_decay')
-              zero_le
-    have hpt_z' := hpt_z.trans (mul_le_mul_of_nonneg_left hL2_z zero_le)
-    rw [← ENNReal.ofReal_mul hC_pt.le, ENNReal.ofReal_le_ofReal_iff (by positivity),
-      Real.sqrt_mul (Real.exp_pos _).le, ← Real.exp_half, hsqrt_R,
-      show (2 * ε - 2 * ε * dist z c) / 2 = ε - ε * dist z c by ring,
-      Real.exp_sub, div_eq_mul_inv, ← Real.exp_neg, ← neg_mul] at hpt_z'
-    exact hpt_z'.trans_eq (by ring)
-  let G_near : ℂ → ℂ := fun ζ ↦ Complex.exp (-h ζ) * g ζ
-  have hg_tsupp : tsupport g ⊆ closedBall c 2 :=
-    closure_minimal (fun ζ hζ ↦ by by_contra hm'; exact hζ (hg_supp ζ hm')) isClosed_closedBall
-  have hG_near_tsupp : tsupport G_near ⊆ closedBall c 2 := tsupport_mul_subset_right.trans hg_tsupp
-  have hG_near_cont : Continuous G_near := BOC.continuous_mul_of_tsupport_subset isOpen_ball
-    hh.neg.cexp.continuousOn hg_cont (hg_tsupp.trans (closedBall_subset_ball (by norm_num)))
-  have hG_near_cs : HasCompactSupport G_near := HasCompactSupport.of_support_subset_isCompact
-    (isCompact_closedBall c 2) fun ζ hζ ↦ by
-      by_contra hm'; exact hζ (image_eq_zero_of_notMem_tsupport fun h ↦ hm' (hG_near_tsupp h))
-  have hG_near_bd : ∀ ζ, ‖G_near ζ‖ ≤ C₁ * Real.exp (K₀ + φ c) * A_real := fun ζ ↦ by
-    by_cases hζ : ζ ∈ closedBall c 2
-    · have hexp : Real.exp (-(h ζ).re) ≤ Real.exp (K₀ + φ c - φ ζ) :=
-        Real.exp_le_exp.mpr
-          (by linarith [(abs_le.mp (hhb ζ (closedBall_subset_ball (by norm_num) hζ))).2])
-      dsimp only [G_near]; rw [norm_mul, Complex.norm_exp, neg_re]
-      calc Real.exp (-(h ζ).re) * ‖g ζ‖
-          ≤ Real.exp (K₀ + φ c) * (‖g ζ‖ * Real.exp (-φ ζ)) :=
-            (mul_le_mul_of_nonneg_right hexp (norm_nonneg _)).trans_eq
-              (by rw [sub_eq_add_neg, Real.exp_add]; ring)
-        _ ≤ C₁ * Real.exp (K₀ + φ c) * A_real :=
-            (mul_le_mul_of_nonneg_left (hg_bd ζ) (Real.exp_pos _).le).trans_eq (by ring)
-    · simp only [G_near, hg_supp ζ hζ, mul_zero, norm_zero]; positivity
-  let w_tilde : ℂ → ℂ := fun z ↦ Complex.exp (h z) * BOC.cauchyTransform G_near z
-  have hw_tilde_bd : ∀ z ∈ ball c 5,
-      ‖w_tilde z‖ * Real.exp (-φ z) ≤ 20 * C₁ * Real.exp (2 * K₀) * A_real := fun z hz ↦ by
-    have hCF := BOC.norm_cauchyTransform_le hG_near_bd
-      (hG_near_tsupp.trans (closedBall_subset_closedBall (by norm_num))) (ball_subset_closedBall hz)
-    have hexp_z : Real.exp ((h z).re - φ z) ≤ Real.exp (K₀ - φ c) :=
-      Real.exp_le_exp.mpr (by linarith [(abs_le.mp (hhb z hz)).1])
-    have hexp_c : Real.exp (K₀ - φ c) * Real.exp (K₀ + φ c) = Real.exp (2 * K₀) := by
-      rw [← Real.exp_add]; congr 1; ring
-    rw [norm_mul, Complex.norm_exp, mul_assoc, mul_comm (‖BOC.cauchyTransform G_near z‖),
-      ← mul_assoc, ← Real.exp_add, ← sub_eq_add_neg]
-    exact (mul_le_mul hexp_z hCF (norm_nonneg _) (Real.exp_pos _).le).trans_eq
-      (by rw [← hexp_c]; ring)
-  have hw_tilde_sol : BOC.IsWeakDbarSol (ball c 5) w_tilde g := by
-    have hw_cont : ContinuousOn w_tilde (ball c 5) :=
-      hh.cexp.continuousOn.mul (BOC.continuous_cauchyTransform hG_near_cont hG_near_cs).continuousOn
-    refine ⟨hw_cont.locallyIntegrableOn measurableSet_ball,
-      hg_cont.continuousOn.locallyIntegrableOn measurableSet_ball, fun α hα hαc hs ↦ ?_⟩
-    let αt : ℂ → ℂ := fun z ↦ Complex.exp (h z) * α z
-    have hαt_cd : ContDiff ℝ (⊤ : ℕ∞) αt :=
-      contDiff_of_contDiffOn_of_tsupport_subset isOpen_ball
-        (((hh.cexp.contDiffOn isOpen_ball).restrict_scalars ℝ).mul hα.contDiffOn)
-        (tsupport_mul_subset_right.trans hs)
-    have hweak := (BOC.isWeakDbarSol_cauchyTransform hG_near_cont hG_near_cs).2.2
-      αt hαt_cd hαc.mul_left (subset_univ _)
-    have hd_αt : ∀ z, BOC.dbar αt z = Complex.exp (h z) * BOC.dbar α z := fun z ↦ by
-      by_cases hz : z ∈ ball c 5
-      · have he_d : DifferentiableAt ℂ (fun w ↦ Complex.exp (h w)) z :=
-          hh.cexp.differentiableAt (isOpen_ball.mem_nhds hz)
-        rw [BOC.dbar_mul (he_d.restrictScalars ℝ) (hα.differentiable (by simp) z),
-          BOC.dbar_eq_zero_of_differentiableAt he_d, zero_mul, zero_add]
-      · rw [BOC.dbar_congr (notMem_tsupport_iff_eventuallyEq.mp fun hm' ↦
-          hz (hs (tsupport_mul_subset_right hm'))),
-          BOC.dbar_congr (notMem_tsupport_iff_eventuallyEq.mp fun hm' ↦ hz (hs hm'))]
-        simp [BOC.dbar]
-    have heq1 : (fun z ↦ BOC.cauchyTransform G_near z * BOC.dbar αt z) =
-        fun z ↦ w_tilde z * BOC.dbar α z := by ext z; rw [hd_αt z]; simp only [w_tilde]; ring
-    have heq2 : (fun z ↦ G_near z * αt z) = fun z ↦ g z * α z := by
-      ext z
-      calc Complex.exp (-h z) * g z * (Complex.exp (h z) * α z)
-          = (Complex.exp (-h z) * Complex.exp (h z)) * (g z * α z) := by ring
-        _ = g z * α z := by rw [← Complex.exp_add, neg_add_cancel, Complex.exp_zero, one_mul]
-    rwa [heq1, heq2] at hweak
-  have hdiff_sol : BOC.IsWeakDbarSol (ball c 5) (w₀ - w_tilde) 0 := by
-    simpa only [sub_self] using
-      BOC.IsWeakDbarSol.sub (((isWeakDbarSol_iff_boc _ _ _).mp hw₀_sol).mono (subset_univ _))
-        hw_tilde_sol
-  obtain ⟨H_near, hH_near_diff, hH_near_ae⟩ := hdiff_sol.exists_holomorphic isOpen_ball
-  have hnear_bd : ∀ z ∈ ball c 4, ‖w_tilde z + H_near z‖ * Real.exp (-φ z) ≤
+        Real.exp (-ε * dist z c) * A_real := fun z hz ↦
+    (hH_far_bd' z hz).trans_eq (by
+      rw [hsqrt_R, show ε - ε * dist z c = ε + (-ε * dist z c) by ring, Real.exp_add]; ring)
+  obtain ⟨N, hN_ae, hN_bd⟩ := exists_near_field hpt2 hC_pt.le (by positivity) (by positivity)
+    hφ.continuous hh hhb hg_cont hg_supp hg_bd hw₀_sol hw₀_L2_ball
+  have hnear_bd : ∀ z ∈ ball c 4, ‖N z‖ * Real.exp (-φ z) ≤
       (C_pt * (Real.sqrt (C_DB * Real.pi * 9) * C₁ +
         Real.sqrt Real.pi * (20 * C₁ * Real.exp (2 * K₀))) +
-        20 * C₁ * Real.exp (2 * K₀)) * A_real := fun z hz ↦ by
-    have hz5 : z ∈ ball c 5 := ball_subset_ball (by norm_num) hz
-    have hsub : ball z 1 ⊆ ball c 5 := fun w hw ↦ by
-      rw [mem_ball] at hz hw ⊢; linarith [dist_triangle w z c]
-    have hpt_z := hpt φ _ m hbw 2 one_le_two (by norm_num) z H_near (hH_near_diff.mono hsub)
-    have hae_z : (fun w ↦ H_near w * (Real.exp (-φ w) : ℂ)) =ᵐ[volume.restrict (ball z 1)]
-        (fun w ↦ w₀ w * (Real.exp (-φ w) : ℂ)) -
-          (fun w ↦ w_tilde w * (Real.exp (-φ w) : ℂ)) :=
-      (ae_restrict_of_ae_restrict_of_subset hsub hH_near_ae).mono fun w hw ↦ by
-        dsimp only [Pi.sub_apply] at hw ⊢; rw [← hw, sub_mul]
-    rw [eLpNorm_congr_ae hae_z] at hpt_z
-    have hm_wt : AEStronglyMeasurable (fun w ↦ w_tilde w * (Real.exp (-φ w) : ℂ))
-        (volume.restrict (ball z 1)) :=
-      ((hh.cexp.continuousOn.mul
-        (BOC.continuous_cauchyTransform hG_near_cont hG_near_cs).continuousOn).mono hsub |>.mul
-        hexp_meas.continuousOn).aestronglyMeasurable measurableSet_ball
-    have hw_tilde_L2 : eLpNorm (fun w ↦ w_tilde w * (Real.exp (-φ w) : ℂ)) 2
-        (volume.restrict (ball z 1)) ≤
-        ENNReal.ofReal (Real.sqrt (Real.pi * (20 * C₁ * Real.exp (2 * K₀) * A_real) ^ 2)) := by
-      refine eLpNorm_two_le_of_sq_le hm_wt (by positivity) ?_
-      calc ∫⁻ w in ball z 1, ‖w_tilde w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ)
-          ≤ ∫⁻ _w in ball z 1, ENNReal.ofReal ((20 * C₁ * Real.exp (2 * K₀) * A_real) ^ 2) := by
-            refine setLIntegral_mono_ae' measurableSet_ball (ae_of_all _ fun w hw ↦ ?_)
-            rw [← ofReal_norm, show (2 : ℝ) = ((2 : ℕ) : ℝ) by norm_num, ENNReal.rpow_natCast,
-              ← ENNReal.ofReal_pow (norm_nonneg _)]
-            refine ENNReal.ofReal_le_ofReal (pow_le_pow_left₀ (norm_nonneg _) ?_ 2)
-            rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
-            exact hw_tilde_bd w (hsub hw)
-        _ = ENNReal.ofReal ((20 * C₁ * Real.exp (2 * K₀) * A_real) ^ 2) * volume (ball z 1) :=
-            setLIntegral_const _ _
-        _ = ENNReal.ofReal (Real.pi * (20 * C₁ * Real.exp (2 * K₀) * A_real) ^ 2) := by
-            rw [BOC.volume_ball_complex z zero_le_one, ← ENNReal.ofReal_mul (by positivity)]
-            congr 1; ring
-    have htri : eLpNorm ((fun w ↦ w₀ w * (Real.exp (-φ w) : ℂ)) -
-        (fun w ↦ w_tilde w * (Real.exp (-φ w) : ℂ))) 2 (volume.restrict (ball z 1)) ≤
-        ENNReal.ofReal (Real.sqrt R_db +
-          Real.sqrt (Real.pi * (20 * C₁ * Real.exp (2 * K₀) * A_real) ^ 2)) := by
-      rw [ENNReal.ofReal_add (Real.sqrt_nonneg _) (Real.sqrt_nonneg _)]
-      exact (eLpNorm_sub_le one_le_two).trans (add_le_add (hw₀_L2_ball z) hw_tilde_L2)
-    have hH_le := hpt_z.trans (mul_le_mul_of_nonneg_left htri zero_le)
-    rw [← ENNReal.ofReal_mul hC_pt.le, ENNReal.ofReal_le_ofReal_iff (by positivity), hsqrt_R,
-      Real.sqrt_mul Real.pi_pos.le, Real.sqrt_sq (by positivity)] at hH_le
-    calc ‖w_tilde z + H_near z‖ * Real.exp (-φ z)
-        ≤ ‖H_near z‖ * Real.exp (-φ z) + ‖w_tilde z‖ * Real.exp (-φ z) :=
-          (mul_le_mul_of_nonneg_right (norm_add_le _ _) (Real.exp_pos _).le).trans_eq (by ring)
-      _ ≤ _ := by linarith [hH_le, hw_tilde_bd z hz5]
-  let w : ℂ → ℂ := fun z ↦ if dist z c < 4 then w_tilde z + H_near z else H_far z
-  have hw_ae : w =ᵐ[volume] w₀ := by
-    have h1 : ∀ᵐ z ∂(volume.restrict (ball c 4)), w z = w₀ z := by
-      filter_upwards [ae_restrict_mem measurableSet_ball,
-        ae_restrict_of_ae_restrict_of_subset (ball_subset_ball (by norm_num : (4 : ℝ) ≤ 5))
-          hH_near_ae] with z hz hHn
-      simp only [w, mem_ball.mp hz, ↓reduceIte, ← hHn, Pi.sub_apply]; ring
-    have h2 : ∀ᵐ z ∂(volume.restrict (ball c 4)ᶜ), w z = w₀ z := by
-      have hsub : (ball c 4)ᶜ ⊆ Ω_far := fun z hz ↦ by
-        rw [mem_compl_iff, mem_ball, not_lt] at hz
-        rw [mem_compl_iff, mem_closedBall, not_le]; linarith
-      filter_upwards [ae_restrict_mem measurableSet_ball.compl,
-        ae_restrict_of_ae_restrict_of_subset hsub hH_far_ae] with z hz hHf
-      simp only [w, show ¬ dist z c < 4 from by simpa [mem_ball] using hz, ↓reduceIte, hHf]
-    rw [Filter.EventuallyEq, ae_iff,
-      (Set.inter_union_compl {z | w z ≠ w₀ z} (ball c 4)).symm, measure_union_null]
-    · rwa [← Measure.restrict_apply' measurableSet_ball, ← ae_iff]
-    · rwa [← Measure.restrict_apply' measurableSet_ball.compl, ← ae_iff]
-  refine ⟨w, hw₀_meas.congr hw_ae.symm, isWeakDbarSol_congr_ae hw₀_sol hw_ae, fun z ↦ ?_⟩
-  by_cases hz : dist z c < 4
-  · simp only [w, hz, ↓reduceIte]
-    let C_near := C_pt * (Real.sqrt (C_DB * Real.pi * 9) * C₁ +
-      Real.sqrt Real.pi * (20 * C₁ * Real.exp (2 * K₀))) + 20 * C₁ * Real.exp (2 * K₀)
-    have hexp1 : (1 : ℝ) ≤ Real.exp (4 * ε) * Real.exp (-ε * dist z c) := by
-      rw [← Real.exp_add, ← Real.exp_zero]; exact Real.exp_le_exp.mpr (by nlinarith)
-    have hnn : 0 ≤ C_near := by positivity
-    calc ‖w_tilde z + H_near z‖ * Real.exp (-φ z)
-        ≤ C_near * A_real := hnear_bd z hz
-      _ = C_near * 1 * A_real := by rw [mul_one]
-      _ ≤ C_near * (Real.exp (4 * ε) * Real.exp (-ε * dist z c)) * A_real :=
-          mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left hexp1 hnn) hA_nn
-      _ = C_near * Real.exp (4 * ε) * Real.exp (-ε * dist z c) * A_real := by ring
-      _ ≤ _ := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right (le_max_right _ _)
-          (Real.exp_pos _).le) hA_nn
-  · simp only [w, hz, ↓reduceIte]
-    exact (hH_far_bd z (not_lt.mp hz)).trans ((mul_le_mul_of_nonneg_right
-      (mul_le_mul_of_nonneg_right (le_max_left _ _) (Real.exp_pos _).le) hA_nn).trans_eq (by ring))
+        20 * C₁ * Real.exp (2 * K₀)) * A_real := fun z hz ↦
+    (hN_bd z hz).trans_eq (by rw [hsqrt_R]; ring)
+  let w : ℂ → ℂ := fun z ↦ if dist z c < 4 then N z else H_far z
+  have hw_ae : w =ᵐ[volume] w₀ :=
+    ae_eq_ite_ball_of_ae_eq hN_ae (hH_far_ae.mono fun z hz ↦ hz.symm)
+  refine ⟨w, hw₀_meas.congr hw_ae.symm, isWeakDbarSol_congr_ae hw₀_sol hw_ae, fun z ↦
+    le_max_mul_exp_neg_mul_of_near_far hA_nn hε.le (by positivity) (fun hz ↦ ?_) (fun hz ↦ ?_)⟩
+  · simpa only [w, hz, ↓reduceIte] using hnear_bd z (mem_ball.mpr hz)
+  · simpa only [w, not_lt.mpr hz, ↓reduceIte] using hH_far_bd z hz
+
+/-! ### Assembling the local solutions over the unit-square lattice -/
+
+/-- Weighted `L^p` mass of `f` on the unit square `k`. -/
+private def sqMass (φ : ℂ → ℝ) (f : ℂ → ℂ) (p : ℝ≥0∞) (k : ℤ × ℤ) : ℝ≥0∞ :=
+  eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p (volume.restrict (unitSquare k))
+
+/-- The mass on a unit square is bounded by the global weighted `L^p` norm. -/
+private lemma sqMass_le (φ : ℂ → ℝ) (f : ℂ → ℂ) (p : ℝ≥0∞) (k : ℤ × ℤ) :
+    sqMass φ f p k ≤ eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume :=
+  eLpNorm_mono_measure _ Measure.restrict_le_self
+
+/-- The family of local solutions `v_k` (cut-off Cauchy transforms) and `w_k`
+(Delin–Berndtsson corrections) on the unit squares, with their bounds. -/
+private structure LocalSolutions (φ : ℂ → ℝ) (f : ℂ → ℂ) (p : ℝ≥0∞) (K₀ C₂ ε : ℝ) where
+  vs : ℤ × ℤ → ℂ → ℂ
+  ws : ℤ × ℤ → ℂ → ℂ
+  gs : ℤ × ℤ → ℂ → ℂ
+  hε : 0 < ε
+  hC₂ : 0 ≤ C₂
+  hfp : eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume < ∞
+  vs_meas : ∀ k, AEStronglyMeasurable (vs k) volume
+  ws_meas : ∀ k, AEStronglyMeasurable (ws k) volume
+  vs_supp : ∀ k z, z ∉ ball (sqCenter k) 2 → vs k z = 0
+  vs_sol : ∀ k, IsWeakDbarSol univ (vs k) ((unitSquare k).indicator f - gs k)
+  ws_sol : ∀ k, IsWeakDbarSol univ (ws k) (gs k)
+  vs_bd : ∀ k z, ‖vs k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
+    ENNReal.ofReal (Real.exp (2 * K₀) / Real.pi) *
+      ∫⁻ ζ in unitSquare k, locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ
+  ws_bd : ∀ k z, ‖ws k z‖ * Real.exp (-φ z) ≤
+    C₂ * Real.exp (-ε * dist z (sqCenter k)) * (sqMass φ f p k).toReal
+
+section LocalSolutions
+
+variable {φ : ℂ → ℝ} {f : ℂ → ℂ} {p : ℝ≥0∞} {K₀ C₂ ε : ℝ}
+
+/-- The local masses are finite. -/
+private lemma LocalSolutions.sqMass_lt_top (D : LocalSolutions φ f p K₀ C₂ ε) (k : ℤ × ℤ) :
+    sqMass φ f p k < ∞ := (sqMass_le φ f p k).trans_lt D.hfp
+
+/-- Only finitely many `v_k` are nonzero at a given point. -/
+private lemma LocalSolutions.summable_vs (D : LocalSolutions φ f p K₀ C₂ ε) (z : ℂ) :
+    Summable fun k : ℤ × ℤ ↦ D.vs k z := by
+  let F_fin : Finset (ℤ × ℤ) :=
+    (Finset.Icc ⌊z.re - 3⌋ ⌈z.re + 3⌉).product (Finset.Icc ⌊z.im - 3⌋ ⌈z.im + 3⌉)
+  refine summable_of_ne_finset_zero (s := F_fin) fun k hk ↦ ?_
+  by_contra hnz; apply hk
+  have hz : z ∈ ball (sqCenter k) 2 := by by_contra hb; exact hnz (D.vs_supp k z hb)
+  rw [mem_ball, dist_eq_norm] at hz
+  have hre := (Complex.abs_re_le_norm (z - sqCenter k)).trans_lt hz
+  have him := (Complex.abs_im_le_norm (z - sqCenter k)).trans_lt hz
+  simp only [sqCenter, Complex.sub_re, Complex.sub_im, abs_lt] at hre him
+  exact Finset.mem_product.mpr ⟨Finset.mem_Icc.mpr ⟨Int.floor_le_iff.mpr (by linarith),
+    Int.le_ceil_iff.mpr (by linarith)⟩, Finset.mem_Icc.mpr ⟨Int.floor_le_iff.mpr (by linarith),
+    Int.le_ceil_iff.mpr (by linarith)⟩⟩
+
+/-- The `w_k` are summable at each point thanks to the exponential decay. -/
+private lemma LocalSolutions.summable_ws (D : LocalSolutions φ f p K₀ C₂ ε) (z : ℂ) :
+    Summable fun k : ℤ × ℤ ↦ D.ws k z := by
+  have hne : (∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k)))) ≠ ∞ :=
+    ((tsum_exp_neg_mul_dist_le D.hε z).trans_lt ENNReal.ofReal_lt_top).ne
+  have hE_summ : Summable fun k : ℤ × ℤ ↦ Real.exp (-ε * dist z (sqCenter k)) := by
+    simpa only [ENNReal.toReal_ofReal (Real.exp_pos _).le] using ENNReal.summable_toReal hne
+  have hB : ∀ k, (sqMass φ f p k).toReal ≤
+      (eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume).toReal :=
+    fun k ↦ ENNReal.toReal_mono D.hfp.ne (sqMass_le φ f p k)
+  refine Summable.of_norm <| Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (fun k ↦ ?_)
+    (hE_summ.mul_left (Real.exp (φ z) * C₂ *
+      (eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume).toReal))
+  have hC₂ := D.hC₂
+  calc ‖D.ws k z‖ = Real.exp (φ z) * (‖D.ws k z‖ * Real.exp (-φ z)) := by
+        rw [mul_left_comm, ← Real.exp_add, add_neg_cancel, Real.exp_zero, mul_one]
+    _ ≤ Real.exp (φ z) * (C₂ * Real.exp (-ε * dist z (sqCenter k)) * (sqMass φ f p k).toReal) :=
+        mul_le_mul_of_nonneg_left (D.ws_bd k z) (Real.exp_pos _).le
+    _ ≤ _ := (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (hB k) (by positivity))
+        (Real.exp_pos _).le).trans_eq (by ring)
+
+end LocalSolutions
+
+/-- A countable sum of a.e. strongly measurable functions, summable pointwise, is a.e. strongly
+measurable. -/
+private lemma aestronglyMeasurable_tsum_of_summable {E : Type} [NormedAddCommGroup E]
+    [CompleteSpace E] (fs : ℤ × ℤ → ℂ → E) (hm : ∀ k, AEStronglyMeasurable (fs k) volume)
+    (hs : ∀ z, Summable fun k ↦ fs k z) :
+    AEStronglyMeasurable (fun z ↦ ∑' k, fs k z) volume := by
+  let e : ℕ ≃ ℤ × ℤ := (Denumerable.eqv (ℤ × ℤ)).symm
+  exact aestronglyMeasurable_of_tendsto_ae atTop
+    (fun _ ↦ Finset.aestronglyMeasurable_fun_sum _ fun i _ ↦ hm (e i))
+    (ae_of_all _ fun z ↦ by
+      rw [show (∑' k, fs k z) = ∑' i, fs (e i) z from (e.tsum_eq _).symm]
+      exact ((hs z).comp_injective e.injective).hasSum.tendsto_sum_nat)
+
+section LocalSolutions
+
+variable {φ : ℂ → ℝ} {f : ℂ → ℂ} {p : ℝ≥0∞} {K₀ C₂ ε : ℝ}
+
+/-- A measurable majorant `vn = ∑ ‖v_k‖` of the local `v`-pieces, with the Young-type weighted
+`L^p` bound obtained from the pointwise kernel domination. -/
+private lemma LocalSolutions.exists_norm_majorant (D : LocalSolutions φ f p K₀ C₂ ε)
+    (hφ : Continuous φ) (hp : 1 ≤ p) (hf : AEStronglyMeasurable f volume) :
+    ∃ vn : ℂ → ℂ, AEStronglyMeasurable vn volume ∧
+      (∀ z, ∑' k : ℤ × ℤ, ‖D.vs k z‖ₑ = ‖vn z‖ₑ) ∧ (∀ z, ‖∑' k, D.vs k z‖ ≤ ‖vn z‖) ∧
+      eLpNorm (fun z ↦ vn z * (Real.exp (-φ z) : ℂ)) p volume ≤
+        ENNReal.ofReal (6 * Real.exp (2 * K₀)) *
+          eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
+  have hexp_meas : Continuous fun z ↦ (Real.exp (-φ z) : ℂ) :=
+    Complex.continuous_ofReal.comp hφ.neg.rexp
+  set vn : ℂ → ℂ := fun z ↦ ((∑' k : ℤ × ℤ, ‖D.vs k z‖ : ℝ) : ℂ)
+  have hvn_meas : AEStronglyMeasurable vn volume :=
+    Complex.continuous_ofReal.comp_aestronglyMeasurable
+      (aestronglyMeasurable_tsum_of_summable (fun k z ↦ ‖D.vs k z‖)
+        (fun k ↦ (D.vs_meas k).norm) fun z ↦ (D.summable_vs z).norm)
+  have hvn_e : ∀ z, (∑' k : ℤ × ℤ, ‖D.vs k z‖ₑ) = ‖vn z‖ₑ := fun z ↦ by
+    rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg (tsum_nonneg fun _ ↦ norm_nonneg _),
+      ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ norm_nonneg _) (D.summable_vs z).norm]
+    exact tsum_congr fun k ↦ (ofReal_norm _).symm
+  have hvn_norm : ∀ z, ‖∑' k, D.vs k z‖ ≤ ‖vn z‖ := fun z ↦ by
+    rw [Complex.norm_real, Real.norm_of_nonneg (tsum_nonneg fun _ ↦ norm_nonneg _)]
+    exact norm_tsum_le_tsum_norm (D.summable_vs z).norm
+  have hvn_pt : ∀ z, ‖vn z * (Real.exp (-φ z) : ℂ)‖ₑ ≤
+      ENNReal.ofReal (Real.exp (2 * K₀) / Real.pi) *
+        ∫⁻ ζ : ℂ, locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ := fun z ↦ by
+    have heq : ‖vn z * (Real.exp (-φ z) : ℂ)‖ₑ =
+        (∑' k : ℤ × ℤ, ‖D.vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) := by
+      rw [eNorm_mul, hvn_e z, ← ofReal_norm (Real.exp (-φ z) : ℂ), Complex.norm_real,
+        Real.norm_of_nonneg (Real.exp_pos _).le]
+    have hiUnion : (∑' k : ℤ × ℤ, ∫⁻ ζ in unitSquare k,
+          locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ) =
+        ∫⁻ ζ : ℂ, locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ := by
+      rw [← lintegral_iUnion measurableSet_unitSquare pairwise_disjoint_unitSquare,
+        iUnion_unitSquare, Measure.restrict_univ]
+    rw [heq, ← ENNReal.tsum_mul_right]
+    exact (tsum_le_tsum fun k ↦ D.vs_bd k z).trans_eq (by rw [ENNReal.tsum_mul_left, hiUnion])
+  refine ⟨vn, hvn_meas, hvn_e, hvn_norm, ?_⟩
+  have hC_eq : ENNReal.ofReal (Real.exp (2 * K₀) / Real.pi) * ∫⁻ u : ℂ, locCauchyKernel u =
+      ENNReal.ofReal (6 * Real.exp (2 * K₀)) := by
+    rw [lintegral_locCauchyKernel, ← ENNReal.ofReal_mul (by positivity)]
+    congr 1; field_simp [Real.pi_ne_zero]
+  rw [← hC_eq]
+  exact young_eLpNorm_conv_le measurable_locCauchyKernel
+    (hvn_meas.mul hexp_meas.aestronglyMeasurable) (hf.mul hexp_meas.aestronglyMeasurable)
+    hp ENNReal.ofReal_ne_top hvn_pt
+
+/-- The weighted `L^p` norm of `∑ v_k` is at most `6 e^{2K₀} ‖f e^{-φ}‖_p`. -/
+private lemma LocalSolutions.eLpNorm_tsum_vs_le (D : LocalSolutions φ f p K₀ C₂ ε)
+    (hφ : Continuous φ) (hp : 1 ≤ p) (hf : AEStronglyMeasurable f volume) :
+    eLpNorm (fun z ↦ (∑' k, D.vs k z) * (Real.exp (-φ z) : ℂ)) p volume ≤
+      ENNReal.ofReal (6 * Real.exp (2 * K₀)) *
+        eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
+  obtain ⟨vn, -, -, hvn_norm, hvn_lp⟩ := D.exists_norm_majorant hφ hp hf
+  have hexp_meas : Continuous fun z ↦ (Real.exp (-φ z) : ℂ) :=
+    Complex.continuous_ofReal.comp hφ.neg.rexp
+  have hv_sum_meas := aestronglyMeasurable_tsum_of_summable D.vs D.vs_meas D.summable_vs
+  refine (eLpNorm_mono_eNorm (hv_sum_meas.mul hexp_meas.aestronglyMeasurable) fun z ↦ ?_).trans
+    hvn_lp
+  rw [← ofReal_norm, ← ofReal_norm]; refine ENNReal.ofReal_le_ofReal ?_
+  dsimp only [Pi.mul_apply]
+  rw [norm_mul, norm_mul, Complex.norm_real]
+  gcongr
+  exact hvn_norm z
+
+/-- Pointwise bound of a single `w_k` in `ℝ≥0∞`. -/
+private lemma LocalSolutions.eNorm_ws_le (D : LocalSolutions φ f p K₀ C₂ ε) (z : ℂ)
+    (k : ℤ × ℤ) :
+    ‖D.ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
+      ENNReal.ofReal C₂ * (ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) *
+        sqMass φ f p k) := by
+  have hC₂ := D.hC₂
+  have he := ENNReal.ofReal_le_ofReal ((D.ws_bd k z).trans_eq (by ring :
+    C₂ * Real.exp (-ε * dist z (sqCenter k)) * (sqMass φ f p k).toReal =
+      C₂ * (Real.exp (-ε * dist z (sqCenter k)) * (sqMass φ f p k).toReal)))
+  rwa [ENNReal.ofReal_mul (norm_nonneg _), ofReal_norm,
+    ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (Real.exp_pos _).le,
+    ENNReal.ofReal_toReal (D.sqMass_lt_top k).ne] at he
+
+/-- Pointwise bound of `∑ w_k` by the lattice convolution of the local masses. -/
+private lemma LocalSolutions.eNorm_tsum_ws_le (D : LocalSolutions φ f p K₀ C₂ ε) (z : ℂ) :
+    ‖(∑' k, D.ws k z) * (Real.exp (-φ z) : ℂ)‖ₑ ≤ ENNReal.ofReal C₂ *
+      ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k := by
+  have hnorm_sum : ‖∑' k, D.ws k z‖ₑ ≤ ∑' k : ℤ × ℤ, ‖D.ws k z‖ₑ := by
+    rw [← ofReal_norm, ← tsum_congr fun k ↦ ofReal_norm (D.ws k z),
+      ← ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ norm_nonneg _) (D.summable_ws z).norm]
+    exact ENNReal.ofReal_le_ofReal (norm_tsum_le_tsum_norm (D.summable_ws z).norm)
+  calc ‖(∑' k, D.ws k z) * (Real.exp (-φ z) : ℂ)‖ₑ
+      = ‖∑' k, D.ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) := by
+        rw [eNorm_mul, ← ofReal_norm (Real.exp (-φ z) : ℂ), Complex.norm_real,
+          Real.norm_of_nonneg (Real.exp_pos _).le]
+    _ ≤ (∑' k : ℤ × ℤ, ‖D.ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) := by gcongr
+    _ = ∑' k : ℤ × ℤ, ‖D.ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) :=
+        ENNReal.tsum_mul_right.symm
+    _ ≤ ∑' k : ℤ × ℤ, ENNReal.ofReal C₂ *
+          (ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k) :=
+        tsum_le_tsum (D.eNorm_ws_le z)
+    _ = _ := ENNReal.tsum_mul_left
+
+end LocalSolutions
+
+/-! ### Discrete Young inequality on the unit-square lattice -/
+
+/-- The lattice convolution of the local masses with the kernel `e^{-ε|z - c_k|}` is dominated by
+`S_ε ‖f e^{-φ}‖_p`, where `S_ε = e^{3ε/4} · 2π/ε²`. -/
+private lemma lattice_sum_le_top {φ : ℂ → ℝ} {f : ℂ → ℂ} {p : ℝ≥0∞} {ε C₂ : ℝ} (hε : 0 < ε)
+    (hC₂ : 0 ≤ C₂) (z : ℂ) :
+    ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ,
+        ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k ≤
+      ENNReal.ofReal (C₂ * (Real.exp (3 / 4 * ε) * (2 * Real.pi / ε ^ 2))) *
+        eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume :=
+  calc ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ,
+          ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k
+      ≤ ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) *
+          eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume := by
+        gcongr; exact sqMass_le φ f p _
+    _ ≤ ENNReal.ofReal C₂ * (ENNReal.ofReal (Real.exp (3 / 4 * ε) * (2 * Real.pi / ε ^ 2)) *
+          eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume) := by
+        rw [ENNReal.tsum_mul_right]; gcongr; exact tsum_exp_neg_mul_dist_le hε z
+    _ = _ := by rw [← mul_assoc, ← ENNReal.ofReal_mul hC₂]
+
+/-- `L^q` version of the lattice Young inequality (`1 ≤ q < ∞`), stated for `q`-th powers. -/
+private lemma lintegral_rpow_le_of_lattice_bound {φ : ℂ → ℝ} {f W : ℂ → ℂ} {p : ℝ≥0∞}
+    {ε C₂ q : ℝ} (hq : 1 ≤ q) (hε : 0 < ε) (hC₂ : 0 ≤ C₂)
+    (hpt : ∀ z, ‖W z‖ₑ ≤ ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ,
+      ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k)
+    (hAs_pow : ∑' k : ℤ × ℤ, sqMass φ f p k ^ q = ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q) :
+    ∫⁻ z, ‖W z‖ₑ ^ q ≤
+      ENNReal.ofReal (C₂ * (Real.exp (3 / 4 * ε) * (2 * Real.pi / ε ^ 2))) ^ q *
+        ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q := by
+  have hq0 : 0 < q := by linarith
+  set S := Real.exp (3 / 4 * ε) * (2 * Real.pi / ε ^ 2)
+  have hS_le : ENNReal.ofReal (2 * Real.pi / ε ^ 2) ≤ ENNReal.ofReal S :=
+    ENNReal.ofReal_le_ofReal ((one_mul _).symm.trans_le
+      (mul_le_mul_of_nonneg_right (Real.one_le_exp (by positivity)) (by positivity)))
+  have hsum_pow : ∀ z : ℂ,
+      (∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k) ^ q ≤
+      ENNReal.ofReal S ^ (q - 1) *
+        ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) *
+          sqMass φ f p k ^ q :=
+    fun z ↦ (tsum_mul_rpow_le_of_one_le _ _ hq).trans (mul_le_mul_of_nonneg_right
+      (ENNReal.rpow_le_rpow (tsum_exp_neg_mul_dist_le hε z) (sub_nonneg.mpr hq)) zero_le)
+  have hm_exp : ∀ k : ℤ × ℤ, Measurable fun z : ℂ ↦
+      ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) := fun k ↦
+    ENNReal.continuous_ofReal.measurable.comp (Real.continuous_exp.measurable.comp
+      (measurable_const.mul (continuous_id.dist continuous_const).measurable))
+  have hconv : ∫⁻ z, ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) *
+      sqMass φ f p k ^ q =
+        ENNReal.ofReal (2 * Real.pi / ε ^ 2) * ∑' k : ℤ × ℤ, sqMass φ f p k ^ q := by
+    rw [lintegral_tsum fun k ↦ ((hm_exp k).mul_const (sqMass φ f p k ^ q)).aemeasurable]
+    rw [tsum_congr fun k ↦ (lintegral_mul_const _ (hm_exp k)).trans (by
+      rw [show (∫⁻ z, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k)))) =
+          ENNReal.ofReal (2 * Real.pi / ε ^ 2) by
+        simpa only [dist_comm] using lintegral_exp_neg_mul_dist (sqCenter k) hε]),
+      ENNReal.tsum_mul_left]
+  calc ∫⁻ z, ‖W z‖ₑ ^ q
+      ≤ ∫⁻ z, (ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ,
+          ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k) ^ q :=
+        lintegral_mono fun z ↦ ENNReal.rpow_le_rpow (hpt z) hq0.le
+    _ = ENNReal.ofReal C₂ ^ q * ∫⁻ z, (∑' k : ℤ × ℤ,
+          ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k) ^ q := by
+        simp_rw [ENNReal.mul_rpow_of_nonneg _ _ hq0.le]
+        exact lintegral_const_mul' _ _
+          (ENNReal.rpow_lt_top_of_nonneg hq0.le ENNReal.ofReal_ne_top).ne
+    _ ≤ ENNReal.ofReal C₂ ^ q * ∫⁻ z, ENNReal.ofReal S ^ (q - 1) *
+          ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) *
+            sqMass φ f p k ^ q :=
+        mul_le_mul_of_nonneg_left (lintegral_mono hsum_pow) zero_le
+    _ = ENNReal.ofReal C₂ ^ q * (ENNReal.ofReal S ^ (q - 1) *
+          (ENNReal.ofReal (2 * Real.pi / ε ^ 2) * ∑' k : ℤ × ℤ, sqMass φ f p k ^ q)) := by
+        rw [lintegral_const_mul' _ _
+          (ENNReal.rpow_lt_top_of_nonneg (sub_nonneg.mpr hq) ENNReal.ofReal_ne_top).ne, hconv]
+    _ ≤ ENNReal.ofReal C₂ ^ q * (ENNReal.ofReal S ^ (q - 1) *
+          (ENNReal.ofReal S * ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q)) := by
+        rw [hAs_pow]; gcongr
+    _ = ENNReal.ofReal (C₂ * S) ^ q * ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q := by
+        rw [← mul_assoc (ENNReal.ofReal S ^ (q - 1))]
+        nth_rw 2 [← ENNReal.rpow_one (ENNReal.ofReal S)]
+        rw [← ENNReal.rpow_add_of_nonneg _ _ (sub_nonneg.mpr hq) zero_le_one, sub_add_cancel,
+          ← mul_assoc, ← ENNReal.mul_rpow_of_nonneg _ _ hq0.le,
+          ← ENNReal.ofReal_mul hC₂]
+
+/-- Discrete Young inequality: a function pointwise dominated by the lattice convolution of the
+local masses has weighted `L^p` norm at most `C₂ S_ε ‖f e^{-φ}‖_p`. -/
+private lemma eLpNorm_le_of_lattice_bound {φ : ℂ → ℝ} {f W : ℂ → ℂ} {p : ℝ≥0∞} (hp : 1 ≤ p)
+    {ε C₂ : ℝ} (hε : 0 < ε) (hC₂ : 0 ≤ C₂) (hW : AEStronglyMeasurable W volume)
+    (hF : AEStronglyMeasurable (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) volume)
+    (hpt : ∀ z, ‖W z‖ₑ ≤ ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ,
+      ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * sqMass φ f p k) :
+    eLpNorm W p volume ≤ ENNReal.ofReal (C₂ * (Real.exp (3 / 4 * ε) * (2 * Real.pi / ε ^ 2))) *
+      eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
+  by_cases hp_inf : p = ∞
+  · subst hp_inf
+    rw [eLpNorm_exponent_top hW, eLpNorm_exponent_top hF, eLpNormEssSup_eq_essSup_eNorm,
+      eLpNormEssSup_eq_essSup_eNorm]
+    refine essSup_le_of_ae_le _ (ae_of_all _ fun z ↦ (hpt z).trans
+      ((lattice_sum_le_top (φ := φ) (f := f) (p := ∞) hε hC₂ z).trans_eq ?_))
+    rw [eLpNorm_exponent_top hF, eLpNormEssSup_eq_essSup_eNorm]
+  · have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
+    have hq : 1 ≤ p.toReal := ENNReal.toReal_mono hp_inf hp
+    have hq0 : 0 < p.toReal := by linarith
+    set q := p.toReal
+    rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp_inf hW,
+      eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp_inf hF]
+    have hAs_pow : (∑' k : ℤ × ℤ, sqMass φ f p k ^ q) =
+        ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q := by
+      rw [tsum_congr fun k ↦ show sqMass φ f p k ^ q =
+            ∫⁻ ζ in unitSquare k, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q from by
+          dsimp only [sqMass]
+          rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp_inf
+            (hF.mono_measure Measure.restrict_le_self), one_div, ← ENNReal.rpow_mul,
+            inv_mul_cancel₀ hq0.ne', ENNReal.rpow_one],
+        ← lintegral_iUnion measurableSet_unitSquare pairwise_disjoint_unitSquare,
+        iUnion_unitSquare, Measure.restrict_univ]
+    have hr := ENNReal.rpow_le_rpow (lintegral_rpow_le_of_lattice_bound hq hε hC₂ hpt hAs_pow)
+      (one_div_nonneg.mpr hq0.le)
+    rwa [ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hq0.le), ← ENNReal.rpow_mul,
+      mul_one_div_cancel hq0.ne', ENNReal.rpow_one] at hr
+
+/-! ### The weak equation for the sum of the local solutions -/
+
+/-- A `C¹` compactly supported `α` has bounded `∂̄α`, which vanishes off `tsupport α`. -/
+private lemma exists_bound_dbar_of_hasCompactSupport {α : ℂ → ℂ} (hα1 : ContDiff ℝ 1 α)
+    (hαc : HasCompactSupport α) :
+    ∃ B : ℝ, 0 ≤ B ∧ (∀ z, ‖dbar α z‖ ≤ B) ∧ ∀ z ∉ tsupport α, dbar α z = 0 := by
+  obtain ⟨B, hB⟩ := hαc.isCompact.exists_bound_of_continuousOn
+    (BOC.continuous_dbar hα1).continuousOn
+  have hd0 : ∀ z ∉ tsupport α, dbar α z = 0 := fun z hz ↦ by
+    rw [dbar_eq_boc_dbar]
+    exact image_eq_zero_of_notMem_tsupport fun h ↦ hz (BOC.tsupport_dbar_subset α h)
+  refine ⟨max B 0, le_max_right _ _, fun z ↦ ?_, hd0⟩
+  rw [dbar_eq_boc_dbar]
+  by_cases hz : z ∈ tsupport α
+  · exact (hB z hz).trans (le_max_left _ _)
+  · rw [← dbar_eq_boc_dbar, hd0 z hz, norm_zero]; exact le_max_right _ _
+
+/-- A weighted local `L¹` bound for `∑ ‖f 1_{Q_k} α‖` on the unit squares. -/
+private lemma tsum_lintegral_indicator_mul_ne_top {φ : ℂ → ℝ} {f : ℂ → ℂ} {p : ℝ≥0∞}
+    (hφ : Continuous φ) (hp : 1 ≤ p) (hf : AEStronglyMeasurable f volume)
+    (hfp : eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume < ∞) {α : ℂ → ℂ}
+    (hα1 : ContDiff ℝ 1 α) (hαc : HasCompactSupport α) :
+    ∑' k : ℤ × ℤ, ∫⁻ z, ‖(unitSquare k).indicator f z * α z‖ₑ ≠ ∞ := by
+  have hf_meas_k : ∀ k : ℤ × ℤ, AEStronglyMeasurable
+      (fun z ↦ (unitSquare k).indicator f z * α z) volume := fun k ↦
+    (hf.indicator (measurableSet_unitSquare k)).mul hα1.continuous.aestronglyMeasurable
+  rw [← lintegral_tsum (fun k ↦ (hf_meas_k k).eNorm)]
+  have hpt_f : ∀ z, ∑' k : ℤ × ℤ, ‖(unitSquare k).indicator f z * α z‖ₑ =
+      (tsupport α).indicator (fun z ↦ ‖f z * α z‖ₑ) z := fun z ↦ by
+    by_cases hz : z ∈ tsupport α
+    · rw [indicator_of_mem hz]
+      obtain ⟨k₀, hk₀⟩ := mem_iUnion.mp (iUnion_unitSquare ▸ mem_univ z)
+      rw [tsum_eq_single k₀ fun k hk ↦ by
+        simp [Set.disjoint_right.mp (pairwise_disjoint_unitSquare hk) hk₀]]
+      simp [hk₀]
+    · simp [hz, image_eq_zero_of_notMem_tsupport hz]
+  simp_rw [hpt_f, lintegral_indicator hαc.isCompact.measurableSet]
+  have hf_int_K := integrableOn_compact_of_eLpNorm_mul_exp_lt_top hφ hp hf hfp hαc.isCompact
+  obtain ⟨B_α, hB_α⟩ := hαc.isCompact.exists_bound_of_continuousOn hα1.continuous.continuousOn
+  have hle_K : ∫⁻ z in tsupport α, ‖f z * α z‖ₑ ≤
+      ENNReal.ofReal (max B_α 0) * ∫⁻ z in tsupport α, ‖f z‖ₑ := by
+    rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    refine setLIntegral_mono_ae' hαc.isCompact.measurableSet (ae_of_all _ fun z hz ↦ ?_)
+    rw [eNorm_mul, mul_comm (‖f z‖ₑ), ← ofReal_norm]
+    exact mul_le_mul_of_nonneg_right
+      (ENNReal.ofReal_le_ofReal ((hB_α z hz).trans (le_max_left _ _))) zero_le
+  exact (hle_K.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top hf_int_K.2)).ne
+
+section LocalSolutions
+
+variable {φ : ℂ → ℝ} {f : ℂ → ℂ} {p : ℝ≥0∞} {K₀ C₂ ε : ℝ}
+
+/-- The `v`-majorant is locally integrable against the weight. -/
+private lemma LocalSolutions.lintegral_vs_compact_lt_top (D : LocalSolutions φ f p K₀ C₂ ε)
+    (hφ : Continuous φ) (hp : 1 ≤ p) (hf : AEStronglyMeasurable f volume) {K : Set ℂ}
+    (hK : IsCompact K) :
+    ∫⁻ z in K, (∑' k : ℤ × ℤ, ‖D.vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) < ∞ := by
+  obtain ⟨vn, hvn_meas, hvn_e, -, hvn_lp⟩ := D.exists_norm_majorant hφ hp hf
+  have hv_int_K := integrableOn_compact_of_eLpNorm_mul_exp_lt_top hφ hp hvn_meas
+    (hvn_lp.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top D.hfp)) hK
+  simp_rw [hvn_e]
+  obtain ⟨B_nφ, hB_nφ⟩ := hK.exists_bound_of_continuousOn hφ.neg.rexp.continuousOn
+  have hle_K : ∫⁻ z in K, ‖vn z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
+      ENNReal.ofReal (max B_nφ 0) * ∫⁻ z in K, ‖vn z‖ₑ := by
+    rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    refine setLIntegral_mono_ae' hK.measurableSet (ae_of_all _ fun z hz ↦ ?_)
+    have hexp : Real.exp (-φ z) ≤ max B_nφ 0 :=
+      (by simpa [abs_of_pos (Real.exp_pos _)] using hB_nφ z hz :
+        Real.exp (-φ z) ≤ B_nφ).trans (le_max_left _ _)
+    rw [mul_comm (‖vn z‖ₑ)]
+    exact mul_le_mul_of_nonneg_right (ENNReal.ofReal_le_ofReal hexp) zero_le
+  exact hle_K.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top hv_int_K.2)
+
+/-- The `w`-sum is bounded (weighted) by a constant, hence locally integrable. -/
+private lemma LocalSolutions.lintegral_ws_compact_lt_top (D : LocalSolutions φ f p K₀ C₂ ε)
+    {K : Set ℂ} (hK : IsCompact K) :
+    ∫⁻ z in K, (∑' k : ℤ × ℤ, ‖D.ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) < ∞ := by
+  have hconst : ∀ z, (∑' k : ℤ × ℤ, ‖D.ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) ≤
+      ENNReal.ofReal (C₂ * (Real.exp (3 / 4 * ε) * (2 * Real.pi / ε ^ 2))) *
+        eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume := fun z ↦ by
+    rw [← ENNReal.tsum_mul_right]
+    exact (tsum_le_tsum (D.eNorm_ws_le z)).trans
+      (by rw [ENNReal.tsum_mul_left]; exact lattice_sum_le_top D.hε D.hC₂ z)
+  exact ((setLIntegral_mono_ae' hK.measurableSet
+    (ae_of_all _ fun z _ ↦ hconst z)).trans_eq (setLIntegral_const _ _)).trans_lt
+    (ENNReal.mul_lt_top (ENNReal.mul_lt_top ENNReal.ofReal_lt_top D.hfp) hK.measure_lt_top)
+
+/-- Pointwise domination of `∑ ‖(v_k + w_k) a‖` for a bounded multiplier `a` supported in `T`. -/
+private lemma LocalSolutions.tsum_eNorm_uk_le (D : LocalSolutions φ f p K₀ C₂ ε) {T : Set ℂ}
+    {a : ℂ → ℂ} {Bd Bp : ℝ} (hBd : 0 ≤ Bd) (hBp : 0 ≤ Bp) (ha : ∀ z, ‖a z‖ ≤ Bd)
+    (ha0 : ∀ z ∉ T, a z = 0) (hφB : ∀ z ∈ T, Real.exp (φ z) ≤ Bp) (z : ℂ) :
+    ∑' k : ℤ × ℤ, ‖(D.vs k z + D.ws k z) * a z‖ₑ ≤
+      T.indicator (fun z ↦ ENNReal.ofReal (Bd * Bp) *
+        ((∑' k : ℤ × ℤ, ‖D.vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) +
+          (∑' k : ℤ × ℤ, ‖D.ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)))) z := by
+  by_cases hz : z ∈ T
+  · rw [indicator_of_mem hz]
+    have hterm : ∀ k : ℤ × ℤ, ‖(D.vs k z + D.ws k z) * a z‖ₑ ≤
+        ENNReal.ofReal (Bd * Bp) *
+          (‖D.vs k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) +
+            ‖D.ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z))) := fun k ↦ by
+      rw [eNorm_mul, ← ofReal_norm (a z), ← ofReal_norm (D.vs k z + D.ws k z),
+        ← ENNReal.ofReal_mul (norm_nonneg _)]
+      have hle1 : ‖D.vs k z + D.ws k z‖ * ‖a z‖ ≤ (Bd * Bp) *
+          (‖D.vs k z‖ * Real.exp (-φ z) + ‖D.ws k z‖ * Real.exp (-φ z)) := by
+        calc ‖D.vs k z + D.ws k z‖ * ‖a z‖
+            ≤ (‖D.vs k z‖ + ‖D.ws k z‖) * (Real.exp (-φ z) * Real.exp (φ z)) * Bd := by
+              rw [← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
+              exact mul_le_mul (norm_add_le _ _) (ha z) (norm_nonneg _) (by positivity)
+          _ ≤ (‖D.vs k z‖ + ‖D.ws k z‖) * (Real.exp (-φ z) * Bp) * Bd := by
+              have := hφB z hz; gcongr
+          _ = _ := by ring
+      refine (ENNReal.ofReal_le_ofReal hle1).trans_eq ?_
+      rw [ENNReal.ofReal_mul (by positivity),
+        ENNReal.ofReal_add (by positivity) (by positivity),
+        ENNReal.ofReal_mul (norm_nonneg _), ENNReal.ofReal_mul (norm_nonneg _),
+        ofReal_norm, ofReal_norm]
+    calc ∑' k : ℤ × ℤ, ‖(D.vs k z + D.ws k z) * a z‖ₑ
+        ≤ ∑' k : ℤ × ℤ, ENNReal.ofReal (Bd * Bp) *
+            (‖D.vs k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) +
+              ‖D.ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z))) := tsum_le_tsum hterm
+      _ = _ := by
+          rw [ENNReal.tsum_mul_left, tsum_add, ENNReal.tsum_mul_right,
+            ENNReal.tsum_mul_right]
+  · simp [hz, ha0 z hz]
+
+/-- The sum of the integrals `∫ ‖(v_k + w_k) ∂̄α‖` is finite. -/
+private lemma LocalSolutions.tsum_lintegral_uk_ne_top (D : LocalSolutions φ f p K₀ C₂ ε)
+    (hφ : Continuous φ) (hp : 1 ≤ p) (hf : AEStronglyMeasurable f volume) {α : ℂ → ℂ}
+    (hα1 : ContDiff ℝ 1 α) (hαc : HasCompactSupport α) :
+    ∑' k : ℤ × ℤ, ∫⁻ z, ‖(D.vs k z + D.ws k z) * dbar α z‖ₑ ≠ ∞ := by
+  obtain ⟨B_dα, hB_dα0, hB_dα', hd0⟩ := exists_bound_dbar_of_hasCompactSupport hα1 hαc
+  obtain ⟨B_φ, hB_φ⟩ := hαc.isCompact.exists_bound_of_continuousOn hφ.rexp.continuousOn
+  have huk_meas : ∀ k : ℤ × ℤ,
+      AEStronglyMeasurable (fun z ↦ (D.vs k z + D.ws k z) * dbar α z) volume :=
+    fun k ↦ ((D.vs_meas k).add (D.ws_meas k)).mul
+      (BOC.continuous_dbar hα1).aestronglyMeasurable
+  have hpt := D.tsum_eNorm_uk_le hB_dα0 (le_max_right B_φ 0) hB_dα' hd0
+    (fun z hz ↦ (by simpa [abs_of_pos (Real.exp_pos _)] using hB_φ z hz :
+      Real.exp (φ z) ≤ B_φ).trans (le_max_left _ _))
+  rw [← lintegral_tsum (fun k ↦ (huk_meas k).eNorm)]
+  obtain ⟨vn, hvn_meas, hvn_e, -, -⟩ := D.exists_norm_majorant hφ hp hf
+  have hm_v : AEMeasurable
+      (fun z ↦ (∑' k : ℤ × ℤ, ‖D.vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)))
+      (volume.restrict (tsupport α)) := by
+    simp_rw [hvn_e]
+    exact (hvn_meas.eNorm.mul (ENNReal.continuous_ofReal.measurable.comp
+      hφ.neg.rexp.measurable).aemeasurable).mono_measure Measure.restrict_le_self
+  refine (lt_of_le_of_lt (lintegral_mono hpt) ?_).ne
+  rw [lintegral_indicator hαc.isCompact.measurableSet,
+    lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, lintegral_add_left' hm_v]
+  exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top (ENNReal.add_lt_top.mpr
+    ⟨D.lintegral_vs_compact_lt_top hφ hp hf hαc.isCompact,
+      D.lintegral_ws_compact_lt_top hαc.isCompact⟩)
+
+/-- The sum of the local solutions satisfies the weak `∂̄`-equation against test functions. -/
+private lemma LocalSolutions.integral_mul_dbar_eq (D : LocalSolutions φ f p K₀ C₂ ε)
+    (hφ : Continuous φ) (hp : 1 ≤ p) (hf : AEStronglyMeasurable f volume) {α : ℂ → ℂ}
+    (hα : ContDiff ℝ (⊤ : ℕ∞) α) (hαc : HasCompactSupport α) :
+    ∫ z, ((∑' k, D.vs k z) + ∑' k, D.ws k z) * dbar α z = -∫ z, f z * α z := by
+  have hα1 := BOC.contDiff_one_of_top hα
+  have huk_sol : ∀ k : ℤ × ℤ, IsWeakDbarSol univ (fun z ↦ D.vs k z + D.ws k z)
+      ((unitSquare k).indicator f) := fun k ↦ by
+    have hsum := isWeakDbarSol_add (D.vs_sol k) (D.ws_sol k)
+    rwa [show (unitSquare k).indicator f - D.gs k + D.gs k = (unitSquare k).indicator f from
+      sub_add_cancel _ _] at hsum
+  have hu_eq : ∀ z, ((∑' k, D.vs k z) + ∑' k, D.ws k z) * dbar α z =
+      ∑' k : ℤ × ℤ, (D.vs k z + D.ws k z) * dbar α z := fun z ↦ by
+    rw [← (D.summable_vs z).tsum_add (D.summable_ws z), ← tsum_mul_right]
+  have hf_eq : ∀ z, f z * α z = ∑' k : ℤ × ℤ, (unitSquare k).indicator f z * α z := fun z ↦ by
+    obtain ⟨k₀, hk₀⟩ := mem_iUnion.mp (iUnion_unitSquare ▸ mem_univ z)
+    rw [tsum_eq_single k₀ fun k hk ↦ by
+      simp [Set.disjoint_right.mp (pairwise_disjoint_unitSquare hk) hk₀]]
+    simp [hk₀]
+  have huk_meas : ∀ k : ℤ × ℤ,
+      AEStronglyMeasurable (fun z ↦ (D.vs k z + D.ws k z) * dbar α z) volume :=
+    fun k ↦ ((D.vs_meas k).add (D.ws_meas k)).mul
+      (BOC.continuous_dbar hα1).aestronglyMeasurable
+  have hf_meas_k : ∀ k : ℤ × ℤ, AEStronglyMeasurable
+      (fun z ↦ (unitSquare k).indicator f z * α z) volume := fun k ↦
+    (hf.indicator (measurableSet_unitSquare k)).mul hα1.continuous.aestronglyMeasurable
+  calc ∫ z, ((∑' k, D.vs k z) + ∑' k, D.ws k z) * dbar α z
+      = ∫ z, ∑' k : ℤ × ℤ, (D.vs k z + D.ws k z) * dbar α z := by simp_rw [hu_eq]
+    _ = ∑' k : ℤ × ℤ, ∫ z, (D.vs k z + D.ws k z) * dbar α z :=
+        integral_tsum huk_meas (D.tsum_lintegral_uk_ne_top hφ hp hf hα1 hαc)
+    _ = ∑' k : ℤ × ℤ, -∫ z, (unitSquare k).indicator f z * α z :=
+        tsum_congr fun k ↦ (huk_sol k).2.2 α hα hαc (subset_univ _)
+    _ = -∑' k : ℤ × ℤ, ∫ z, (unitSquare k).indicator f z * α z := tsum_neg
+    _ = -∫ z, ∑' k : ℤ × ℤ, (unitSquare k).indicator f z * α z := by
+        rw [integral_tsum hf_meas_k
+          (tsum_lintegral_indicator_mul_ne_top hφ hp hf D.hfp hα1 hαc)]
+    _ = -∫ z, f z * α z := by simp_rw [← hf_eq]
+
+end LocalSolutions
 
 /-! ### Smooth Theorem A and main Theorem A -/
 
@@ -1021,381 +1096,35 @@ private lemma theoremA_smooth (m M : ℝ) (hm : 0 < m) (hmM : m ≤ M) :
     abs_le.mpr ⟨by linarith [(hφ_lap z).1, hm, hM], (hφ_lap z).2⟩
   choose vs gs hs hvs_meas hgs_cont hgs_supp hhs_diff hhs_bd hvs_sol hvs_supp hgs_bd hvs_bd
     using fun k : ℤ × ℤ ↦ build_local_v hφ hbounds hp hf hfp hB_χ0 hB_χ k
-  let As : ℤ × ℤ → ℝ≥0∞ := fun k ↦
-    eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p (volume.restrict (unitSquare k))
-  have hAs_lt : ∀ k, As k < ∞ :=
-    fun k ↦ (eLpNorm_mono_measure _ Measure.restrict_le_self).trans_lt hfp
   choose ws hws_meas hws_sol hws_bd using fun k : ℤ × ℤ ↦
     build_local_w hm hmM hC_DB hε hC_pt hC₁ hdb hpt hφ hφ_lap (hgs_cont k) (hgs_supp k)
       (hhs_diff k) (hhs_bd k) ENNReal.toReal_nonneg (hgs_bd k)
-  let v_sum : ℂ → ℂ := fun z ↦ ∑' k : ℤ × ℤ, vs k z
-  let w_sum : ℂ → ℂ := fun z ↦ ∑' k : ℤ × ℤ, ws k z
-  let u : ℂ → ℂ := fun z ↦ v_sum z + w_sum z
-  have hv_summ : ∀ z : ℂ, Summable fun k : ℤ × ℤ ↦ vs k z := fun z ↦ by
-    let F_fin : Finset (ℤ × ℤ) :=
-      (Finset.Icc ⌊z.re - 3⌋ ⌈z.re + 3⌉).product (Finset.Icc ⌊z.im - 3⌋ ⌈z.im + 3⌉)
-    refine summable_of_ne_finset_zero (s := F_fin) fun k hk ↦ ?_
-    by_contra hnz; apply hk
-    have hz : z ∈ ball (sqCenter k) 2 := by by_contra hb; exact hnz (hvs_supp k z hb)
-    rw [mem_ball, dist_eq_norm] at hz
-    have hre := (Complex.abs_re_le_norm (z - sqCenter k)).trans_lt hz
-    have him := (Complex.abs_im_le_norm (z - sqCenter k)).trans_lt hz
-    simp only [sqCenter, Complex.sub_re, Complex.sub_im, abs_lt] at hre him
-    exact Finset.mem_product.mpr ⟨Finset.mem_Icc.mpr ⟨Int.floor_le_iff.mpr (by linarith),
-      Int.le_ceil_iff.mpr (by linarith)⟩, Finset.mem_Icc.mpr ⟨Int.floor_le_iff.mpr (by linarith),
-      Int.le_ceil_iff.mpr (by linarith)⟩⟩
-  have hw_summ : ∀ z : ℂ, Summable fun k : ℤ × ℤ ↦ ws k z := fun z ↦ by
-    have hne : (∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k)))) ≠ ∞ :=
-      ((tsum_exp_neg_mul_dist_le hε z).trans_lt ENNReal.ofReal_lt_top).ne
-    have hE_summ : Summable fun k : ℤ × ℤ ↦ Real.exp (-ε * dist z (sqCenter k)) := by
-      simpa only [ENNReal.toReal_ofReal (Real.exp_pos _).le] using ENNReal.summable_toReal hne
-    have hB : ∀ k, (As k).toReal ≤
-        (eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume).toReal :=
-      fun k ↦ ENNReal.toReal_mono hfp.ne (eLpNorm_mono_measure _ Measure.restrict_le_self)
-    refine Summable.of_norm <| Summable.of_nonneg_of_le (fun _ ↦ norm_nonneg _) (fun k ↦ ?_)
-      (hE_summ.mul_left (Real.exp (φ z) * C₂ *
-        (eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume).toReal))
-    calc ‖ws k z‖ = Real.exp (φ z) * (‖ws k z‖ * Real.exp (-φ z)) := by
-          rw [mul_left_comm, ← Real.exp_add, add_neg_cancel, Real.exp_zero, mul_one]
-      _ ≤ Real.exp (φ z) * (C₂ * Real.exp (-ε * dist z (sqCenter k)) * (As k).toReal) :=
-          mul_le_mul_of_nonneg_left (hws_bd k z) (Real.exp_pos _).le
-      _ ≤ _ := (mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (hB k) (by positivity))
-          (Real.exp_pos _).le).trans_eq (by ring)
-  let e : ℕ ≃ ℤ × ℤ := (Denumerable.eqv (ℤ × ℤ)).symm
-  have hsum_meas : ∀ {E : Type} [NormedAddCommGroup E] [CompleteSpace E] (fs : ℤ × ℤ → ℂ → E),
-      (∀ k, AEStronglyMeasurable (fs k) volume) → (∀ z, Summable fun k ↦ fs k z) →
-      AEStronglyMeasurable (fun z ↦ ∑' k, fs k z) volume := fun fs hm hs ↦
-    aestronglyMeasurable_of_tendsto_ae atTop
-      (fun _ ↦ Finset.aestronglyMeasurable_fun_sum _ fun i _ ↦ hm (e i))
-      (ae_of_all _ fun z ↦ by
-        rw [show (∑' k, fs k z) = ∑' i, fs (e i) z from (e.tsum_eq _).symm]
-        exact ((hs z).comp_injective e.injective).hasSum.tendsto_sum_nat)
-  have hv_sum_meas : AEStronglyMeasurable v_sum volume := hsum_meas vs hvs_meas hv_summ
-  have hw_sum_meas : AEStronglyMeasurable w_sum volume := hsum_meas ws hws_meas hw_summ
+  have hC₂ : 0 ≤ C₂ := by positivity
+  let D : LocalSolutions φ f p K₀ C₂ ε := ⟨vs, ws, gs, hε, hC₂, hfp, hvs_meas, hws_meas,
+    hvs_supp, hvs_sol, hws_sol, hvs_bd, hws_bd⟩
   have hexp_meas : Continuous fun z ↦ (Real.exp (-φ z) : ℂ) :=
     Complex.continuous_ofReal.comp hφ.continuous.neg.rexp
-  let v_norm : ℂ → ℂ := fun z ↦ ((∑' k : ℤ × ℤ, ‖vs k z‖ : ℝ) : ℂ)
-  have hv_norm_meas : AEStronglyMeasurable v_norm volume :=
-    Complex.continuous_ofReal.comp_aestronglyMeasurable
-      (hsum_meas (fun k z ↦ ‖vs k z‖) (fun k ↦ (hvs_meas k).norm) fun z ↦ (hv_summ z).norm)
-  have hv_norm_e : ∀ z, (∑' k : ℤ × ℤ, ‖vs k z‖ₑ) = ‖v_norm z‖ₑ := fun z ↦ by
-    rw [← ofReal_norm, Complex.norm_real, Real.norm_of_nonneg (tsum_nonneg fun _ ↦ norm_nonneg _),
-      ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ norm_nonneg _) (hv_summ z).norm]
-    exact tsum_congr fun k ↦ (ofReal_norm _).symm
-  have hv_norm_pt : ∀ z, ‖v_norm z * (Real.exp (-φ z) : ℂ)‖ₑ ≤
-      ENNReal.ofReal (Real.exp (2 * K₀) / Real.pi) *
-        ∫⁻ ζ : ℂ, locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ := fun z ↦ by
-    have heq : ‖v_norm z * (Real.exp (-φ z) : ℂ)‖ₑ =
-        (∑' k : ℤ × ℤ, ‖vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) := by
-      rw [eNorm_mul, hv_norm_e z, ← ofReal_norm (Real.exp (-φ z) : ℂ), Complex.norm_real,
-        Real.norm_of_nonneg (Real.exp_pos _).le]
-    have hiUnion : (∑' k : ℤ × ℤ, ∫⁻ ζ in unitSquare k,
-          locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ) =
-        ∫⁻ ζ : ℂ, locCauchyKernel (z - ζ) * ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ := by
-      rw [← lintegral_iUnion measurableSet_unitSquare pairwise_disjoint_unitSquare,
-        iUnion_unitSquare, Measure.restrict_univ]
-    rw [heq, ← ENNReal.tsum_mul_right]
-    exact (tsum_le_tsum fun k ↦ hvs_bd k z).trans_eq (by rw [ENNReal.tsum_mul_left, hiUnion])
-  have hv_norm_lp : eLpNorm (fun z ↦ v_norm z * (Real.exp (-φ z) : ℂ)) p volume ≤
-      ENNReal.ofReal C_v * eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
-    have hC_eq : ENNReal.ofReal (Real.exp (2 * K₀) / Real.pi) * ∫⁻ u : ℂ, locCauchyKernel u =
-        ENNReal.ofReal C_v := by
-      rw [lintegral_locCauchyKernel, ← ENNReal.ofReal_mul (by positivity)]
-      congr 1; simp only [C_v]; field_simp [Real.pi_ne_zero]
-    rw [← hC_eq]
-    exact young_eLpNorm_conv_le measurable_locCauchyKernel
-      (hv_norm_meas.mul hexp_meas.aestronglyMeasurable) (hf.mul hexp_meas.aestronglyMeasurable)
-      hp ENNReal.ofReal_ne_top hv_norm_pt
-  have hv_lp : eLpNorm (fun z ↦ v_sum z * (Real.exp (-φ z) : ℂ)) p volume ≤
-      ENNReal.ofReal C_v * eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
-    refine (eLpNorm_mono_eNorm (hv_sum_meas.mul hexp_meas.aestronglyMeasurable) fun z ↦ ?_).trans
-      hv_norm_lp
-    rw [← ofReal_norm, ← ofReal_norm]; refine ENNReal.ofReal_le_ofReal ?_
-    dsimp only [Pi.mul_apply]
-    rw [norm_mul, norm_mul, Complex.norm_real, Complex.norm_real,
-      Real.norm_of_nonneg (tsum_nonneg fun _ ↦ norm_nonneg _),
-      Real.norm_of_nonneg (Real.exp_pos _).le]
-    gcongr; simpa only [v_sum] using norm_tsum_le_tsum_norm (hv_summ z).norm
-  have hw_pt_term : ∀ z k, ‖ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
-      ENNReal.ofReal C₂ * (ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k) :=
-    fun z k ↦ by
-      have he := ENNReal.ofReal_le_ofReal ((hws_bd k z).trans_eq (by ring :
-        C₂ * Real.exp (-ε * dist z (sqCenter k)) * (As k).toReal =
-          C₂ * (Real.exp (-ε * dist z (sqCenter k)) * (As k).toReal)))
-      rwa [ENNReal.ofReal_mul (norm_nonneg _), ofReal_norm,
-        ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (Real.exp_pos _).le,
-        ENNReal.ofReal_toReal (hAs_lt k).ne] at he
-  have hw_pt_sum : ∀ z : ℂ, ‖w_sum z * (Real.exp (-φ z) : ℂ)‖ₑ ≤ ENNReal.ofReal C₂ *
-      ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k := fun z ↦ by
-    have hnorm_sum : ‖w_sum z‖ₑ ≤ ∑' k : ℤ × ℤ, ‖ws k z‖ₑ := by
-      rw [← ofReal_norm, ← tsum_congr fun k ↦ ofReal_norm (ws k z),
-        ← ENNReal.ofReal_tsum_of_nonneg (fun _ ↦ norm_nonneg _) (hw_summ z).norm]
-      exact ENNReal.ofReal_le_ofReal (norm_tsum_le_tsum_norm (hw_summ z).norm)
-    calc ‖w_sum z * (Real.exp (-φ z) : ℂ)‖ₑ
-        = ‖w_sum z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) := by
-          rw [eNorm_mul, ← ofReal_norm (Real.exp (-φ z) : ℂ), Complex.norm_real,
-            Real.norm_of_nonneg (Real.exp_pos _).le]
-      _ ≤ (∑' k : ℤ × ℤ, ‖ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) := by gcongr
-      _ = ∑' k : ℤ × ℤ, ‖ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) :=
-          ENNReal.tsum_mul_right.symm
-      _ ≤ ∑' k : ℤ × ℤ, ENNReal.ofReal C₂ *
-            (ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k) :=
-          tsum_le_tsum (hw_pt_term z)
-      _ = _ := ENNReal.tsum_mul_left
-  have hw_tsum_top : ∀ z : ℂ, ENNReal.ofReal C₂ *
-        ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k ≤
-      ENNReal.ofReal C_w * eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume := fun z ↦
-    calc ENNReal.ofReal C₂ *
-            ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k
-        ≤ ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) *
-            eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume := by
-          gcongr; exact eLpNorm_mono_measure _ Measure.restrict_le_self
-      _ ≤ ENNReal.ofReal C₂ * (ENNReal.ofReal S_ε *
-            eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume) := by
-          rw [ENNReal.tsum_mul_right]; gcongr; exact tsum_exp_neg_mul_dist_le hε z
-      _ = _ := by rw [← mul_assoc, ← ENNReal.ofReal_mul (by positivity)]
-  have hw_lp : eLpNorm (fun z ↦ w_sum z * (Real.exp (-φ z) : ℂ)) p volume ≤
-      ENNReal.ofReal C_w * eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
-    have hw_meas_w : AEStronglyMeasurable (fun z ↦ w_sum z * (Real.exp (-φ z) : ℂ)) volume :=
-      hw_sum_meas.mul hexp_meas.aestronglyMeasurable
-    have hf_meas_w : AEStronglyMeasurable (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) volume :=
-      hf.mul hexp_meas.aestronglyMeasurable
-    by_cases hp_inf : p = ∞
-    · have htop : ∀ z, ‖w_sum z * (Real.exp (-φ z) : ℂ)‖ₑ ≤
-          ENNReal.ofReal C_w * eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) ∞ volume := fun z ↦
-        (hw_pt_sum z).trans (by simpa only [hp_inf] using hw_tsum_top z)
-      subst hp_inf
-      rw [eLpNorm_exponent_top hw_meas_w, eLpNorm_exponent_top hf_meas_w,
-        eLpNormEssSup_eq_essSup_eNorm, eLpNormEssSup_eq_essSup_eNorm]
-      exact essSup_le_of_ae_le _ (ae_of_all _ fun z ↦ (htop z).trans_eq (by
-        rw [eLpNorm_exponent_top hf_meas_w, eLpNormEssSup_eq_essSup_eNorm]))
-    · have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
-      have hq : 1 ≤ p.toReal := ENNReal.toReal_mono hp_inf hp
-      have hq0 : 0 < p.toReal := by linarith
-      set q := p.toReal
-      rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp_inf hw_meas_w,
-        eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp_inf hf_meas_w]
-      have hAs_pow : (∑' k : ℤ × ℤ, As k ^ q) = ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q := by
-        rw [tsum_congr fun k ↦ show As k ^ q =
-              ∫⁻ ζ in unitSquare k, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q from by
-            dsimp only [As]
-            rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal hp0 hp_inf
-              (hf_meas_w.mono_measure Measure.restrict_le_self), one_div, ← ENNReal.rpow_mul,
-              inv_mul_cancel₀ hq0.ne', ENNReal.rpow_one],
-          ← lintegral_iUnion measurableSet_unitSquare pairwise_disjoint_unitSquare,
-          iUnion_unitSquare, Measure.restrict_univ]
-      have hS_le : ENNReal.ofReal (2 * Real.pi / ε ^ 2) ≤ ENNReal.ofReal S_ε :=
-        ENNReal.ofReal_le_ofReal ((one_mul _).symm.trans_le
-          (mul_le_mul_of_nonneg_right (Real.one_le_exp (by positivity)) (by positivity)))
-      have hsum_pow : ∀ z : ℂ,
-          (∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k) ^ q ≤
-          ENNReal.ofReal S_ε ^ (q - 1) *
-            ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k ^ q :=
-        fun z ↦ (tsum_mul_rpow_le_of_one_le _ As hq).trans (mul_le_mul_of_nonneg_right
-          (ENNReal.rpow_le_rpow (tsum_exp_neg_mul_dist_le hε z) (sub_nonneg.mpr hq)) zero_le)
-      have hpow : ∫⁻ z, ‖w_sum z * (Real.exp (-φ z) : ℂ)‖ₑ ^ q ≤
-          ENNReal.ofReal C_w ^ q * ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q :=
-        calc ∫⁻ z, ‖w_sum z * (Real.exp (-φ z) : ℂ)‖ₑ ^ q
-            ≤ ∫⁻ z, (ENNReal.ofReal C₂ * ∑' k : ℤ × ℤ,
-                ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k) ^ q :=
-              lintegral_mono fun z ↦ ENNReal.rpow_le_rpow (hw_pt_sum z) hq0.le
-          _ = ENNReal.ofReal C₂ ^ q * ∫⁻ z, (∑' k : ℤ × ℤ,
-                ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k) ^ q := by
-              simp_rw [ENNReal.mul_rpow_of_nonneg _ _ hq0.le]
-              exact lintegral_const_mul' _ _
-                (ENNReal.rpow_lt_top_of_nonneg hq0.le ENNReal.ofReal_ne_top).ne
-          _ ≤ ENNReal.ofReal C₂ ^ q * ∫⁻ z, ENNReal.ofReal S_ε ^ (q - 1) *
-                ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k ^ q :=
-              mul_le_mul_of_nonneg_left (lintegral_mono hsum_pow) zero_le
-          _ = ENNReal.ofReal C₂ ^ q * (ENNReal.ofReal S_ε ^ (q - 1) * ∫⁻ z,
-                ∑' k : ℤ × ℤ, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) * As k ^ q) := by
-              rw [lintegral_const_mul' _ _
-                (ENNReal.rpow_lt_top_of_nonneg (sub_nonneg.mpr hq) ENNReal.ofReal_ne_top).ne]
-          _ = ENNReal.ofReal C₂ ^ q * (ENNReal.ofReal S_ε ^ (q - 1) *
-                (ENNReal.ofReal (2 * Real.pi / ε ^ 2) * ∑' k : ℤ × ℤ, As k ^ q)) := by
-              have hm_exp : ∀ k : ℤ × ℤ, Measurable fun z : ℂ ↦
-                  ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k))) := fun k ↦
-                ENNReal.continuous_ofReal.measurable.comp (Real.continuous_exp.measurable.comp
-                  (measurable_const.mul (continuous_id.dist continuous_const).measurable))
-              congr 2; rw [lintegral_tsum fun k ↦ ((hm_exp k).mul_const (As k ^ q)).aemeasurable]
-              rw [tsum_congr fun k ↦ (lintegral_mul_const _ (hm_exp k)).trans (by
-                rw [show (∫⁻ z, ENNReal.ofReal (Real.exp (-ε * dist z (sqCenter k)))) =
-                    ENNReal.ofReal (2 * Real.pi / ε ^ 2) by
-                  simpa only [dist_comm] using lintegral_exp_neg_mul_dist (sqCenter k) hε]),
-                ENNReal.tsum_mul_left]
-          _ ≤ ENNReal.ofReal C₂ ^ q * (ENNReal.ofReal S_ε ^ (q - 1) *
-                (ENNReal.ofReal S_ε * ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q)) := by
-              rw [hAs_pow]; gcongr
-          _ = ENNReal.ofReal C_w ^ q * ∫⁻ ζ, ‖f ζ * (Real.exp (-φ ζ) : ℂ)‖ₑ ^ q := by
-              rw [← mul_assoc (ENNReal.ofReal S_ε ^ (q - 1))]
-              nth_rw 2 [← ENNReal.rpow_one (ENNReal.ofReal S_ε)]
-              rw [← ENNReal.rpow_add_of_nonneg _ _ (sub_nonneg.mpr hq) zero_le_one, sub_add_cancel,
-                ← mul_assoc, ← ENNReal.mul_rpow_of_nonneg _ _ hq0.le,
-                ← ENNReal.ofReal_mul (by positivity)]
-      have hr := ENNReal.rpow_le_rpow hpow (one_div_nonneg.mpr hq0.le)
-      rwa [ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hq0.le), ← ENNReal.rpow_mul,
-        mul_one_div_cancel hq0.ne', ENNReal.rpow_one] at hr
-  have hu_lp : eLpNorm (fun z ↦ u z * (Real.exp (-φ z) : ℂ)) p volume ≤
+  have hv_lp := D.eLpNorm_tsum_vs_le hφ.continuous hp hf
+  have hw_lp : eLpNorm (fun z ↦ (∑' k, D.ws k z) * (Real.exp (-φ z) : ℂ)) p volume ≤
+      ENNReal.ofReal C_w * eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume :=
+    eLpNorm_le_of_lattice_bound hp hε hC₂
+      ((aestronglyMeasurable_tsum_of_summable D.ws D.ws_meas D.summable_ws).mul
+        hexp_meas.aestronglyMeasurable) (hf.mul hexp_meas.aestronglyMeasurable) D.eNorm_tsum_ws_le
+  have hu_lp : eLpNorm (fun z ↦ ((∑' k, D.vs k z) + ∑' k, D.ws k z) *
+        (Real.exp (-φ z) : ℂ)) p volume ≤
       C₀ * eLpNorm (fun z ↦ f z * (Real.exp (-φ z) : ℂ)) p volume := by
-    rw [show (fun z ↦ u z * (Real.exp (-φ z) : ℂ)) =
-        (fun z ↦ v_sum z * (Real.exp (-φ z) : ℂ)) +
-          (fun z ↦ w_sum z * (Real.exp (-φ z) : ℂ)) from by ext z; simp [u, add_mul]]
+    rw [show (fun z ↦ ((∑' k, D.vs k z) + ∑' k, D.ws k z) * (Real.exp (-φ z) : ℂ)) =
+        (fun z ↦ (∑' k, D.vs k z) * (Real.exp (-φ z) : ℂ)) +
+          (fun z ↦ (∑' k, D.ws k z) * (Real.exp (-φ z) : ℂ)) from by ext z; simp [add_mul]]
     exact (eLpNorm_add_le hp).trans ((add_le_add hv_lp hw_lp).trans_eq (by rw [← add_mul, hC₀_coe]))
-  have hu_meas : AEStronglyMeasurable u volume := hv_sum_meas.add hw_sum_meas
-  have hu_lp_lt : eLpNorm (fun z ↦ u z * (Real.exp (-φ z) : ℂ)) p volume < ∞ :=
-    hu_lp.trans_lt (ENNReal.mul_lt_top ENNReal.coe_lt_top hfp)
-  refine ⟨u, ⟨locallyIntegrable_of_eLpNorm_mul_exp_lt_top hφ.continuous hp hu_meas hu_lp_lt,
-    locallyIntegrable_of_eLpNorm_mul_exp_lt_top hφ.continuous hp hf hfp,
-    fun α hα hαc _ ↦ ?_⟩, hu_lp⟩
-  let uk : ℤ × ℤ → ℂ → ℂ := fun k z ↦ vs k z + ws k z
-  let fk : ℤ × ℤ → ℂ → ℂ := fun k ↦ (unitSquare k).indicator f
-  have huk_sol : ∀ k : ℤ × ℤ, IsWeakDbarSol univ (uk k) (fk k) := fun k ↦ by
-    have hsum := isWeakDbarSol_add (hvs_sol k) (hws_sol k)
-    rwa [show (unitSquare k).indicator f - gs k + gs k = fk k from sub_add_cancel _ _] at hsum
-  have hα1 := BOC.contDiff_one_of_top hα
-  have hu_eq : ∀ z, u z * dbar α z = ∑' k : ℤ × ℤ, uk k z * dbar α z := fun z ↦ by
-    rw [← show ∑' k : ℤ × ℤ, uk k z = u z from
-      by simpa only [uk, u, v_sum, w_sum] using (hv_summ z).tsum_add (hw_summ z), ← tsum_mul_right]
-  have hf_eq : ∀ z, f z * α z = ∑' k : ℤ × ℤ, fk k z * α z := fun z ↦ by
-    obtain ⟨k₀, hk₀⟩ := mem_iUnion.mp (iUnion_unitSquare ▸ mem_univ z)
-    rw [tsum_eq_single k₀ fun k hk ↦ by
-      simp [fk, Set.disjoint_right.mp (pairwise_disjoint_unitSquare hk) hk₀]]
-    simp [fk, hk₀]
-  obtain ⟨B_dα, hB_dα⟩ := hαc.isCompact.exists_bound_of_continuousOn
-    (BOC.continuous_dbar hα1).continuousOn
-  obtain ⟨B_φ, hB_φ⟩ := hαc.isCompact.exists_bound_of_continuousOn hφ.continuous.rexp.continuousOn
-  have hB_dα' : ∀ z, ‖dbar α z‖ ≤ max B_dα 0 := fun z ↦ by
-    rw [dbar_eq_boc_dbar]
-    by_cases hz : z ∈ tsupport α
-    · exact (hB_dα z hz).trans (le_max_left _ _)
-    · rw [image_eq_zero_of_notMem_tsupport fun h ↦ hz (BOC.tsupport_dbar_subset α h), norm_zero]
-      exact le_max_right _ _
-  have huk_meas : ∀ k : ℤ × ℤ, AEStronglyMeasurable (fun z ↦ uk k z * dbar α z) volume :=
-    fun k ↦ ((hvs_meas k).add (hws_meas k)).mul (BOC.continuous_dbar hα1).aestronglyMeasurable
-  have hu_tsum_int : ∑' k : ℤ × ℤ, ∫⁻ z, ‖uk k z * dbar α z‖ₑ ≠ ∞ := by
-    have hv_L1_K : ∫⁻ z in tsupport α, (∑' k : ℤ × ℤ, ‖vs k z‖ₑ) *
-        ENNReal.ofReal (Real.exp (-φ z)) < ∞ := by
-      have hv_int_K := integrableOn_compact_of_eLpNorm_mul_exp_lt_top hφ.continuous hp
-        hv_norm_meas (hv_norm_lp.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top hfp))
-        hαc.isCompact
-      simp_rw [hv_norm_e]
-      obtain ⟨B_nφ, hB_nφ⟩ := hαc.isCompact.exists_bound_of_continuousOn
-        hφ.continuous.neg.rexp.continuousOn
-      have hle_K : ∫⁻ z in tsupport α, ‖v_norm z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) ≤
-          ENNReal.ofReal (max B_nφ 0) * ∫⁻ z in tsupport α, ‖v_norm z‖ₑ := by
-        rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-        refine setLIntegral_mono_ae' hαc.isCompact.measurableSet (ae_of_all _ fun z hz ↦ ?_)
-        have hexp : Real.exp (-φ z) ≤ max B_nφ 0 :=
-          (by simpa [abs_of_pos (Real.exp_pos _)] using hB_nφ z hz :
-            Real.exp (-φ z) ≤ B_nφ).trans (le_max_left _ _)
-        rw [mul_comm (‖v_norm z‖ₑ)]
-        exact mul_le_mul_of_nonneg_right (ENNReal.ofReal_le_ofReal hexp) zero_le
-      exact hle_K.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top hv_int_K.2)
-    have hw_L1_K : ∫⁻ z in tsupport α, (∑' k : ℤ × ℤ, ‖ws k z‖ₑ) *
-        ENNReal.ofReal (Real.exp (-φ z)) < ∞ := by
-      have hconst : ∀ z, (∑' k : ℤ × ℤ, ‖ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) ≤
-          ENNReal.ofReal C_w * eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p volume := fun z ↦ by
-        rw [← ENNReal.tsum_mul_right]
-        exact (tsum_le_tsum (hw_pt_term z)).trans
-          (by rw [ENNReal.tsum_mul_left]; exact hw_tsum_top z)
-      exact ((setLIntegral_mono_ae' hαc.isCompact.measurableSet
-        (ae_of_all _ fun z _ ↦ hconst z)).trans_eq (setLIntegral_const _ _)).trans_lt
-        (ENNReal.mul_lt_top (ENNReal.mul_lt_top ENNReal.ofReal_lt_top hfp)
-          hαc.isCompact.measure_lt_top)
-    have huk_pt : ∀ z, ∑' k : ℤ × ℤ, ‖uk k z * dbar α z‖ₑ ≤
-        (tsupport α).indicator (fun z ↦ ENNReal.ofReal (max B_dα 0 * max B_φ 0) *
-          ((∑' k : ℤ × ℤ, ‖vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) +
-            (∑' k : ℤ × ℤ, ‖ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)))) z := fun z ↦ by
-      by_cases hz : z ∈ tsupport α
-      · rw [indicator_of_mem hz]
-        have hBφ : Real.exp (φ z) ≤ max B_φ 0 :=
-          (by simpa [abs_of_pos (Real.exp_pos _)] using hB_φ z hz : Real.exp (φ z) ≤ B_φ).trans
-            (le_max_left _ _)
-        have hterm : ∀ k : ℤ × ℤ, ‖uk k z * dbar α z‖ₑ ≤
-            ENNReal.ofReal (max B_dα 0 * max B_φ 0) *
-              (‖vs k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) +
-                ‖ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z))) := fun k ↦ by
-          rw [eNorm_mul, ← ofReal_norm (dbar α z), ← ofReal_norm (uk k z),
-            ← ENNReal.ofReal_mul (norm_nonneg _)]
-          have hle1 : ‖uk k z‖ * ‖dbar α z‖ ≤ (max B_dα 0 * max B_φ 0) *
-              (‖vs k z‖ * Real.exp (-φ z) + ‖ws k z‖ * Real.exp (-φ z)) := by
-            calc ‖uk k z‖ * ‖dbar α z‖
-                ≤ (‖vs k z‖ + ‖ws k z‖) * (Real.exp (-φ z) * Real.exp (φ z)) * max B_dα 0 := by
-                  rw [← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
-                  exact mul_le_mul (norm_add_le _ _) (hB_dα' z) (norm_nonneg _) (by positivity)
-              _ ≤ (‖vs k z‖ + ‖ws k z‖) * (Real.exp (-φ z) * max B_φ 0) * max B_dα 0 := by gcongr
-              _ = _ := by ring
-          refine (ENNReal.ofReal_le_ofReal hle1).trans_eq ?_
-          rw [ENNReal.ofReal_mul (by positivity),
-            ENNReal.ofReal_add (by positivity) (by positivity),
-            ENNReal.ofReal_mul (norm_nonneg _), ENNReal.ofReal_mul (norm_nonneg _),
-            ofReal_norm, ofReal_norm]
-        calc ∑' k : ℤ × ℤ, ‖uk k z * dbar α z‖ₑ
-            ≤ ∑' k : ℤ × ℤ, ENNReal.ofReal (max B_dα 0 * max B_φ 0) *
-                (‖vs k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z)) +
-                  ‖ws k z‖ₑ * ENNReal.ofReal (Real.exp (-φ z))) := tsum_le_tsum hterm
-          _ = _ := by
-              rw [ENNReal.tsum_mul_left, tsum_add, ENNReal.tsum_mul_right, ENNReal.tsum_mul_right]
-      · have hd0 : dbar α z = 0 := by
-          rw [dbar_eq_boc_dbar]
-          exact image_eq_zero_of_notMem_tsupport fun h ↦ hz (BOC.tsupport_dbar_subset α h)
-        simp [hz, hd0]
-    rw [← lintegral_tsum (fun k ↦ (huk_meas k).eNorm)]
-    have hm_v : AEMeasurable
-        (fun z ↦ (∑' k : ℤ × ℤ, ‖vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)))
-        (volume.restrict (tsupport α)) := by
-      simp_rw [hv_norm_e]
-      exact (hv_norm_meas.eNorm.mul (ENNReal.continuous_ofReal.measurable.comp
-        hφ.continuous.neg.rexp.measurable).aemeasurable).mono_measure Measure.restrict_le_self
-    have hlt : ∫⁻ z, ∑' k : ℤ × ℤ, ‖uk k z * dbar α z‖ₑ < ∞ := by
-      calc ∫⁻ z, ∑' k : ℤ × ℤ, ‖uk k z * dbar α z‖ₑ
-          ≤ ∫⁻ z, (tsupport α).indicator (fun z ↦ ENNReal.ofReal (max B_dα 0 * max B_φ 0) *
-              ((∑' k : ℤ × ℤ, ‖vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)) +
-                (∑' k : ℤ × ℤ, ‖ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z)))) z :=
-            lintegral_mono huk_pt
-        _ = ENNReal.ofReal (max B_dα 0 * max B_φ 0) *
-              ((∫⁻ z in tsupport α,
-                (∑' k : ℤ × ℤ, ‖vs k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z))) +
-              ∫⁻ z in tsupport α,
-                (∑' k : ℤ × ℤ, ‖ws k z‖ₑ) * ENNReal.ofReal (Real.exp (-φ z))) := by
-            rw [lintegral_indicator hαc.isCompact.measurableSet,
-              lintegral_const_mul' _ _ ENNReal.ofReal_ne_top, lintegral_add_left' hm_v]
-        _ < ∞ :=
-            ENNReal.mul_lt_top ENNReal.ofReal_lt_top (ENNReal.add_lt_top.mpr ⟨hv_L1_K, hw_L1_K⟩)
-    exact hlt.ne
-  have hf_meas_k : ∀ k : ℤ × ℤ, AEStronglyMeasurable (fun z ↦ fk k z * α z) volume := fun k ↦
-    (hf.indicator (measurableSet_unitSquare k)).mul hα1.continuous.aestronglyMeasurable
-  have hf_tsum_int : ∑' k : ℤ × ℤ, ∫⁻ z, ‖fk k z * α z‖ₑ ≠ ∞ := by
-    rw [← lintegral_tsum (fun k ↦ (hf_meas_k k).eNorm)]
-    have hpt_f : ∀ z, ∑' k : ℤ × ℤ, ‖fk k z * α z‖ₑ =
-        (tsupport α).indicator (fun z ↦ ‖f z * α z‖ₑ) z := fun z ↦ by
-      by_cases hz : z ∈ tsupport α
-      · rw [indicator_of_mem hz]
-        obtain ⟨k₀, hk₀⟩ := mem_iUnion.mp (iUnion_unitSquare ▸ mem_univ z)
-        rw [tsum_eq_single k₀ fun k hk ↦ by
-          simp [fk, Set.disjoint_right.mp (pairwise_disjoint_unitSquare hk) hk₀]]
-        simp [fk, hk₀]
-      · simp [hz, image_eq_zero_of_notMem_tsupport hz]
-    simp_rw [hpt_f, lintegral_indicator hαc.isCompact.measurableSet]
-    have hf_int_K := integrableOn_compact_of_eLpNorm_mul_exp_lt_top hφ.continuous hp hf hfp
-      hαc.isCompact
-    obtain ⟨B_α, hB_α⟩ := hαc.isCompact.exists_bound_of_continuousOn hα1.continuous.continuousOn
-    have hle_K : ∫⁻ z in tsupport α, ‖f z * α z‖ₑ ≤
-        ENNReal.ofReal (max B_α 0) * ∫⁻ z in tsupport α, ‖f z‖ₑ := by
-      rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-      refine setLIntegral_mono_ae' hαc.isCompact.measurableSet (ae_of_all _ fun z hz ↦ ?_)
-      rw [eNorm_mul, mul_comm (‖f z‖ₑ), ← ofReal_norm]
-      exact mul_le_mul_of_nonneg_right
-        (ENNReal.ofReal_le_ofReal ((hB_α z hz).trans (le_max_left _ _))) zero_le
-    exact (hle_K.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top hf_int_K.2)).ne
-  calc ∫ z, u z * dbar α z
-      = ∫ z, ∑' k : ℤ × ℤ, uk k z * dbar α z := by simp_rw [hu_eq]
-    _ = ∑' k : ℤ × ℤ, ∫ z, uk k z * dbar α z := integral_tsum huk_meas hu_tsum_int
-    _ = ∑' k : ℤ × ℤ, -∫ z, fk k z * α z :=
-        tsum_congr fun k ↦ (huk_sol k).2.2 α hα hαc (subset_univ _)
-    _ = -∑' k : ℤ × ℤ, ∫ z, fk k z * α z := tsum_neg
-    _ = -∫ z, ∑' k : ℤ × ℤ, fk k z * α z := by rw [integral_tsum hf_meas_k hf_tsum_int]
-    _ = -∫ z, f z * α z := by simp_rw [← hf_eq]
+  have hu_meas : AEStronglyMeasurable (fun z ↦ (∑' k, D.vs k z) + ∑' k, D.ws k z) volume :=
+    (aestronglyMeasurable_tsum_of_summable D.vs D.vs_meas D.summable_vs).add
+      (aestronglyMeasurable_tsum_of_summable D.ws D.ws_meas D.summable_ws)
+  have hu_lp_lt := hu_lp.trans_lt (ENNReal.mul_lt_top ENNReal.coe_lt_top hfp)
+  exact ⟨fun z ↦ (∑' k, D.vs k z) + ∑' k, D.ws k z,
+    ⟨locallyIntegrable_of_eLpNorm_mul_exp_lt_top hφ.continuous hp hu_meas hu_lp_lt,
+      locallyIntegrable_of_eLpNorm_mul_exp_lt_top hφ.continuous hp hf hfp,
+      fun α hα hαc _ ↦ D.integral_mul_dbar_eq hφ.continuous hp hf hα hαc⟩, hu_lp⟩
 
 /-- **Theorem A (Christ [4], p. 251):** For `0 < m ≤ Δφ ≤ M` and any `1 ≤ p ≤ ∞`, the equation
 `∂̄u = f` has a weak solution on `ℂ` with `‖u e^{-φ}‖_{L^p} ≤ C ‖f e^{-φ}‖_{L^p}`, where `C`

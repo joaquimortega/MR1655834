@@ -312,7 +312,7 @@ theorem convolution_bound [SFinite μ] [IsFiniteMeasureOnCompacts μ] (hM : 0 �
   nlinarith [key]
 
 /-- Annulus estimate `μ(B(z, r + ρ)) ≤ μ(B(z, r)) + M π (2 r ρ + ρ²)`. -/
-lemma mu_ball_add_le [IsFiniteMeasureOnCompacts μ] (hM : 0 ≤ M)
+lemma mu_ball_add_le (hM : 0 ≤ M)
     (hμ : ∀ E : Set ℂ, MeasurableSet E → μ E ≤ ENNReal.ofReal M * volume E) (z : ℂ) {r ρ : ℝ}
     (hr : 0 ≤ r) (hρ : 0 ≤ ρ) :
     μ (ball z (r + ρ)) ≤ μ (ball z r) + ENNReal.ofReal (M * (Real.pi * (2 * r * ρ + ρ ^ 2))) := by

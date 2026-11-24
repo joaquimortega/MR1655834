@@ -2,6 +2,7 @@ import BeurlingDensity.Defs
 import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BergmanAndDbar
 import BeurlingDensity.BasicNecessary
+import BeurlingDensity.Comparison.TraceAux
 
 /-!
 # M07 — Ramanathan–Steger comparison lemma (Lemma 4)
@@ -592,6 +593,70 @@ private lemma neumann_norm_bound {E : Type*} [NormedAddCommGroup E] [InnerProduc
       exact le_of_mul_le_mul_right hmul (pow_pos hpos 2)
     nlinarith [norm_nonneg (J f), mul_nonneg hc0 (norm_nonneg f)]
 
+/-- Neumann series: a bounded operator `F` with `⟪F u, v⟫ = ⟪u, F v⟫` and
+`A ‖f‖² ≤ re ⟪F f, f⟫ ≤ B ‖f‖²` has a left inverse of norm at most `A⁻¹`. -/
+private lemma exists_left_inverse_of_bounds {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℂ E] [CompleteSpace E] (F : E →L[ℂ] E)
+    (hF_sym : ∀ u v, ⟪F u, v⟫_ℂ = ⟪u, F v⟫_ℂ) {A B : ℝ} (hA : 0 < A) (hB : 0 < B) (hAB : A ≤ B)
+    (hF_quad : ∀ f : E, A * ‖f‖ ^ 2 ≤ (⟪F f, f⟫_ℂ).re ∧ (⟪F f, f⟫_ℂ).re ≤ B * ‖f‖ ^ 2) :
+    ∃ F_inv : E →L[ℂ] E, F_inv ∘L F = ContinuousLinearMap.id ℂ E ∧ ‖F_inv‖ ≤ A⁻¹ := by
+  set J : E →L[ℂ] E := ContinuousLinearMap.id ℂ E - ((B⁻¹ : ℝ) : ℂ) • F
+  have hJ_sym : ∀ u v, ⟪J u, v⟫_ℂ = ⟪u, J v⟫_ℂ := fun u v ↦ by
+    simp only [J, sub_apply, ContinuousLinearMap.id_apply, smul_apply, inner_sub_left,
+      inner_sub_right, inner_smul_left, inner_smul_right, Complex.conj_ofReal, hF_sym u v]
+  have hJ_quad : ∀ f : E,
+      0 ≤ (⟪J f, f⟫_ℂ).re ∧ (⟪J f, f⟫_ℂ).re ≤ (1 - A / B) * ‖f‖ ^ 2 := fun f ↦ by
+    have hJ_re : (⟪J f, f⟫_ℂ).re = ‖f‖ ^ 2 - B⁻¹ * (⟪F f, f⟫_ℂ).re := by
+      simp only [J, sub_apply, ContinuousLinearMap.id_apply, smul_apply, inner_sub_left,
+        inner_smul_left, Complex.conj_ofReal, Complex.sub_re, Complex.mul_re, Complex.ofReal_re,
+        Complex.ofReal_im, zero_mul, sub_zero, norm_sq_eq_re_inner (𝕜 := ℂ) f]
+      rfl
+    have hbd := hF_quad f
+    rw [hJ_re]
+    constructor
+    · have : B⁻¹ * (⟪F f, f⟫_ℂ).re ≤ B⁻¹ * (B * ‖f‖ ^ 2) := by gcongr; exact hbd.2
+      rw [← mul_assoc, inv_mul_cancel₀ hB.ne', one_mul] at this
+      linarith
+    · have : B⁻¹ * (A * ‖f‖ ^ 2) ≤ B⁻¹ * (⟪F f, f⟫_ℂ).re := by gcongr; exact hbd.1
+      rw [show B⁻¹ * (A * ‖f‖ ^ 2) = (A / B) * ‖f‖ ^ 2 by ring] at this
+      linarith [show (1 - A / B) * ‖f‖ ^ 2 = ‖f‖ ^ 2 - (A / B) * ‖f‖ ^ 2 by ring]
+  have hc0 : 0 ≤ 1 - A / B := sub_nonneg.mpr ((div_le_one hB).mpr hAB)
+  have hJ_norm : ‖J‖ ≤ 1 - A / B := neumann_norm_bound J hJ_sym hc0 hJ_quad
+  have hJ_lt : ‖J‖ < 1 := hJ_norm.trans_lt (by linarith [div_pos hA hB])
+  set F_inv : E →L[ℂ] E := ((B⁻¹ : ℝ) : ℂ) • ↑(Units.oneSub J hJ_lt)⁻¹
+  have hF_inv_F : F_inv ∘L F = ContinuousLinearMap.id ℂ E := by
+    have h_eq : ((B⁻¹ : ℝ) : ℂ) • F = 1 - J := by
+      change ((B⁻¹ : ℝ) : ℂ) • F = ContinuousLinearMap.id ℂ E -
+        (ContinuousLinearMap.id ℂ E - ((B⁻¹ : ℝ) : ℂ) • F)
+      simp
+    have h_mul : ↑(Units.oneSub J hJ_lt)⁻¹ * (1 - J) =
+        (1 : E →L[ℂ] E) := by
+      rw [← Units.val_oneSub J hJ_lt, ← Units.val_mul, inv_mul_cancel, Units.val_one]
+    change (((B⁻¹ : ℝ) : ℂ) • ↑(Units.oneSub J hJ_lt)⁻¹) * F = 1
+    calc (((B⁻¹ : ℝ) : ℂ) • ↑(Units.oneSub J hJ_lt)⁻¹) * F
+        = ↑(Units.oneSub J hJ_lt)⁻¹ * (((B⁻¹ : ℝ) : ℂ) • F) := by
+            rw [smul_mul_assoc, mul_smul_comm]
+      _ = ↑(Units.oneSub J hJ_lt)⁻¹ * (1 - J) := by rw [h_eq]
+      _ = 1 := h_mul
+  have hF_inv_norm : ‖F_inv‖ ≤ A⁻¹ := by
+    have h1 : ‖(1 : E →L[ℂ] E)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
+    have h2 : ‖(↑(Units.oneSub J hJ_lt)⁻¹ : E →L[ℂ] E)‖ ≤ (1 - ‖J‖)⁻¹ := by
+      change ‖∑' n : ℕ, J ^ n‖ ≤ (1 - ‖J‖)⁻¹
+      linarith [tsum_geometric_le_of_norm_lt_one J hJ_lt]
+    have h3 : (1 - ‖J‖)⁻¹ ≤ B / A := by
+      rw [inv_le_iff_one_le_mul₀ (sub_pos.mpr hJ_lt)]
+      have hAB_le : A / B ≤ 1 - ‖J‖ := by linarith
+      calc 1 = (A / B) * (B / A) := by field_simp
+        _ ≤ (1 - ‖J‖) * (B / A) := mul_le_mul_of_nonneg_right hAB_le (by positivity)
+        _ = B / A * (1 - ‖J‖) := mul_comm _ _
+    calc ‖F_inv‖ = ‖((B⁻¹ : ℝ) : ℂ)‖ *
+          ‖(↑(Units.oneSub J hJ_lt)⁻¹ : E →L[ℂ] E)‖ := norm_smul _ _
+      _ = B⁻¹ * ‖(↑(Units.oneSub J hJ_lt)⁻¹ : E →L[ℂ] E)‖ := by
+          rw [Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hB.le)]
+      _ ≤ B⁻¹ * (B / A) := by gcongr; exact h2.trans h3
+      _ = A⁻¹ := by field_simp
+  exact ⟨F_inv, hF_inv_F, hF_inv_norm⟩
+
 private lemma exists_dual_frame {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {K : ℂ → ℂ → ℂ} (hK : IsBergmanKernel φ K)
     {C_B ε_B c_diag : ℝ} (hc_diag : 0 < c_diag)
@@ -618,66 +683,15 @@ private lemma exists_dual_frame {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ
     have hk0_pos : 0 < ‖weightedKernel hφ hK 0‖ ^ 2 := hc_diag.trans_le hk0.1
     have h_ab := analysisOp_norm_bounds (hS := hS_bd) (hC_S := hC_S) (weightedKernel hφ hK 0)
     exact le_of_mul_le_mul_right (h_ab.1.trans h_ab.2) hk0_pos
-  set J : Fock2 hφ →L[ℂ] Fock2 hφ := ContinuousLinearMap.id ℂ (Fock2 hφ) - ((B⁻¹ : ℝ) : ℂ) • F
   have hF_sym : ∀ u v, ⟪F u, v⟫_ℂ = ⟪u, F v⟫_ℂ := fun u v ↦ by
     simp only [F, ContinuousLinearMap.comp_apply, Θ.adjoint_inner_left, Θ.adjoint_inner_right]
-  have hJ_sym : ∀ u v, ⟪J u, v⟫_ℂ = ⟪u, J v⟫_ℂ := fun u v ↦ by
-    simp only [J, sub_apply, ContinuousLinearMap.id_apply, smul_apply, inner_sub_left,
-      inner_sub_right, inner_smul_left, inner_smul_right, Complex.conj_ofReal, hF_sym u v]
-  have hJ_quad : ∀ f : Fock2 hφ,
-      0 ≤ (⟪J f, f⟫_ℂ).re ∧ (⟪J f, f⟫_ℂ).re ≤ (1 - A / B) * ‖f‖ ^ 2 := fun f ↦ by
-    have hF_re : (⟪F f, f⟫_ℂ).re = ‖Θ f‖ ^ 2 := by
-      simp only [F, ContinuousLinearMap.comp_apply, Θ.adjoint_inner_left]
-      exact (norm_sq_eq_re_inner (𝕜 := ℂ) (Θ f)).symm
-    have hJ_re : (⟪J f, f⟫_ℂ).re = ‖f‖ ^ 2 - B⁻¹ * ‖Θ f‖ ^ 2 := by
-      simp only [J, sub_apply, ContinuousLinearMap.id_apply, smul_apply, inner_sub_left,
-        inner_smul_left, Complex.conj_ofReal, Complex.sub_re, Complex.mul_re, Complex.ofReal_re,
-        Complex.ofReal_im, zero_mul, sub_zero, norm_sq_eq_re_inner (𝕜 := ℂ) f, hF_re]
-      rfl
-    have hbd := analysisOp_norm_bounds (hS := hS_bd) (hC_S := hC_S) f
-    rw [hJ_re]
-    constructor
-    · have : B⁻¹ * ‖Θ f‖ ^ 2 ≤ B⁻¹ * (B * ‖f‖ ^ 2) := by gcongr; exact hbd.2
-      rw [← mul_assoc, inv_mul_cancel₀ hB.ne', one_mul] at this
-      linarith
-    · have : B⁻¹ * (A * ‖f‖ ^ 2) ≤ B⁻¹ * ‖Θ f‖ ^ 2 := by gcongr; exact hbd.1
-      rw [show B⁻¹ * (A * ‖f‖ ^ 2) = (A / B) * ‖f‖ ^ 2 by ring] at this
-      linarith [show (1 - A / B) * ‖f‖ ^ 2 = ‖f‖ ^ 2 - (A / B) * ‖f‖ ^ 2 by ring]
-  have hc0 : 0 ≤ 1 - A / B := sub_nonneg.mpr ((div_le_one hB).mpr hAB)
-  have hJ_norm : ‖J‖ ≤ 1 - A / B := neumann_norm_bound J hJ_sym hc0 hJ_quad
-  have hJ_lt : ‖J‖ < 1 := hJ_norm.trans_lt (by linarith [div_pos hA hB])
-  set F_inv : Fock2 hφ →L[ℂ] Fock2 hφ := ((B⁻¹ : ℝ) : ℂ) • ↑(Units.oneSub J hJ_lt)⁻¹
-  have hF_inv_F : F_inv ∘L F = ContinuousLinearMap.id ℂ (Fock2 hφ) := by
-    have h_eq : ((B⁻¹ : ℝ) : ℂ) • F = 1 - J := by
-      change ((B⁻¹ : ℝ) : ℂ) • F = ContinuousLinearMap.id ℂ (Fock2 hφ) -
-        (ContinuousLinearMap.id ℂ (Fock2 hφ) - ((B⁻¹ : ℝ) : ℂ) • F)
-      simp
-    have h_mul : ↑(Units.oneSub J hJ_lt)⁻¹ * (1 - J) =
-        (1 : Fock2 hφ →L[ℂ] Fock2 hφ) := by
-      rw [← Units.val_oneSub J hJ_lt, ← Units.val_mul, inv_mul_cancel, Units.val_one]
-    change (((B⁻¹ : ℝ) : ℂ) • ↑(Units.oneSub J hJ_lt)⁻¹) * F = 1
-    calc (((B⁻¹ : ℝ) : ℂ) • ↑(Units.oneSub J hJ_lt)⁻¹) * F
-        = ↑(Units.oneSub J hJ_lt)⁻¹ * (((B⁻¹ : ℝ) : ℂ) • F) := by
-            rw [smul_mul_assoc, mul_smul_comm]
-      _ = ↑(Units.oneSub J hJ_lt)⁻¹ * (1 - J) := by rw [h_eq]
-      _ = 1 := h_mul
-  have hF_inv_norm : ‖F_inv‖ ≤ A⁻¹ := by
-    have h1 : ‖(1 : Fock2 hφ →L[ℂ] Fock2 hφ)‖ ≤ 1 := ContinuousLinearMap.norm_id_le
-    have h2 : ‖(↑(Units.oneSub J hJ_lt)⁻¹ : Fock2 hφ →L[ℂ] Fock2 hφ)‖ ≤ (1 - ‖J‖)⁻¹ := by
-      change ‖∑' n : ℕ, J ^ n‖ ≤ (1 - ‖J‖)⁻¹
-      linarith [tsum_geometric_le_of_norm_lt_one J hJ_lt]
-    have h3 : (1 - ‖J‖)⁻¹ ≤ B / A := by
-      rw [inv_le_iff_one_le_mul₀ (sub_pos.mpr hJ_lt)]
-      have hAB_le : A / B ≤ 1 - ‖J‖ := by linarith
-      calc 1 = (A / B) * (B / A) := by field_simp
-        _ ≤ (1 - ‖J‖) * (B / A) := mul_le_mul_of_nonneg_right hAB_le (by positivity)
-        _ = B / A * (1 - ‖J‖) := mul_comm _ _
-    calc ‖F_inv‖ = ‖((B⁻¹ : ℝ) : ℂ)‖ *
-          ‖(↑(Units.oneSub J hJ_lt)⁻¹ : Fock2 hφ →L[ℂ] Fock2 hφ)‖ := norm_smul _ _
-      _ = B⁻¹ * ‖(↑(Units.oneSub J hJ_lt)⁻¹ : Fock2 hφ →L[ℂ] Fock2 hφ)‖ := by
-          rw [Complex.norm_real, Real.norm_of_nonneg (inv_nonneg.mpr hB.le)]
-      _ ≤ B⁻¹ * (B / A) := by gcongr; exact h2.trans h3
-      _ = A⁻¹ := by field_simp
+  obtain ⟨F_inv, hF_inv_F, hF_inv_norm⟩ := exists_left_inverse_of_bounds F hF_sym hA hB hAB
+    fun f ↦ by
+      have hF_re : (⟪F f, f⟫_ℂ).re = ‖Θ f‖ ^ 2 := by
+        simp only [F, ContinuousLinearMap.comp_apply, Θ.adjoint_inner_left]
+        exact (norm_sq_eq_re_inner (𝕜 := ℂ) (Θ f)).symm
+      rw [hF_re]
+      exact analysisOp_norm_bounds (hS := hS_bd) (hC_S := hC_S) f
   have hC_B : 0 < C_B := lt_of_lt_of_le hc_diag
     ((weightedKernel_norm_sq_bounds (hφ := hφ) hK hdecay hdiag 0).1.trans
       (weightedKernel_norm_sq_bounds (hφ := hφ) hK hdecay hdiag 0).2)
@@ -780,162 +794,16 @@ private lemma trace_comparison_on_finsets {φ : ℂ → ℝ} {μ : Measure ℂ} 
     (∑ i : I_R, (1 - M_I * ‖weightedKernel hφ hK i.1 -
         W_S.starProjection (weightedKernel hφ hK i.1)‖)) ≤ (S_R_card : ℝ) := by
   classical
-  let k_vec : I_R → Fock2 hφ := fun i ↦ weightedKernel hφ hK i.1
-  let W_I : Submodule ℂ (Fock2 hφ) := Submodule.span ℂ (Set.range k_vec)
-  have : FiniteDimensional ℂ W_I := FiniteDimensional.span_of_finite ℂ (Set.finite_range k_vec)
-  let P_I := W_I.starProjection
-  let P_S := W_S.starProjection
-  let T : W_I →ₗ[ℂ] W_I :=
-    { toFun := fun v ↦ W_I.orthogonalProjectionOnto (P_S (v : Fock2 hφ))
-      map_add' := fun u v ↦ by simp [map_add]
-      map_smul' := fun c v ↦ by simp [map_smul] }
-  have hT_sym : T.IsSymmetric := fun u v ↦ by
-    change ⟪W_I.orthogonalProjectionOnto (P_S (u : Fock2 hφ)), v⟫_ℂ =
-      ⟪u, W_I.orthogonalProjectionOnto (P_S (v : Fock2 hφ))⟫_ℂ
-    rw [Submodule.inner_orthogonalProjectionOnto_eq_of_mem_right,
-      Submodule.inner_orthogonalProjectionOnto_eq_of_mem_left]
-    exact Submodule.inner_starProjection_left_eq_right W_S (u : Fock2 hφ) (v : Fock2 hφ)
-  have hT_quad : ∀ v : W_I, 0 ≤ (⟪T v, v⟫_ℂ).re ∧ (⟪T v, v⟫_ℂ).re ≤ ‖v‖ ^ 2 := fun v ↦ by
-    have hin : ⟪T v, v⟫_ℂ = ⟪W_S.starProjection (v : Fock2 hφ), (v : Fock2 hφ)⟫_ℂ := by
-      change ⟪W_I.orthogonalProjectionOnto (P_S (v : Fock2 hφ)), v⟫_ℂ = _
-      exact Submodule.inner_orthogonalProjectionOnto_eq_of_mem_right v _
-    have hre := Submodule.re_inner_starProjection_eq_normSq W_S (v : Fock2 hφ)
-    change (⟪W_S.starProjection (v : Fock2 hφ), (v : Fock2 hφ)⟫_ℂ).re = _ at hre
-    rw [hin, hre]
-    refine ⟨sq_nonneg _, ?_⟩
-    have hle : ‖W_S.orthogonalProjectionOnto (v : Fock2 hφ)‖ ≤ ‖(v : Fock2 hφ)‖ := by
-      calc ‖W_S.orthogonalProjectionOnto (v : Fock2 hφ)‖
-          ≤ ‖W_S.orthogonalProjectionOnto‖ * ‖(v : Fock2 hφ)‖ :=
-            W_S.orthogonalProjectionOnto.le_opNorm _
-        _ ≤ 1 * ‖(v : Fock2 hφ)‖ := by gcongr; exact W_S.orthogonalProjectionOnto_norm_le
-        _ = ‖(v : Fock2 hφ)‖ := one_mul _
-    exact pow_le_pow_left₀ (norm_nonneg _) hle 2
-  have hT_upper : (T.trace ℂ W_I).re ≤ (S_R_card : ℝ) := by
-    let eb := hT_sym.eigenvectorBasis rfl
-    let lam := hT_sym.eigenvalues rfl
-    have htr : (T.trace ℂ W_I).re = ∑ r, lam r := hT_sym.re_trace_eq_sum_eigenvalues rfl
-    have hlam_bd : ∀ r, 0 ≤ lam r ∧ lam r ≤ 1 := fun r ↦ by
-      have heig : T (eb r) = (lam r : ℂ) • eb r := hT_sym.apply_eigenvectorBasis rfl r
-      have hin : (⟪T (eb r), eb r⟫_ℂ).re = lam r := by
-        rw [heig, inner_smul_left (eb r) (eb r) (lam r : ℂ), eb.inner_eq_one r, mul_one,
-          Complex.conj_ofReal, Complex.ofReal_re]
-      have hq := hT_quad (eb r)
-      rw [hin, eb.orthonormal.norm_eq_one r, one_pow] at hq
-      exact hq
-    let Q : W_I →ₗ[ℂ] W_S :=
-      { toFun := fun v ↦ W_S.orthogonalProjectionOnto (v : Fock2 hφ)
-        map_add' := fun u v ↦ by simp [map_add]
-        map_smul' := fun c v ↦ by simp [map_smul] }
-    have hQ_inner : ∀ r s, ⟪Q (eb r), Q (eb s)⟫_ℂ = if r = s then (lam r : ℂ) else 0 := fun r s ↦ by
-      have h1 : ⟪Q (eb r), Q (eb s)⟫_ℂ =
-          ⟪W_S.starProjection (eb r : Fock2 hφ), W_S.starProjection (eb s : Fock2 hφ)⟫_ℂ := rfl
-      rw [h1, Submodule.inner_starProjection_left_eq_right W_S,
-        W_S.starProjection_eq_self_iff.mpr (W_S.starProjection_apply_mem _)]
-      have h2 : ⟪(eb r : Fock2 hφ), W_S.starProjection (eb s : Fock2 hφ)⟫_ℂ =
-          ⟪eb r, T (eb s)⟫_ℂ := by
-        change ⟪(eb r : Fock2 hφ), P_S (eb s : Fock2 hφ)⟫_ℂ =
-          ⟪eb r, W_I.orthogonalProjectionOnto (P_S (eb s : Fock2 hφ))⟫_ℂ
-        exact (Submodule.inner_orthogonalProjectionOnto_eq_of_mem_left (eb r) _).symm
-      rw [h2, hT_sym.apply_eigenvectorBasis rfl s, inner_smul_right,
-        orthonormal_iff_ite.mp eb.orthonormal r s]
-      by_cases hrs : r = s <;> simp [hrs, lam]
-    let NZ := {r // lam r ≠ 0}
-    have hli : LinearIndependent ℂ (fun r : NZ ↦ Q (eb r.1)) := by
-      refine linearIndependent_of_ne_zero_of_inner_eq_zero (fun r hr ↦ ?_) (fun r s hrs ↦ ?_)
-      · have h0 : ⟪Q (eb r.1), Q (eb r.1)⟫_ℂ = 0 := by rw [hr, inner_zero_left]
-        simp only [hQ_inner, ↓reduceIte, Complex.ofReal_eq_zero] at h0
-        exact r.2 h0
-      · dsimp only
-        rw [hQ_inner, ite_eq_right_iff]
-        exact fun h ↦ absurd (Subtype.ext h) hrs
-    have hcard_nz : (Fintype.card NZ : ℝ) ≤ S_R_card :=
-      Nat.cast_le.mpr (hli.fintype_card_le_finrank.trans hW_S_dim)
-    calc (T.trace ℂ W_I).re
-        = ∑ r, lam r := htr
-      _ = ∑ r ∈ Finset.univ.filter (fun r ↦ lam r ≠ 0), lam r := by
-          rw [Finset.sum_filter]; refine Finset.sum_congr rfl fun r _ ↦ ?_; split_ifs <;> simp_all
-      _ ≤ ∑ _r ∈ Finset.univ.filter (fun r ↦ lam r ≠ 0), (1 : ℝ) :=
-          Finset.sum_le_sum fun r _ ↦ (hlam_bd r).2
-      _ = (Fintype.card NZ : ℝ) := by simp [NZ, Fintype.card_subtype]
-      _ ≤ (S_R_card : ℝ) := hcard_nz
-  have hli_I : LinearIndependent ℂ
-      (fun i : I_R ↦ (⟨k_vec i, Submodule.subset_span ⟨i, rfl⟩⟩ : W_I)) :=
-    (linearIndependent_weightedKernel hK kStar hbio I_R hI_R).of_comp W_I.subtype
-  have hspan_I : ⊤ ≤ Submodule.span ℂ
-      (Set.range (fun i : I_R ↦ (⟨k_vec i, Submodule.subset_span ⟨i, rfl⟩⟩ : W_I))) := by
-    intro v _
-    have hv : (v : Fock2 hφ) ∈ Submodule.span ℂ (Set.range k_vec) := v.2
-    rw [Submodule.mem_span_range_iff_exists_fun] at hv ⊢
-    obtain ⟨c, hc⟩ := hv
-    refine ⟨c, Subtype.ext ?_⟩
-    simpa [W_I] using hc
-  let b_I : Module.Basis I_R ℂ W_I := Module.Basis.mk hli_I hspan_I
-  have hb_I_apply : ∀ i : I_R, (b_I i : Fock2 hφ) = k_vec i := fun i ↦ by
-    simp [b_I, Module.Basis.mk_apply]
-  have hrepr (v : W_I) (i : I_R) :
-      (b_I.repr v) i = ⟪W_I.starProjection (kStar ⟨i.1, hI_R i.2⟩), (v : Fock2 hφ)⟫_ℂ := by
-    have hv_sum : v = ∑ j : I_R, (b_I.repr v) j • b_I j := (b_I.sum_repr v).symm
-    have hv_coe : (v : Fock2 hφ) = ∑ j : I_R, (b_I.repr v) j • k_vec j := by
-      conv_lhs => rw [hv_sum]
-      simp [hb_I_apply]
-    rw [hv_coe, inner_sum]
-    have hterm : ∀ j : I_R,
-        ⟪W_I.starProjection (kStar ⟨i.1, hI_R i.2⟩), (b_I.repr v) j • k_vec j⟫_ℂ =
-          if j = i then (b_I.repr v) i else 0 := fun j ↦ by
-      rw [inner_smul_right, Submodule.inner_starProjection_left_eq_right W_I,
-        (W_I.starProjection_eq_self_iff (v := k_vec j)).mpr (Submodule.subset_span ⟨j, rfl⟩),
-        ← inner_conj_symm]
-      dsimp only [k_vec]
-      rw [hbio ⟨i.1, hI_R i.2⟩ ⟨j.1, hI_R j.2⟩]
-      by_cases hji : j = i
-      · subst hji; simp
-      · have hne : (⟨j.1, hI_R j.2⟩ : I) ≠ ⟨i.1, hI_R i.2⟩ := fun h ↦
-          hji (Subtype.ext (congrArg (Subtype.val : I → ℂ) h))
-        simp [hji, hne]
-    simp_rw [hterm]
-    simp
-  have hT_lower : (∑ i : I_R, (1 - M_I * ‖k_vec i - P_S (k_vec i)‖)) ≤ (T.trace ℂ W_I).re := by
-    have htr_eq : T.trace ℂ W_I =
-        ∑ i : I_R, (1 + ⟪P_I (kStar ⟨i.1, hI_R i.2⟩), P_S (k_vec i) - k_vec i⟫_ℂ) := by
-      rw [LinearMap.trace_eq_matrix_trace ℂ b_I, Matrix.trace]
-      refine Finset.sum_congr rfl fun i _ ↦ ?_
-      rw [Matrix.diag_apply, LinearMap.toMatrix_apply, hrepr (T (b_I i)) i]
-      have hT_coe : ((T (b_I i) : W_I) : Fock2 hφ) = W_I.starProjection (P_S (k_vec i)) := by
-        simp [T, hb_I_apply]
-      have hself : ⟪W_I.starProjection (kStar ⟨i.1, hI_R i.2⟩), k_vec i⟫_ℂ = 1 := by
-        rw [Submodule.inner_starProjection_left_eq_right W_I,
-          (W_I.starProjection_eq_self_iff (v := k_vec i)).mpr (Submodule.subset_span ⟨i, rfl⟩),
-          ← inner_conj_symm, hbio ⟨i.1, hI_R i.2⟩ ⟨i.1, hI_R i.2⟩]
-        simp
-      have hPI_id : ⟪W_I.starProjection (kStar ⟨i.1, hI_R i.2⟩),
-            W_I.starProjection (P_S (k_vec i))⟫_ℂ =
-          ⟪W_I.starProjection (kStar ⟨i.1, hI_R i.2⟩), P_S (k_vec i)⟫_ℂ := by
-        rw [Submodule.inner_starProjection_left_eq_right W_I,
-          W_I.starProjection_eq_self_iff.mpr (W_I.starProjection_apply_mem _),
-          ← Submodule.inner_starProjection_left_eq_right W_I]
-      dsimp only [P_I]
-      rw [hT_coe, hPI_id, ← hself, ← inner_add_right, add_sub_cancel]
-    rw [htr_eq, Complex.re_sum]
-    refine Finset.sum_le_sum fun i _ ↦ ?_
-    simp only [Complex.add_re, Complex.one_re]
-    have hcs : |(⟪P_I (kStar ⟨i.1, hI_R i.2⟩), P_S (k_vec i) - k_vec i⟫_ℂ).re| ≤
-        M_I * ‖k_vec i - P_S (k_vec i)‖ := by
-      have h1 : |(⟪P_I (kStar ⟨i.1, hI_R i.2⟩), P_S (k_vec i) - k_vec i⟫_ℂ).re| ≤
-          ‖⟪P_I (kStar ⟨i.1, hI_R i.2⟩), P_S (k_vec i) - k_vec i⟫_ℂ‖ := Complex.abs_re_le_norm _
-      have h2 : ‖⟪P_I (kStar ⟨i.1, hI_R i.2⟩), P_S (k_vec i) - k_vec i⟫_ℂ‖ ≤
-          ‖P_I (kStar ⟨i.1, hI_R i.2⟩)‖ * ‖P_S (k_vec i) - k_vec i‖ := norm_inner_le_norm _ _
-      have h3 : ‖P_I (kStar ⟨i.1, hI_R i.2⟩)‖ ≤ M_I := by
-        calc ‖P_I (kStar ⟨i.1, hI_R i.2⟩)‖
-            ≤ ‖P_I‖ * ‖kStar ⟨i.1, hI_R i.2⟩‖ := P_I.le_opNorm _
-          _ ≤ 1 * M_I := mul_le_mul W_I.starProjection_norm_le
-              (hkStar_norm ⟨i.1, hI_R i.2⟩) (norm_nonneg _) zero_le_one
-          _ = M_I := one_mul _
-      rw [norm_sub_rev] at h2
-      calc |(⟪P_I (kStar ⟨i.1, hI_R i.2⟩), P_S (k_vec i) - k_vec i⟫_ℂ).re|
-          ≤ ‖P_I (kStar ⟨i.1, hI_R i.2⟩)‖ * ‖k_vec i - P_S (k_vec i)‖ := h1.trans h2
-        _ ≤ M_I * ‖k_vec i - P_S (k_vec i)‖ := by gcongr
-    linarith [(abs_le.mp hcs).1]
-  exact hT_lower.trans hT_upper
+  have hli := linearIndependent_weightedKernel hK kStar hbio I_R hI_R
+  have hbio' : ∀ i j : I_R, ⟪weightedKernel hφ hK j.1, kStar ⟨i.1, hI_R i.2⟩⟫_ℂ =
+      if j = i then 1 else 0 := fun i j ↦ by
+    rw [hbio ⟨i.1, hI_R i.2⟩ ⟨j.1, hI_R j.2⟩]
+    have hiff : ((⟨j.1, hI_R j.2⟩ : I) = ⟨i.1, hI_R i.2⟩) ↔ j = i :=
+      ⟨fun h ↦ Subtype.ext (congrArg (Subtype.val : I → ℂ) h), fun h ↦ by subst h; rfl⟩
+    simp only [hiff]
+  exact (sum_le_re_trace_compressOp (kS := fun i : I_R ↦ kStar ⟨i.1, hI_R i.2⟩) hli hbio'
+    (fun i ↦ hkStar_norm _) W_S).trans
+    ((re_trace_compressOp_le_finrank _ W_S).trans (Nat.cast_le.2 hW_S_dim))
 
 /-! ### Step 5: Exponential tail estimate via Theorem B -/
 

@@ -3,6 +3,8 @@ import BeurlingDensity.Regularization
 import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BasicNecessary
 import BeurlingDensity.InterpStability
+import BeurlingDensity.InterpNecessity.JensenAux
+import BeurlingDensity.InterpNecessity.TestFunctionAux
 
 /-!
 # M10 — Strict necessary conditions for interpolation (Section 6, Theorem 2 necessity)
@@ -35,7 +37,33 @@ theorem jensen_density_bound {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
         ∫ s in Ioo 2 R, ((Γ ∩ ball z s).ncard : ℝ) / s ≤
           (1 - δ / R) * (2 / Real.pi) *
             (∫ s in Ioo 0 R, ((μ (ball z s)).toReal + ε * Real.pi * s ^ 2) / s) +
-          K * Real.log (1 / ε) + Real.log R := sorry
+          K * Real.log (1 / ε) + Real.log R := by
+  obtain ⟨δ, Cs, hδ, hδ1, hCs, htest⟩ := exists_test_function hφ hp hI
+  obtain ⟨C₁, hC₁, hpt⟩ := exists_pointwise_const hφ hp
+  set K : ℝ := 1 / 2 + max 0 (Real.log (C₁ * Cs)) / Real.log 2 with hKdef
+  have hlog2 : 0 < Real.log 2 := Real.log_pos one_lt_two
+  have hK0 : 0 < K := by positivity
+  refine ⟨δ, K, hδ, hδ1, hK0, fun R ε hR hε hε2 z ↦ ?_⟩
+  obtain ⟨f, hf, hfz, hfn, hcnt⟩ := htest z ε hε hε2
+  have hbd : ∀ w, ‖f w‖ ≤ C₁ * Cs * ε ^ (-(1 / 2 : ℝ)) *
+      Real.exp (φ w + ε * ‖w - z‖ ^ 2) := fun w ↦ by
+    refine (hpt z ε hε (by linarith) f hf w).trans ?_
+    rw [mul_assoc C₁ Cs]
+    gcongr
+  have hL : Real.log 2 ≤ Real.log (1 / ε) := Real.log_le_log two_pos (by
+    rw [le_div_iff₀ hε]; linarith)
+  have hKL : Real.log (C₁ * Cs * ε ^ (-(1 / 2 : ℝ))) ≤ K * Real.log (1 / ε) := by
+    rw [Real.log_mul (by positivity) (by positivity), Real.log_rpow hε]
+    have hLe : Real.log (1 / ε) = -Real.log ε := by rw [one_div, Real.log_inv]
+    have h1 : Real.log (C₁ * Cs) ≤
+        max 0 (Real.log (C₁ * Cs)) / Real.log 2 * Real.log (1 / ε) :=
+      calc Real.log (C₁ * Cs) ≤ max 0 (Real.log (C₁ * Cs)) := le_max_right _ _
+        _ = max 0 (Real.log (C₁ * Cs)) / Real.log 2 * Real.log 2 := by field_simp
+        _ ≤ _ := by gcongr
+    rw [hKdef, add_mul]
+    linarith
+  exact jensen_bound_of_test_function hφ hR hδ hδ1 (by positivity) hf.1 hfz hbd hcnt hKL
+    (mul_nonneg hK0.le (hlog2.le.trans hL))
 
 /-- **Theorem 2, necessity (pp. 249, 259–264):** If `Γ` is interpolating for `𝓕^p_φ`
 (`1 ≤ p ≤ ∞`), then `Γ` is uniformly separated and `D^+_φ(Γ) < 2/π`. -/

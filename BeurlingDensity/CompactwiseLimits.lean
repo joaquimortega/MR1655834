@@ -306,10 +306,9 @@ theorem exists_subseq_tendstoCompactwise (Qs : ℕ → Set ℂ) :
 
 /-- A compactwise limit of uniformly `δ`-separated sets is uniformly `δ`-separated. -/
 theorem isSeparated_of_tendstoCompactwise {Qs : ℕ → Set ℂ} {Q : Set ℂ} (hQ : IsClosed Q)
-    (hconv : TendstoCompactwise Qs Q) {δ : ℝ} (hδ : 0 < δ)
+    (hconv : TendstoCompactwise Qs Q) {δ : ℝ}
     (hsep : ∀ j, ∀ a ∈ Qs j, ∀ b ∈ Qs j, a ≠ b → δ ≤ dist a b) :
     ∀ a ∈ Q, ∀ b ∈ Q, a ≠ b → δ ≤ dist a b := by
-  have _ := hδ
   intro a ha b hb hab
   have hF1 := ((tendstoCompactwise_iff_fell hQ).mp hconv).1
   have hd_pos : 0 < dist a b := dist_pos.mpr hab
@@ -814,7 +813,7 @@ private lemma lemma3_of_finite {φ ψ : ℂ → ℝ} {μ ν : Measure ℂ} {m M 
     have huv' : u ≠ v := fun h ↦ huv (by rw [h])
     simpa [dist_sub_right] using hδ₀_sep u hu v hv huv'
   have hΛ_sep : IsSeparated Λ :=
-    ⟨δ₀, hδ₀_pos, isSeparated_of_tendstoCompactwise hΛ_closed hΓ_conv hδ₀_pos hΓj_sep⟩
+    ⟨δ₀, hδ₀_pos, isSeparated_of_tendstoCompactwise hΛ_closed hΓ_conv hΓj_sep⟩
   have hΛ_fin : IsFiniteUnionSeparated Λ :=
     ⟨1, fun _ ↦ Λ, fun _ ↦ hΛ_sep, (Set.iUnion_const Λ).symm⟩
   obtain ⟨C_PP, hPP⟩ := plancherel_polya hψ hΛ_fin hp hp'
@@ -1203,9 +1202,8 @@ lemma exists_weakLimit_vanishing_of_failing {φ : ℂ → ℝ} {μ : Measure ℂ
 /-- **Theorem 3 (p. 256):** A closed set `Γ ⊆ ℂ` is sampling for `𝓕^∞_φ` if and only if for every
 `(Λ, ψ) ∈ W(Γ, φ)`, `Λ` is a set of uniqueness for `𝓕^∞_ψ`. -/
 theorem theorem3 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
-    (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ} (hΓ : IsClosed Γ) :
+    (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ} (_hΓ : IsClosed Γ) :
     IsSampling φ ∞ Γ ↔ ∀ p ∈ WeakLimitSet μ Γ, IsUniquenessSet p.2 ∞ p.1 := by
-  have _ := hΓ
   constructor
   · intro hS ⟨Λ, ψ⟩ hW
     exact isUniquenessSet_of_isSampling_top hφ hS hW

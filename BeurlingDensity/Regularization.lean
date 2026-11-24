@@ -396,7 +396,7 @@ theorem exists_smooth_mollification {φ : ℂ → ℝ} {μ : Measure ℂ} {m M �
     rw [hψ_lap z]
     exact integral_kernel_sub_mem_Icc hφ hη_cd.continuous hη_cs hη_nonneg hη_rad hη_int z
   refine ⟨ψ, hψ_cd, hbounds, ?_, ?_, ?_, ?_⟩
-  · simpa only [hψ_lap] using lipschitz_conv_kernel this hφ.measure_le hφ.hm hφ.hmM hδ hη_cd
+  · simpa only [hψ_lap] using lipschitz_conv_kernel hφ.measure_le hφ.hm hφ.hmM hδ hη_cd
       hη_supp hη_int_μ (fun z ↦ by simpa only [← hψ_lap z] using hbounds z)
   · intro z
     obtain ⟨hlog_int, hlog_le⟩ := integrableOn_measure_ball_div_and_le hφ hδ z
@@ -411,8 +411,8 @@ theorem exists_smooth_mollification {φ : ℂ → ℝ} {μ : Measure ℂ} {m M �
         volume.withDensity fun x ↦ ENNReal.ofReal (∫ w, η (x - w) ∂μ) := by
       simp only [hψ_lap]
     rw [hν_eq]
-    refine density_eq_of_ball_sandwiched hδ (fun z r hr ↦
-      ball_sandwiched_of_kernel this hη_cd.continuous hη_nonneg hη_supp hη_cs hη_int z hr)
+    refine density_eq_of_ball_sandwiched hδ (fun z r _ ↦
+      ball_sandwiched_of_kernel this hη_cd.continuous hη_nonneg hη_supp hη_cs hη_int z)
       (fun c hc ↦ ?_) Γ
     filter_upwards [eventually_gt_atTop δ,
       (tendsto_ratio_sub_sq M δ hφ.hm.ne').eventually (Iio_mem_nhds (sub_pos.2 hc))]
@@ -1094,7 +1094,7 @@ theorem general_weight_reduction {φ : ℂ → ℝ} {μ : Measure ℂ} (hφ : Is
   obtain ⟨A₀, hA₀_nn, hhalf⟩ := genWeight_halfBall_le hφ
   set R₀ : ℝ := 2 * R
   have hR₀ : 0 < R₀ := by positivity
-  obtain ⟨K₀, hK₀_nn, hK₀⟩ := genWeight_ball_le hA₀_nn hhalf hR₀
+  obtain ⟨K₀, hK₀_nn, hK₀⟩ := genWeight_ball_le (ρ := R₀) hA₀_nn hhalf
   obtain ⟨B, hB_nn, hlog⟩ := genWeight_logIntegral_bound hφ hR₀ hK₀_nn hK₀
   set a : ℝ := R ^ 2
   set b : ℝ := R₀ ^ 2
@@ -1140,8 +1140,8 @@ theorem general_weight_reduction {φ : ℂ → ℝ} {μ : Measure ℂ} (hφ : Is
     have hν_eq : ν = volume.withDensity fun x ↦ ENNReal.ofReal (∫ w, η (x - w) ∂μ) := by
       simp only [ν, hψ_lap]
     rw [hν_eq]
-    refine density_eq_of_ball_sandwiched hR₀ (fun z r hr ↦
-      ball_sandwiched_of_kernel hloc hη_cd.continuous hη_nonneg hη_supp hη_cs hη_int z hr)
+    refine density_eq_of_ball_sandwiched hR₀ (fun z r _ ↦
+      ball_sandwiched_of_kernel hloc hη_cd.continuous hη_nonneg hη_supp hη_cs hη_int z)
       (fun c₀ hc₀ ↦ ?_) Γ
     obtain ⟨c₁, hc₁, hlow_quad⟩ := genWeight_lower_quad hR hc hR₀ hpos_ball
     obtain ⟨C₂, -, hann_up⟩ := genWeight_annulus_upper hA₀_nn hR₀ hhalf

@@ -449,7 +449,7 @@ lemma pairwise_disjoint_projSq : Pairwise fun k₁ k₂ ↦ Disjoint (projSq k�
     ((Int.floor_eq_iff.mpr ⟨hz₁.2.2.1, hz₁.2.2.2⟩).symm.trans
       (Int.floor_eq_iff.mpr ⟨hz₂.2.2.1, hz₂.2.2.2⟩))
 
-lemma dbar_bump_rescaled (χ₀ : ContDiffBump (0 : ℂ)) {R : ℝ} (_hR : 0 < R) (w : ℂ) :
+lemma dbar_bump_rescaled (χ₀ : ContDiffBump (0 : ℂ)) {R : ℝ} (w : ℂ) :
     dbar (fun u ↦ (χ₀ (u / (R : ℂ)) : ℂ)) w =
       (R⁻¹ : ℂ) * dbar (fun v ↦ (χ₀ v : ℂ)) (w / (R : ℂ)) := by
   let g : ℂ → ℂ := fun v ↦ (χ₀ v : ℂ)
@@ -988,7 +988,7 @@ private lemma cutoff_dbar_mul_bound {φ : ℂ → ℝ} {Bχ R : ℝ} (hBχ : 0 �
   have hd_le : ‖dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w‖ ≤ Bχ / R := by
     rw [show dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w =
         (R⁻¹ : ℂ) * dbar (fun v ↦ (projBump v : ℂ)) (w / (R : ℂ)) from
-      dbar_bump_rescaled projBump hR0 w, norm_mul, norm_inv, Complex.norm_real,
+      dbar_bump_rescaled projBump w, norm_mul, norm_inv, Complex.norm_real,
       Real.norm_of_nonneg hR0.le]
     exact (mul_le_mul_of_nonneg_left (hB_χ_bd _) (inv_nonneg.mpr hR0.le)).trans_eq
       (by rw [div_eq_inv_mul])

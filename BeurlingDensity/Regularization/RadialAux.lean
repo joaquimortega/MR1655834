@@ -765,7 +765,7 @@ theorem tendsto_conv_kernel {φ : ℂ → ℝ} (hφ : Continuous φ) (z : ℂ) {
 theorem ball_sandwiched_of_kernel {μ : Measure ℂ} (hμ : IsLocallyFiniteMeasure μ)
     {G : ℂ → ℝ} {R₀ : ℝ} (hG_cont : Continuous G)
     (hG_nonneg : ∀ u, 0 ≤ G u) (hG_supp : ∀ u, R₀ ≤ ‖u‖ → G u = 0)
-    (hG_cs : HasCompactSupport G) (hG_int : ∫ u, G u = 1) (z : ℂ) {r : ℝ} (_hr : R₀ < r) :
+    (hG_cs : HasCompactSupport G) (hG_int : ∫ u, G u = 1) (z : ℂ) {r : ℝ} :
     μ (ball z (r - R₀)) ≤
         volume.withDensity (fun x ↦ ENNReal.ofReal (∫ w, G (x - w) ∂μ)) (ball z r) ∧
       volume.withDensity (fun x ↦ ENNReal.ofReal (∫ w, G (x - w) ∂μ)) (ball z r) ≤
@@ -902,7 +902,7 @@ theorem density_eq_of_ball_sandwiched {μ ν : Measure ℂ} {R₀ : ℝ} (hR₀ 
     le_antisymm (le_of_forall_gt_one_mul_le fun c hc ↦ (hle_c c hc).2.2.1)
       (le_of_forall_gt_one_mul_le fun c hc ↦ (hle_c c hc).2.2.2)⟩
 
-theorem lipschitz_conv_kernel {μ : Measure ℂ} (hμ : IsLocallyFiniteMeasure μ)
+theorem lipschitz_conv_kernel {μ : Measure ℂ} [IsLocallyFiniteMeasure μ]
     {m M R₀ : ℝ}
     (hle : ∀ E : Set ℂ, MeasurableSet E → μ E ≤ ENNReal.ofReal M * volume E)
     (hm : 0 < m) (hmM : m ≤ M) (hR₀ : 0 < R₀) {η : ℂ → ℝ}
@@ -910,7 +910,6 @@ theorem lipschitz_conv_kernel {μ : Measure ℂ} (hμ : IsLocallyFiniteMeasure �
     (hη_int_μ : ∀ z, Integrable (fun w ↦ η (z - w)) μ)
     (hbounds : ∀ z, m ≤ ∫ w, η (z - w) ∂μ ∧ ∫ w, η (z - w) ∂μ ≤ M) :
     ∃ L : ℝ, ∀ z w, |∫ ζ, η (z - ζ) ∂μ - ∫ ζ, η (w - ζ) ∂μ| ≤ L * dist z w := by
-  have _ := hμ
   obtain ⟨C, hC⟩ := (isCompact_closedBall (0 : ℂ) R₀).exists_bound_of_continuousOn
     (hη_cd.continuous_fderiv (by simp)).continuousOn
   set L₀ : ℝ := max C 0

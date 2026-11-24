@@ -22,7 +22,7 @@ theorem theorem2 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
 /-- **Theorem 3 (p. 256):** A closed set `Γ ⊆ ℂ` is sampling for `𝓕^∞_φ` if and only if for every
 `(Λ, ψ) ∈ W(Γ, φ)`, `Λ` is a set of uniqueness for `𝓕^∞_ψ`. -/
 theorem theorem3 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
-    (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ} (hΓ : IsClosed Γ) :
+    (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ} (_hΓ : IsClosed Γ) :
     IsSampling φ ∞ Γ ↔ ∀ p ∈ WeakLimitSet μ Γ, IsUniquenessSet p.2 ∞ p.1 := sorry
 
 /-- **Theorem A (Christ [4], p. 251):** For `0 < m ≤ Δφ ≤ M` and any `1 ≤ p ≤ ∞`, the equation

@@ -710,7 +710,7 @@ private lemma lap_radialTrunc_ge (ζ₀ : ℂ) (B₀ : ℝ)
     nlinarith [hdb.1, hdb.2, show 0 ≤ t / (4 * (1 + t)) by positivity]
   linarith
 
-private lemma radial_trunc_props (ζ₀ : ℂ) (B₀ : ℝ) (_hB₀ : 0 ≤ B₀)
+private lemma radial_trunc_props (ζ₀ : ℂ) (B₀ : ℝ)
     (hderiv_β : ∀ s : ℝ, -B₀ ≤ deriv (BOC.cutProfile 0 1) s ∧
       deriv (BOC.cutProfile 0 1) s ≤ 0) (N : ℕ) :
     ContDiff ℝ (⊤ : ℕ∞) (radialTrunc ζ₀ N) ∧
@@ -1294,7 +1294,7 @@ private lemma delin_berndtsson_step {m M r₀ B₀ ε C : ℝ} (hm : 0 < m) (hB�
     ∫⁻ z, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-2 * φ z + 2 * ε * radialTrunc ζ₀ N z)) ≤
       ENNReal.ofReal C * ∫⁻ z, ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
   obtain ⟨hρ_cd, hρ_bounds, hρ_le_F, hdbar_ρ, hlap_ρ⟩ :=
-    radial_trunc_props ζ₀ B₀ hB₀ hderiv_β N
+    radial_trunc_props ζ₀ B₀ hderiv_β N
   exact delin_berndtsson_of_trunc hm hB₀ hε hε_B hε_m hC_eq hφ (fun z ↦ (hφ_lap z).1)
     ζ₀ hρ_cd hρ_bounds hρ_le_F hdbar_ρ hlap_ρ hg_meas hg_supp hg_int hu_sol hu_orth hu_int
 
@@ -1424,7 +1424,7 @@ theorem delin_berndtsson_decay_aux (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M)
     exact (hu_meas.norm.aemeasurable.pow_const 2).mul
       (Real.continuous_exp.measurable.comp
         ((hφ.continuous.measurable.const_mul (-2)).add
-          ((radial_trunc_props ζ₀ B₀ hB₀ hderiv_β N).1.continuous.measurable.const_mul
+          ((radial_trunc_props ζ₀ B₀ hderiv_β N).1.continuous.measurable.const_mul
             (2 * ε)))).aemeasurable
   have hfN_mono : ∀ᵐ z ∂volume, Monotone fun N ↦ fN N z := ae_of_all _ fun z N M hNM ↦ by
     apply ENNReal.ofReal_le_ofReal

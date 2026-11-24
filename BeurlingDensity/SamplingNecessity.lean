@@ -178,7 +178,7 @@ theorem theorem1_necessity {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     obtain ⟨hΛc, a, hconv, hψconv⟩ := hW
     obtain ⟨ν, hψ⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ hψconv
     obtain ⟨δ, hδ, hδsep⟩ := hsep'
-    have hsepΛ : IsSeparated Λ := ⟨δ, hδ, isSeparated_of_tendstoCompactwise hΛc hconv hδ
+    have hsepΛ : IsSeparated Λ := ⟨δ, hδ, isSeparated_of_tendstoCompactwise hΛc hconv
       (fun j x hx y hy hxy ↦ by
         obtain ⟨x', hx', rfl⟩ := hx
         obtain ⟨y', hy', rfl⟩ := hy

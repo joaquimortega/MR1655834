@@ -54,7 +54,11 @@ def files_at_ref():
             yield path, txt
 
 
-APPROVED: dict[str, str] = {}
+# Deliberate statement changes made during the Tau Ceti quality pass (Q3: unused hypotheses).
+APPROVED: dict[str, str] = {
+    "isSeparated_of_tendstoCompactwise": "dropped the unused hypothesis `0 < δ`",
+    "theorem3": "unused hypothesis `IsClosed Γ` kept for fidelity with the paper, renamed `_hΓ`",
+}
 
 
 def all_statements(base: pathlib.Path) -> dict:

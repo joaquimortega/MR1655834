@@ -78,7 +78,7 @@ theorem genWeight_halfBall_le {φ : ℂ → ℝ} {μ : Measure ℂ}
     ENNReal.ofReal_ne_top).1 hmul
 
 theorem genWeight_ball_le {μ : Measure ℂ} {A₀ ρ : ℝ} (hA₀ : 0 ≤ A₀)
-    (hhalf : ∀ z : ℂ, μ (ball z (1 / 2)) ≤ ENNReal.ofReal A₀) (_hρ : 0 < ρ) :
+    (hhalf : ∀ z : ℂ, μ (ball z (1 / 2)) ≤ ENNReal.ofReal A₀) :
     ∃ K : ℝ, 0 ≤ K ∧ ∀ z : ℂ, μ (ball z ρ) ≤ ENNReal.ofReal K := by
   obtain ⟨s, hs⟩ := (isCompact_closedBall (0 : ℂ) ρ).elim_finite_subcover
     (fun x ↦ ball x (1 / 2)) (fun _ ↦ isOpen_ball)

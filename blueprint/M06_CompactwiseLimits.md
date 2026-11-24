@@ -141,7 +141,7 @@ By `tendstoCompactwise_iff_fell`, `TendstoCompactwise (fun j ↦ Qs (σ j)) Q`. 
 ```lean
 /-- A compactwise limit of uniformly `δ`-separated sets is uniformly `δ`-separated. -/
 theorem isSeparated_of_tendstoCompactwise {Qs : ℕ → Set ℂ} {Q : Set ℂ} (hQ : IsClosed Q)
-    (hconv : TendstoCompactwise Qs Q) {δ : ℝ} (hδ : 0 < δ)
+    (hconv : TendstoCompactwise Qs Q) {δ : ℝ}
     (hsep : ∀ j, ∀ a ∈ Qs j, ∀ b ∈ Qs j, a ≠ b → δ ≤ dist a b) :
     ∀ a ∈ Q, ∀ b ∈ Q, a ≠ b → δ ≤ dist a b := sorry
 ```
@@ -441,7 +441,7 @@ Suppose for contradiction that $f \in \mathcal{F}^{\infty, 0}_\psi$ satisfies $\
 /-- **Theorem 3 (p. 256):** A closed set `Γ ⊆ ℂ` is sampling for `𝓕^∞_φ` if and only if for every
 `(Λ, ψ) ∈ W(Γ, φ)`, `Λ` is a set of uniqueness for `𝓕^∞_ψ`. -/
 theorem theorem3 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
-    (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ} (hΓ : IsClosed Γ) :
+    (hφ : IsBoundedLapWeight φ μ m M) {Γ : Set ℂ} (_hΓ : IsClosed Γ) :
     IsSampling φ ∞ Γ ↔ ∀ p ∈ WeakLimitSet μ Γ, IsUniquenessSet p.2 ∞ p.1 := sorry
 ```
 

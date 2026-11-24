@@ -303,7 +303,7 @@ automation:
         Verification: `lake comparator` (leanprover/comparator, bubblewrap sandbox) on the
         generated self-contained BDChallenge.lean against BDSolution.lean (comparator/).
       cost:
-        wall_time: "about 20 hours of wall-clock time over 2026-11-23/24 (several sessions; the final session completed M03, M08–M12, the quality pass and the deliverables)"
+        wall_time: "2026-11-23/24, several sessions; the final session (about 2.5 hours, 17:50–20:20 CET on 2026-11-24) completed M03, M08–M12, the quality pass and the deliverables"
         hardware: "API-only models; local workstation (16 cores, 31 GB RAM) for Lean builds"
       prompting_notes: >-
         Earlier sessions: a modular blueprint (blueprint/M00–M13) with detailed proofs and verbatim
@@ -325,12 +325,20 @@ automation:
              rules: statements frozen, no sorry/axiom/set_option/nolint, files ≤ 1500 lines,
              zero warnings, report errata found.
           3. Seven Sonnet refactoring subagents for the Tau Ceti quality pass (proof length,
-             duplicates), on disjoint file groups.
-          4. One agent for the corrected TeX versions (fixed/, not committed).
+             duplicates), on disjoint file groups; the coordinator then removed the remaining
+             duplicates and unused hypotheses and added copyright headers.
+          4. One agent for the corrected TeX versions: fixed/paper.tex and fixed/paper.pdf are
+             committed at the author's request; the original and red-marked versions stay local.
   spend_usd: "not tracked (subscription usage)"
   notes: >-
-    Agents found no false statement. The statement checks confirm that no statement of the
-    reviewed scaffold changed, apart from documented de-duplications of auxiliary lemmas.
+    Agents found no false statement. The statement checks (scripts/check_statements.py against
+    the reviewed scaffold, scripts/check_main_statements.py against comparator/statements.lean)
+    confirm that no statement changed, apart from two deliberate Q3 changes listed in the script:
+    an unused hypothesis dropped from isSeparated_of_tendstoCompactwise, and the unused (kept for
+    fidelity) hypothesis IsClosed Γ of theorem3 renamed _hΓ. Tau Ceti quality pass (README.md):
+    0 build warnings with the Mathlib standard linter set, 0 environment-linter errors, files
+    ≤ 1458 lines, no declaration over 100 lines (49 split, the longest was 807 lines), duplicates
+    removed, Mathlib-style copyright headers.
 
 fidelity:
   divergences: >-

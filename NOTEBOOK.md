@@ -66,6 +66,7 @@ editorial differences found by page-by-page visual inspection are:
 | N-21 | E | §6 (pp. 263–264) | In Case 1 (`z ∈ Γ`), `f(z) ≠ 0` so `n(z, s) ≤ n_f(z, s) + 1`, adding `+ log R` to (6.1); more critically, in the final step (pp. 263–264), `τ > 0` alone does not suffice for the convolution because the lower limit `2` on the LHS creates an extra `(4/(r²-4)) (2/π) ∫ Δφ / R² ≈ 8M/(r²-4)` error. Choosing `r` large enough that `τ > 4M` repairs the step completely. |
 | N-22 | E | §7, Lemma 8 (p. 264) | The translated function `T_{z_j} f_j` is missing the quadratic Fock shift factor `e^{-ε_j (2 z̄_j z + |z_j|²)}` needed to map `𝓕^∞_{φ + ε_j |z|²}` isometrically to `𝓕^∞_{φ_{z_j} + ε_j |z|²}`. |
 | N-24 | E | §8 (p. 265) | Claim that all arguments except Lemma 3 work for `0 < p < 1` is false: Lemma 1 / (3.4) fail for `0 < r < 1`, and Prop 4, Cor 2, Lemma 6, and §7 also fail as written. |
+| N-25 | G | §3, corollary of Theorem B (pp. 251–252) | `P_φ f = f` for `f ∈ 𝓕^p_φ`, `p ≠ 2` (in particular `p = ∞`, where `𝓕^∞_φ ⊄ L²_φ`), is not a direct corollary of Theorem B; it needs a cut-off/`∂̄` approximation argument. |
 
 ---
 
@@ -99,6 +100,10 @@ editorial differences found by page-by-page visual inspection are:
   consequence"). Also, the sufficiency for ALL `1 ≤ p ≤ ∞` actually follows from the `p = 2` case
   alone (using Lemma 5 for interpolation and the Gaussian-factor trick of Proposition 4 for
   sampling).
+  *(Confirmed by the formalization: `theorem2_sufficiency`, `theorem1_sufficiency` and
+  `theorem1_top_sufficiency` use only the `p = 2` Theorems 2a/2b of [1]. The sampling lower bound
+  for `2 ≤ p < ∞` uses Hölder and for `1 ≤ p < 2` subadditivity of `t ↦ t^{p/2}` applied to the
+  pointwise inequality `(|f(z)|e^{-φ(z)})² ≲ ∑_γ |f(γ)|² e^{-2φ(γ)} e^{-2ε|γ-z|²}`.)*
 
 ### Section 3 (pp. 250–254)
 
@@ -139,6 +144,18 @@ editorial differences found by page-by-page visual inspection are:
   a single constant for `φ` automatically gives the same constant for every `φ_{a_j}`. (In fact,
   our proof of Theorem A via Hörmander + Delin–Berndtsson gives a constant depending only on
   `m, M`.)
+
+- **N-25 (G, pp. 251–252, corollary of Theorem B):** The roster after Theorem B states that
+  `P_φ` projects `L^p_φ` onto `𝓕^p_φ` for all `1 ≤ p ≤ ∞` "as a corollary of Theorem B". Theorem B
+  (with the Schur test) gives boundedness of `P_φ` on `L^p_φ` and `P_φ(L^p_φ) ⊆ 𝓕^p_φ`, but the
+  identity `P_φ f = f` is only the reproducing formula for `f ∈ 𝓕^2_φ`; for `p ≠ 2`, and in
+  particular for `p = ∞` (`𝓕^∞_φ ⊄ L^2_φ`), it needs an approximation argument. One that works for
+  all `p`: with `χ_R(ζ) = χ(ζ/R)` a cut-off, `χ_R f ∈ L^2_φ` and `u_R = χ_R f - P_φ(χ_R f)` is the
+  `L^2_φ`-minimal solution of `∂̄u = f ∂̄χ_R`, whose data live in `R ≤ |ζ| ≤ 2R`; the weighted
+  (Delin–Berndtsson / Christ) estimate behind Theorem B gives `u_R(z) → 0` for fixed `z`, while
+  `P_φ(χ_R f)(z) → P_φ f(z)` by dominated convergence and Theorem B. *(Formalization: `bergmanProj_projects`,
+  `bergmanProj_indicator_approx`, `BergmanAndDbar/ProjectionAux.lean`.)* The duality statements of
+  the same roster are not used in the formalization (see N-11.5).
 
 - **N-07 (G, p. 253, Proposition 1 — uniform peak function):** The proof asserts "One can easily
   construct a function such that `‖f‖_{φ,p} < C` (where `C` is independent of `z`) and
@@ -210,6 +227,9 @@ editorial differences found by page-by-page visual inspection are:
      `f ∈ 𝓕^{∞,0}_ψ` with `∑ |g(z, λ)| ≤ C`; applying this to `f_R = P_ψ(1_{D(0,R)} f) ∈ 𝓕^{∞,0}_ψ`
      and letting `R → ∞` by dominated convergence extends the identity to all `f ∈ 𝓕^∞_ψ` with the
      exact same constant `C`.
+     *(Formalization note (D): `isSampling_top_iff_zero` is proved for arbitrary `Γ`; the
+     representation needs `c_0(Γ)^* = ℓ^1(Γ)`, i.e. local finiteness, which is obtained by first
+     passing to a maximal `δ`-separated subset of `Γ` (cf. N-17.1).)*
 
 - **N-12 (G/T, p. 256, Theorem 3):** Typo in statement: "`Λ` is set of uniqueness" (missing
   article "a"). The proof of the `⇐` direction is only cited to Beurling [2], p. 345. It works for
@@ -349,6 +369,16 @@ editorial differences found by page-by-page visual inspection are:
      up to `8M / (r² - 4)` to the RHS while subtracting `2τ / (r² - 4)`. Thus `τ > 0` alone is
      insufficient; one must choose `r` large enough that **`τ > 4M`** (possible since
      `δ m r - (2K + 2) log r → +∞`).
+  4. *Simplifications found while formalizing (S):* (a) a single fixed shift
+     `δ = min(1, δ_6, η)/4` (with `δ_6` from the repaired Lemma 6 and `η` the separation constant)
+     serves both cases; (b) in Case 1 no distance check `e(γ) ≠ z` is needed, since injectivity of
+     the perturbation already gives `e(γ) ≠ e(γ_0) = z`; (c) finiteness of `Γ ∩ D(z, s)` is never
+     needed (an injection into the finite zero set of `f` suffices). The convolution step yields
+     the explicit gap `D^+_φ(Γ) ≤ 2/π - (τ - 4M)/(π M (r² - 4))`.
+  5. *Implicit steps (G, minor):* the identity `(2/π)∫_0^R (επs²)/s ds = εR²` and the integrability
+     of `s ↦ μ(D(z,s))/s` near `0` use `μ(D(z,s)) ≤ Mπs²`; the `+1` of item 1 contributes
+     `∫ ds/s` only over `s ≥ 1` (which is why the left side of (6.1) starts at `2`); zeros of `f`
+     on `|w - z| = R` must be handled in Jensen's formula (they form a finite set).
 
 ### Section 7 (p. 264)
 
@@ -358,6 +388,10 @@ editorial differences found by page-by-page visual inspection are:
   isometrically onto `𝓕^∞_{φ_{z_j} + ε_j |z|²}`. *(Formalization note: `lemma8` retains
   `hΓ : IsClosed Γ` to match `theorem3` and §§4–7's convention, though it also holds for non-closed
   `Γ` by closure invariance of `seqNorm φ ∞`.)*
+  *(Confirmed by the formalization (`lemma8`, `SamplingNecessity/Lemma8Aux.lean`): with the
+  factor, `|g_j(z)| e^{-φ_{z_j}(z) - ε_j|z|²} = |f_j(z + z_j)| e^{-φ(z + z_j) - ε_j|z + z_j|²}`
+  exactly; without it `g_j` is not bounded by `e^{φ_{z_j} + ε_j|z|²}`. One also uses that
+  `φ_{z_j} + ε_j|z|² → ψ` locally uniformly because `ε_j → 0`.)*
 
 - **N-23 (G, p. 264, point removal for `1 ≤ p < ∞`):**
   1. For the first sentence ("removal of a point yields either a sampling sequence or a non-uniqueness
@@ -369,6 +403,15 @@ editorial differences found by page-by-page visual inspection are:
      `g(z) = ((z - γ_0) / (z - γ_1)^k) f(z) ∈ 𝓕^p_φ`.
   3. In the final paragraph, picking three distinct points `λ_1, λ_2, λ_3 ∈ Λ` requires knowing
      `#Λ ≥ 3`, which follows from `D^-_ψ(Λ) ≥ 2/π > 0` (Corollary 2).
+  4. *Simplification (S):* closedness of `Y + ℂ e_{γ_0}` can be avoided altogether: either
+     `|f(γ_0)| e^{-φ(γ_0)} ≤ c ‖f|(Γ∖{γ_0})‖_{φ,p}` for all `f ∈ 𝓕^p_φ` (and `Γ∖{γ_0}` is sampling),
+     or there are `f_n` with `f_n(γ_0) = e^{φ(γ_0)}` and `‖f_n|(Γ∖{γ_0})‖ → 0`; by the sampling
+     inequality `(f_n)` is Cauchy and its limit vanishes on `Γ∖{γ_0}` but not at `γ_0`.
+  5. *Implicit step (G, minor):* passing from "all `e_γ` lie in `R(𝓕^p_φ)`" to "`Γ` is
+     interpolating" uses density of finitely supported sequences in `ℓ^p` (true since `p < ∞`) and
+     closedness of `R(𝓕^p_φ)` (from the sampling inequality and completeness of `𝓕^p_φ`).
+  6. *Simplification (S):* `f/((z-λ_1)(z-λ_2)(z-λ_3))` is bounded by `K(1+|z|²)^{-3/2} e^{ψ(z)}` on
+     all of `ℂ`, which is in `L^p` because `3p > 2`; no polar-coordinate splitting is needed.
 
 ### Section 8 (p. 265)
 

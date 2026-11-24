@@ -3,7 +3,7 @@ import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BergmanAndDbar
 import BeurlingDensity.BasicNecessary
 import BeurlingDensity.InterpStability.CommonAux
-import BeurlingDensity.InterpStability.GaussianAux
+import BeurlingDensity.Gaussian
 
 /-!
 # Interpolation stability: auxiliary results for Lemma 5

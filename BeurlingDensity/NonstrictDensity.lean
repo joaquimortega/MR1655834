@@ -8,6 +8,7 @@ import BeurlingDensity.CompactwiseLimits
 import BeurlingDensity.Comparison
 import BeurlingDensity.NonstrictDensity.StripAux
 import BerndtssonOrtegaCerda.Plane.Averaged
+import BeurlingDensity.Gaussian
 
 /-!
 # M08 — Nonstrict density conditions (Corollary 1, Proposition 4, Corollary 2)
@@ -407,76 +408,6 @@ theorem corollary1_interp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
 
 /-! ### Section 4: Proposition 4 -/
 
-private lemma lintegral_exp_neg_mul_normSq (a : ℝ) (ha : 0 < a) (γ : ℂ) :
-    ∫⁻ z : ℂ, ENNReal.ofReal (Real.exp (-a * ‖z - γ‖ ^ 2)) = ENNReal.ofReal (Real.pi / a) := by
-  have hpolar := BOC.lintegral_comp_normSq_sub γ (F := fun t ↦ ENNReal.ofReal (Real.exp (-a * t)))
-    (by fun_prop)
-  rw [hpolar]
-  have hsup : ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-a * t)) =
-      ⨆ n : ℕ, ∫⁻ t in Ioo (0 : ℝ) n, ENNReal.ofReal (Real.exp (-a * t)) := by
-    let gI : ℕ → ℝ → ℝ≥0∞ := fun n ↦
-      (Ioo (0 : ℝ) n).indicator fun t ↦ ENNReal.ofReal (Real.exp (-a * t))
-    rw [← lintegral_indicator measurableSet_Ioi]
-    have hpt : ∀ t, (Ioi (0 : ℝ)).indicator (fun s ↦ ENNReal.ofReal (Real.exp (-a * s))) t =
-        ⨆ n : ℕ, gI n t := fun t ↦ by
-      by_cases ht : 0 < t
-      · obtain ⟨n, hn⟩ := exists_nat_gt t
-        exact le_antisymm (le_iSup_of_le n (by simp [gI, ht, hn]))
-          (iSup_le fun k ↦ by by_cases hk : t ∈ Ioo (0 : ℝ) k <;> simp [gI, ht, hk])
-      · simp [gI, ht]
-    rw [lintegral_congr hpt, lintegral_iSup']
-    · exact iSup_congr fun n ↦
-        lintegral_indicator measurableSet_Ioo (fun t ↦ ENNReal.ofReal (Real.exp (-a * t)))
-    · exact fun n ↦ (ENNReal.continuous_ofReal.measurable.comp
-        (by fun_prop)).indicator measurableSet_Ioo |>.aemeasurable
-    · exact ae_of_all _ fun t n m hnm ↦ by
-        by_cases hn : t ∈ Ioo (0 : ℝ) n
-        · have hm : t ∈ Ioo (0 : ℝ) m := ⟨hn.1, hn.2.trans_le (Nat.cast_le.mpr hnm)⟩
-          simp [gI, hn, hm]
-        · simp [gI, hn]
-  have hint_eq : ∀ n : ℕ, ∫⁻ t in Ioo (0 : ℝ) n, ENNReal.ofReal (Real.exp (-a * t)) =
-      ENNReal.ofReal ((1 - Real.exp (-a * n)) / a) := fun n ↦ by
-    have hc : Continuous (fun t : ℝ ↦ Real.exp (-a * t)) :=
-      (continuous_const.mul continuous_id).rexp
-    have hderiv : ∀ t : ℝ, HasDerivAt (fun s : ℝ ↦ -(1 / a) * Real.exp (-a * s))
-        (Real.exp (-a * t)) t := fun t ↦ by
-      have h1 : HasDerivAt (fun s : ℝ ↦ -a * s) (-a) t := by
-        simpa using (hasDerivAt_id t).const_mul (-a)
-      convert (h1.exp).const_mul (-(1 / a)) using 1
-      field_simp [ha.ne']
-    rw [← ofReal_integral_eq_lintegral_ofReal (hc.integrableOn_Icc.mono_set Ioo_subset_Icc_self)
-      (ae_of_all _ fun t ↦ (Real.exp_pos _).le), ← integral_Ioc_eq_integral_Ioo,
-      ← intervalIntegral.integral_of_le (Nat.cast_nonneg n),
-      intervalIntegral.integral_eq_sub_of_hasDerivAt (fun t _ ↦ hderiv t)
-        (hc.intervalIntegrable _ _)]
-    congr 1; simp only [mul_zero, Real.exp_zero]; field_simp [ha.ne']; ring
-  have hlim : Tendsto (fun n : ℕ ↦ ENNReal.ofReal ((1 - Real.exp (-a * n)) / a))
-      atTop (𝓝 (ENNReal.ofReal (1 / a))) := by
-    have ht1 : Tendsto (fun n : ℕ ↦ Real.exp (-a * n)) atTop (𝓝 0) := by
-      have hmul : Tendsto (fun n : ℕ ↦ a * (n : ℝ)) atTop atTop :=
-        tendsto_natCast_atTop_atTop.const_mul_atTop ha
-      have hfun : (fun n : ℕ ↦ Real.exp (-a * (n : ℝ))) =
-          (fun x : ℝ ↦ Real.exp (-x)) ∘ (fun n : ℕ ↦ a * (n : ℝ)) := by
-        ext n; simp [neg_mul]
-      rw [hfun]
-      exact Real.tendsto_exp_neg_atTop_nhds_zero.comp hmul
-    have ht2 : Tendsto (fun n : ℕ ↦ (1 - Real.exp (-a * n)) / a) atTop (𝓝 (1 / a)) := by
-      simpa using ((tendsto_const_nhds (x := (1 : ℝ))).sub ht1).div_const a
-    exact ENNReal.continuous_ofReal.continuousAt.tendsto.comp ht2
-  have hmono : Monotone (fun n : ℕ ↦ ENNReal.ofReal ((1 - Real.exp (-a * n)) / a)) :=
-    fun m n hmn ↦ by
-      apply ENNReal.ofReal_le_ofReal
-      have hmn' : (m : ℝ) ≤ (n : ℝ) := Nat.cast_le.mpr hmn
-      have hexp : Real.exp (-a * n) ≤ Real.exp (-a * m) :=
-        Real.exp_le_exp.mpr (by nlinarith [ha])
-      exact div_le_div_of_nonneg_right (sub_le_sub_left hexp 1) ha.le
-  have hsup_eq : ∫⁻ t in Ioi (0 : ℝ), ENNReal.ofReal (Real.exp (-a * t)) =
-      ENNReal.ofReal (1 / a) := by
-    rw [hsup]; simp_rw [hint_eq]
-    exact tendsto_nhds_unique (tendsto_atTop_iSup hmono) hlim
-  rw [hsup_eq, ← ENNReal.ofReal_mul Real.pi_pos.le]
-  congr 1; ring
-
 private lemma prop4_pointwise_cs {Γ : Set ℂ} {φ_ε : ℂ → ℝ} {ε C₀ : ℝ}
     (hC₀ : 0 ≤ C₀) (f : ℂ → ℂ) (g : Γ → ℂ)
     (hg_sum : (∑' γ : Γ, ENNReal.ofReal ‖g γ‖) ≤ ENNReal.ofReal C₀) (z : ℂ)
@@ -799,32 +730,6 @@ private lemma memFock_add_quadratic_of_top {ψ : ℂ → ℝ} (hψ : Continuous 
   exact ENNReal.rpow_lt_top_of_nonneg (one_div_nonneg.2 hq.le)
     (hlint.trans_lt (ENNReal.mul_lt_top ENNReal.ofReal_lt_top ENNReal.ofReal_lt_top)).ne
 
-/-- A sampling set for `𝓕^p_ψ` (`1 ≤ p < ∞`, `ψ` of bounded Laplacian) is a uniqueness set. -/
-private lemma eq_zero_of_isSampling_of_vanish {ψ : ℂ → ℝ} {ν : Measure ℂ} {m M : ℝ}
-    (hψ : IsBoundedLapWeight ψ ν m M) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp_inf : p ≠ ∞) {Λ : Set ℂ}
-    (hS : IsSampling ψ p Λ) {f : ℂ → ℂ} (hf : MemFock ψ p f) (hvanish : ∀ γ ∈ Λ, f γ = 0) :
-    f = 0 := by
-  obtain ⟨C_Λ, _, hC_Λ⟩ := hS
-  have hseq0 : seqNorm ψ p Λ f = 0 := by
-    simp only [seqNorm, hp_inf, ↓reduceIte]
-    have hq : 0 < p.toReal := ENNReal.toReal_pos (zero_lt_one.trans_le hp).ne' hp_inf
-    have h0 : (∑' l : Λ, ENNReal.ofReal (‖f l‖ * Real.exp (-ψ l)) ^ p.toReal) = 0 := by
-      trans (∑' _ : Λ, (0 : ℝ≥0∞))
-      · congr 1; ext l; simp [hvanish l.1 l.2, ENNReal.zero_rpow_of_pos hq]
-      · exact tsum_zero
-    rw [h0, ENNReal.zero_rpow_of_pos (one_div_pos.2 hq)]
-  have hf0 : fockNorm ψ p f = 0 := by
-    have hle := (hC_Λ f hf).2
-    rw [hseq0, mul_zero] at hle
-    exact le_antisymm hle zero_le
-  obtain ⟨C_pt, _, hpt⟩ := lemma1_pointwise M (hψ.hm.trans_le hψ.hmM)
-  ext z
-  have hz := hpt ψ ν m hψ p hp f hf z
-  rw [hf0, mul_zero] at hz
-  have hle0 : ‖f z‖ * Real.exp (-ψ z) ≤ 0 :=
-    ENNReal.ofReal_eq_zero.1 (le_antisymm hz bot_le)
-  exact norm_le_zero_iff.1 (nonpos_of_mul_nonpos_left hle0 (Real.exp_pos _))
-
 /-- Local uniform convergence of `φ₂`-translates implies that of the `φ`-translates, when
 `μ = ν₂ + ε₂ · vol` and `φ₂ = φ - ε₂ |·|²`. -/
 private lemma tendstoLocallyUniformly_phiTrans_add_quadratic {φ : ℂ → ℝ} {μ ν₂ : Measure ℂ}
@@ -857,8 +762,7 @@ private lemma isSampling_top_sub_quadratic {φ : ℂ → ℝ} {μ ν₂ : Measur
   have hφ_conv := tendstoLocallyUniformly_phiTrans_add_quadratic hν₂ hε₂0 hμ_split hφ₂_conv
   have hS_Λ := lemma3 hφ hp hsep' hS' (⟨hΛ_closed, a, hΓ'_conv, hφ_conv⟩ :
     (Λ, fun z ↦ ψ z + ε₂ * ‖z‖ ^ 2) ∈ WeakLimitSet μ Γ')
-  obtain ⟨ν_tilde, hν_tilde⟩ := exists_isBoundedLapWeight_of_tendstoLocallyUniformly hφ hφ_conv
-  exact eq_zero_of_isSampling_of_vanish hν_tilde hp hp_inf hS_Λ
+  exact isUniquenessSet_of_isSampling hp hp_inf hS_Λ _
     (memFock_add_quadratic_of_top hν_ψ.subharmonic.continuous hε₂0 hp hp_inf hf) hvanish
 
 /-- **Proposition 4 (pp. 258–259, NOTEBOOK N-17):** If `Γ` is a finite union of uniformly separated

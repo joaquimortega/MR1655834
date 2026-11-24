@@ -2,10 +2,11 @@ import BeurlingDensity.Defs
 import BeurlingDensity.LocalEstimates
 
 /-!
-# Interpolation stability: Gaussian integrals and Gaussian sums over separated sets
+# Gaussian integrals and Gaussian sums over separated sets
 
 The Gaussian integral over `ℂ` and the bound for `∑_{γ ∈ Γ} exp(-α |z - γ|²)` over an
-`η`-separated set `Γ`, used for Lemma 5 (`InterpStability.lean`) and in `Sufficiency`.
+`η`-separated set `Γ`, used for Proposition 4 (`NonstrictDensity.lean`), Lemma 5
+(`InterpStability.lean`) and the sufficiency proofs (`Sufficiency`).
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology

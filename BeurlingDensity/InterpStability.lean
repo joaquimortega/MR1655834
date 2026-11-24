@@ -3,7 +3,7 @@ import BeurlingDensity.LocalEstimates
 import BeurlingDensity.BergmanAndDbar
 import BeurlingDensity.BasicNecessary
 import BeurlingDensity.InterpStability.CommonAux
-import BeurlingDensity.InterpStability.GaussianAux
+import BeurlingDensity.Gaussian
 import BeurlingDensity.InterpStability.Lemma5Aux
 import BeurlingDensity.InterpStability.Lemma6Aux
 import BeurlingDensity.InterpStability.Lemma7Aux

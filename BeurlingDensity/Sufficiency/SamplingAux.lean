@@ -1,4 +1,4 @@
-import BeurlingDensity.InterpStability.GaussianAux
+import BeurlingDensity.Gaussian
 import BeurlingDensity.BergmanAndDbar.ProjectionAux
 
 /-!

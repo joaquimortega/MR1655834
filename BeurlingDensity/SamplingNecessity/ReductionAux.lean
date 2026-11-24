@@ -17,35 +17,6 @@ noncomputable section
 
 namespace BD
 
-/-- A sampling set for `𝓕^p_ψ` (`1 ≤ p < ∞`) is a uniqueness set. -/
-theorem isUniquenessSet_of_isSampling {ψ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p)
-    (hp' : p ≠ ∞) {Γ : Set ℂ} (hS : IsSampling ψ p Γ) : IsUniquenessSet ψ p Γ := by
-  obtain ⟨C, _, hbd⟩ := hS
-  intro f hf hz
-  have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
-  have hpr : 0 < p.toReal := ENNReal.toReal_pos hp0 hp'
-  have hs : seqNorm ψ p Γ f = 0 := by
-    have h0 : ∀ γ : Γ, ENNReal.ofReal (‖f γ‖ * Real.exp (-ψ γ)) ^ p.toReal = 0 := by
-      intro γ
-      rw [hz γ γ.2]
-      simp [hpr]
-    have h1 : (∑' γ : Γ, ENNReal.ofReal (‖f γ‖ * Real.exp (-ψ γ)) ^ p.toReal) = 0 := by
-      exact tsum_eq_zero_iff.2 h0
-    have h2 : 0 < 1 / p.toReal := by positivity
-    simp only [seqNorm, hp', ↓reduceIte, h1]
-    exact ENNReal.zero_rpow_of_pos h2
-  have h0 : fockNorm ψ p f = 0 := by
-    have h := (hbd f hf).2
-    rw [hs] at h
-    simpa using h
-  simp only [fockNorm, hp', ↓reduceIte] at h0
-  have hae := (eLpNorm_eq_zero_iff hp0).1 h0
-  have hae' : f =ᵐ[volume] 0 := by
-    filter_upwards [hae] with z hz
-    have hne : (Real.exp (-ψ z) : ℂ) ≠ 0 := by exact_mod_cast (Real.exp_pos _).ne'
-    simpa [hne] using hz
-  exact hf.1.continuous.ae_eq_iff_eq volume continuous_const |>.1 hae'
-
 /-- Dividing out a simple zero: if `g` is entire and `g a = 0` then `g z = (z - a) * h z`
 with `h` entire, and `h` vanishes wherever `g` does away from `a`. -/
 theorem exists_div_sub {g : ℂ → ℂ} (hg : Differentiable ℂ g) {a : ℂ} (ha : g a = 0) :

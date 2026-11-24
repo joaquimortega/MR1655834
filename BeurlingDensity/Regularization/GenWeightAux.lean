@@ -257,6 +257,97 @@ theorem genWeight_logIntegral_bound {φ : ℂ → ℝ} {μ : Measure ℂ}
   obtain ⟨hint, hint_le⟩ := integrableOn_div_and_le_of_lintegral_le z hB₀ hlint_le
   exact ⟨hint, mul_le_mul_of_nonneg_left hint_le (by positivity)⟩
 
+/-- The grid point `z + 3R (i + j I)` of the lattice `3R ℤ²` centred at `z`. -/
+private def gridPt (z : ℂ) (R : ℝ) (p : ℤ × ℤ) : ℂ :=
+  z + (⟨3 * R * (p.1 : ℝ), 3 * R * (p.2 : ℝ)⟩ : ℂ)
+
+/-- Grid points with indices in `[-N, N]²` lie within `6 R N` of the centre. -/
+private lemma dist_gridPt_le {z : ℂ} {R : ℝ} (hR : 0 < R) {N : ℕ} {p : ℤ × ℤ}
+    (hp : p ∈ Finset.Icc (-(N : ℤ)) N ×ˢ Finset.Icc (-(N : ℤ)) N) :
+    dist (gridPt z R p) z ≤ 6 * R * N := by
+  obtain ⟨hp1, hp2⟩ := Finset.mem_product.1 hp
+  rw [Finset.mem_Icc] at hp1 hp2
+  have h1abs : |(p.1 : ℝ)| ≤ N := abs_le.2
+    ⟨by exact_mod_cast hp1.1, by exact_mod_cast hp1.2⟩
+  have h2abs : |(p.2 : ℝ)| ≤ N := abs_le.2
+    ⟨by exact_mod_cast hp2.1, by exact_mod_cast hp2.2⟩
+  have heq : (⟨3 * R * (p.1 : ℝ), 3 * R * (p.2 : ℝ)⟩ : ℂ) =
+      (3 * R * (p.1 : ℝ) : ℂ) + (3 * R * (p.2 : ℝ) : ℂ) * I := by
+    apply Complex.ext <;> simp
+  rw [dist_eq_norm, show gridPt z R p - z = ⟨3 * R * (p.1 : ℝ), 3 * R * (p.2 : ℝ)⟩ by
+    simp [gridPt], heq]
+  calc ‖(3 * R * (p.1 : ℝ) : ℂ) + (3 * R * (p.2 : ℝ) : ℂ) * I‖
+      ≤ ‖(3 * R * (p.1 : ℝ) : ℂ)‖ + ‖(3 * R * (p.2 : ℝ) : ℂ) * I‖ := norm_add_le _ _
+    _ = |3 * R * (p.1 : ℝ)| + |3 * R * (p.2 : ℝ)| := by
+        simp [Complex.norm_real, Real.norm_eq_abs]
+    _ = 3 * R * |(p.1 : ℝ)| + 3 * R * |(p.2 : ℝ)| := by
+        rw [abs_mul, abs_of_pos (by positivity : 0 < 3 * R),
+          abs_mul, abs_of_pos (by positivity : 0 < 3 * R)]
+    _ ≤ 3 * R * N + 3 * R * N := by gcongr
+    _ = 6 * R * N := by ring
+
+/-- Distinct grid points are at distance at least `3R`. -/
+private lemma three_mul_le_dist_gridPt {z : ℂ} {R : ℝ} (hR : 0 < R) {p₁ p₂ : ℤ × ℤ}
+    (hpne : p₁ ≠ p₂) : 3 * R ≤ dist (gridPt z R p₁) (gridPt z R p₂) := by
+  have hsub : gridPt z R p₁ - gridPt z R p₂ =
+      ⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ), 3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ := by
+    apply Complex.ext <;> simp [gridPt] <;> ring
+  have hcases : (1 : ℝ) ≤ |((p₁.1 - p₂.1 : ℤ) : ℝ)| ∨
+      (1 : ℝ) ≤ |((p₁.2 - p₂.2 : ℤ) : ℝ)| := by
+    by_contra hnot
+    push Not at hnot
+    have h1 : p₁.1 = p₂.1 := by
+      have hlt := abs_lt.1 hnot.1
+      have ha : (-1 : ℤ) < p₁.1 - p₂.1 := by exact_mod_cast hlt.1
+      have hb : p₁.1 - p₂.1 < (1 : ℤ) := by exact_mod_cast hlt.2
+      omega
+    have h2 : p₁.2 = p₂.2 := by
+      have hlt := abs_lt.1 hnot.2
+      have ha : (-1 : ℤ) < p₁.2 - p₂.2 := by exact_mod_cast hlt.1
+      have hb : p₁.2 - p₂.2 < (1 : ℤ) := by exact_mod_cast hlt.2
+      omega
+    exact hpne (Prod.ext h1 h2)
+  rw [dist_eq_norm, hsub]
+  rcases hcases with hc1 | hc2
+  · calc 3 * R ≤ 3 * R * |((p₁.1 - p₂.1 : ℤ) : ℝ)| := le_mul_of_one_le_right (by positivity) hc1
+      _ = |(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
+          3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ).re| := by
+          simp [abs_mul, abs_of_pos (by positivity : 0 < 3 * R)]
+      _ ≤ ‖(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
+          3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ)‖ := Complex.abs_re_le_norm _
+  · calc 3 * R ≤ 3 * R * |((p₁.2 - p₂.2 : ℤ) : ℝ)| := le_mul_of_one_le_right (by positivity) hc2
+      _ = |(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
+          3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ).im| := by
+          simp [abs_mul, abs_of_pos (by positivity : 0 < 3 * R)]
+      _ ≤ ‖(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
+          3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ)‖ := Complex.abs_im_le_norm _
+
+/-- With `N = ⌊(r - R₀ - R)/(6R)⌋`, one has `r/(12 R) ≤ N` for `r ≥ 2(R₀ + 9R)`. -/
+private lemma le_natFloor_grid {R R₀ r : ℝ} (hR : 0 < R) (hr1 : 2 * (R₀ + 9 * R) ≤ r) :
+    r / (12 * R) ≤ (⌊(r - R₀ - R) / (6 * R)⌋₊ : ℝ) := by
+  have hlt : (r - R₀ - R) / (6 * R) < (⌊(r - R₀ - R) / (6 * R)⌋₊ : ℝ) + 1 :=
+    Nat.lt_floor_add_one _
+  have h1 : r / (12 * R) ≤ (r - R₀ - R) / (6 * R) - 1 := by
+    rw [le_sub_iff_add_le, le_div_iff₀ (by positivity)]
+    have hdiv : (r / (12 * R) + 1) * (6 * R) = r / 2 + 6 * R := by
+      field_simp [hR.ne']; ring
+    rw [hdiv]; linarith
+  linarith
+
+/-- The grid cardinality bound `(r/(12R))² ≤ (2N+1)²`. -/
+private lemma sq_le_card_grid {R r : ℝ} (hR : 0 < R) (hr0 : 0 ≤ r) {N : ℕ}
+    (hN_ge : r / (12 * R) ≤ (N : ℝ)) :
+    (r / (12 * R)) ^ 2 ≤
+      ((Finset.Icc (-(N : ℤ)) N ×ˢ Finset.Icc (-(N : ℤ)) N).card : ℝ) := by
+  have hcard_eq : ((Finset.Icc (-(N : ℤ)) N ×ˢ Finset.Icc (-(N : ℤ)) N).card : ℝ) =
+      (2 * (N : ℝ) + 1) ^ 2 := by
+    simp only [Finset.card_product, Int.card_Icc]
+    have : ((N : ℤ) + 1 - -(N : ℤ)).toNat = 2 * N + 1 := by omega
+    push_cast [this]; ring
+  rw [hcard_eq]
+  have hr_div : 0 ≤ r / (12 * R) := by positivity
+  exact pow_le_pow_left₀ hr_div (by linarith) 2
+
 theorem genWeight_lower_quad {μ : Measure ℂ} {R c R₀ : ℝ}
     (hR : 0 < R) (hc : 0 < c) (hR₀ : 0 < R₀)
     (hpos_ball : ∀ z : ℂ, ENNReal.ofReal c ≤ μ (ball z R)) :
@@ -267,93 +358,21 @@ theorem genWeight_lower_quad {μ : Measure ℂ} {R c R₀ : ℝ}
   have hr1 : 2 * (R₀ + 9 * R) ≤ r := (le_max_left _ _).trans hr
   have hr0 : 0 ≤ r := by linarith
   set N : ℕ := ⌊(r - R₀ - R) / (6 * R)⌋₊
-  have hN_ge : r / (12 * R) ≤ (N : ℝ) := by
-    have hlt : (r - R₀ - R) / (6 * R) < (N : ℝ) + 1 := Nat.lt_floor_add_one _
-    have h1 : r / (12 * R) ≤ (r - R₀ - R) / (6 * R) - 1 := by
-      rw [le_sub_iff_add_le, le_div_iff₀ (by positivity)]
-      have hdiv : (r / (12 * R) + 1) * (6 * R) = r / 2 + 6 * R := by
-        field_simp [hR.ne']; ring
-      rw [hdiv]; linarith
+  have hN_ge : r / (12 * R) ≤ (N : ℝ) := le_natFloor_grid hR hr1
+  have hN_le : 6 * R * (N : ℝ) ≤ r - R₀ - R := by
+    have h6R : (0 : ℝ) < 6 * R := by positivity
+    have hfl := Nat.floor_le (div_nonneg (by linarith) h6R.le : 0 ≤ (r - R₀ - R) / (6 * R))
+    rw [le_div_iff₀ h6R] at hfl
     linarith
   set S : Finset (ℤ × ℤ) := Finset.Icc (-(N : ℤ)) N ×ˢ Finset.Icc (-(N : ℤ)) N
-  let w : ℤ × ℤ → ℂ := fun p ↦
-    z + (⟨3 * R * (p.1 : ℝ), 3 * R * (p.2 : ℝ)⟩ : ℂ)
-  have hw_sub : ∀ p ∈ S, ball (w p) R ⊆ ball z (r - R₀) := fun p hp x hx ↦ by
-    obtain ⟨hp1, hp2⟩ := Finset.mem_product.1 hp
-    rw [Finset.mem_Icc] at hp1 hp2
-    have h1abs : |(p.1 : ℝ)| ≤ N := abs_le.2
-      ⟨by exact_mod_cast hp1.1, by exact_mod_cast hp1.2⟩
-    have h2abs : |(p.2 : ℝ)| ≤ N := abs_le.2
-      ⟨by exact_mod_cast hp2.1, by exact_mod_cast hp2.2⟩
-    have hdist_wz : dist (w p) z ≤ 6 * R * N := by
-      have heq : (⟨3 * R * (p.1 : ℝ), 3 * R * (p.2 : ℝ)⟩ : ℂ) =
-          (3 * R * (p.1 : ℝ) : ℂ) + (3 * R * (p.2 : ℝ) : ℂ) * I := by
-        apply Complex.ext <;> simp
-      rw [dist_eq_norm, show w p - z = ⟨3 * R * (p.1 : ℝ), 3 * R * (p.2 : ℝ)⟩ by
-        simp [w], heq]
-      calc ‖(3 * R * (p.1 : ℝ) : ℂ) + (3 * R * (p.2 : ℝ) : ℂ) * I‖
-          ≤ ‖(3 * R * (p.1 : ℝ) : ℂ)‖ + ‖(3 * R * (p.2 : ℝ) : ℂ) * I‖ := norm_add_le _ _
-        _ = |3 * R * (p.1 : ℝ)| + |3 * R * (p.2 : ℝ)| := by
-            simp [Complex.norm_real, Real.norm_eq_abs]
-        _ = 3 * R * |(p.1 : ℝ)| + 3 * R * |(p.2 : ℝ)| := by
-            rw [abs_mul, abs_of_pos (by positivity : 0 < 3 * R),
-              abs_mul, abs_of_pos (by positivity : 0 < 3 * R)]
-        _ ≤ 3 * R * N + 3 * R * N := by gcongr
-        _ = 6 * R * N := by ring
-    have hN_le : 6 * R * (N : ℝ) ≤ r - R₀ - R := by
-      have h6R : (0 : ℝ) < 6 * R := by positivity
-      have hsub_nn : 0 ≤ (r - R₀ - R) / (6 * R) := div_nonneg (by linarith) h6R.le
-      have hfl := Nat.floor_le hsub_nn
-      rw [le_div_iff₀ h6R] at hfl
-      linarith
+  have hw_sub : ∀ p ∈ S, ball (gridPt z R p) R ⊆ ball z (r - R₀) := fun p hp x hx ↦ by
+    have hdist_wz := dist_gridPt_le (z := z) hR hp
     rw [mem_ball] at hx ⊢
-    exact (dist_triangle x (w p) z).trans_lt (by linarith)
-  have hdisj : (S : Set (ℤ × ℤ)).PairwiseDisjoint (fun p ↦ ball (w p) R) := by
-    intro p₁ _ p₂ _ hpne
-    refine Metric.ball_disjoint_ball ?_
-    have hdiff : 3 * R ≤ dist (w p₁) (w p₂) := by
-      have hsub : w p₁ - w p₂ =
-          ⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ), 3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ := by
-        apply Complex.ext <;> simp [w] <;> ring
-      have hcases : (1 : ℝ) ≤ |((p₁.1 - p₂.1 : ℤ) : ℝ)| ∨
-          (1 : ℝ) ≤ |((p₁.2 - p₂.2 : ℤ) : ℝ)| := by
-        by_contra hnot
-        push Not at hnot
-        have h1 : p₁.1 = p₂.1 := by
-          have hlt := abs_lt.1 hnot.1
-          have ha : (-1 : ℤ) < p₁.1 - p₂.1 := by exact_mod_cast hlt.1
-          have hb : p₁.1 - p₂.1 < (1 : ℤ) := by exact_mod_cast hlt.2
-          omega
-        have h2 : p₁.2 = p₂.2 := by
-          have hlt := abs_lt.1 hnot.2
-          have ha : (-1 : ℤ) < p₁.2 - p₂.2 := by exact_mod_cast hlt.1
-          have hb : p₁.2 - p₂.2 < (1 : ℤ) := by exact_mod_cast hlt.2
-          omega
-        exact hpne (Prod.ext h1 h2)
-      rw [dist_eq_norm, hsub]
-      rcases hcases with hc1 | hc2
-      · calc 3 * R ≤ 3 * R * |((p₁.1 - p₂.1 : ℤ) : ℝ)| := le_mul_of_one_le_right (by positivity) hc1
-          _ = |(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
-              3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ).re| := by
-              simp [abs_mul, abs_of_pos (by positivity : 0 < 3 * R)]
-          _ ≤ ‖(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
-              3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ)‖ := Complex.abs_re_le_norm _
-      · calc 3 * R ≤ 3 * R * |((p₁.2 - p₂.2 : ℤ) : ℝ)| := le_mul_of_one_le_right (by positivity) hc2
-          _ = |(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
-              3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ).im| := by
-              simp [abs_mul, abs_of_pos (by positivity : 0 < 3 * R)]
-          _ ≤ ‖(⟨3 * R * ((p₁.1 - p₂.1 : ℤ) : ℝ),
-              3 * R * ((p₁.2 - p₂.2 : ℤ) : ℝ)⟩ : ℂ)‖ := Complex.abs_im_le_norm _
-    linarith
-  have hcard : (r / (12 * R)) ^ 2 ≤ (S.card : ℝ) := by
-    have hcard_eq : (S.card : ℝ) = (2 * (N : ℝ) + 1) ^ 2 := by
-      simp only [S, Finset.card_product, Int.card_Icc]
-      have : ((N : ℤ) + 1 - -(N : ℤ)).toNat = 2 * N + 1 := by omega
-      push_cast [this]; ring
-    rw [hcard_eq]
-    have hr_div : 0 ≤ r / (12 * R) := by positivity
-    have hle : r / (12 * R) ≤ 2 * (N : ℝ) + 1 := by linarith
-    exact pow_le_pow_left₀ hr_div hle 2
+    exact (dist_triangle x (gridPt z R p) z).trans_lt (by linarith)
+  have hdisj : (S : Set (ℤ × ℤ)).PairwiseDisjoint (fun p ↦ ball (gridPt z R p) R) :=
+    fun p₁ _ p₂ _ hpne ↦ Metric.ball_disjoint_ball
+      (by linarith [three_mul_le_dist_gridPt (z := z) hR hpne])
+  have hcard := sq_le_card_grid hR hr0 hN_ge
   calc ENNReal.ofReal (c / (144 * R ^ 2) * r ^ 2)
       = ENNReal.ofReal ((r / (12 * R)) ^ 2 * c) := by congr 1; ring
     _ = ENNReal.ofReal ((r / (12 * R)) ^ 2) * ENNReal.ofReal c :=
@@ -362,10 +381,10 @@ theorem genWeight_lower_quad {μ : Measure ℂ} {R c R₀ : ℝ}
         refine mul_le_mul_of_nonneg_right ?_ bot_le
         rw [← ENNReal.ofReal_natCast]
         exact ENNReal.ofReal_le_ofReal hcard
-    _ ≤ ∑ p ∈ S, μ (ball (w p) R) := by
+    _ ≤ ∑ p ∈ S, μ (ball (gridPt z R p) R) := by
         rw [← nsmul_eq_mul, ← Finset.sum_const]
-        exact Finset.sum_le_sum fun p _ ↦ hpos_ball (w p)
-    _ = μ (⋃ p ∈ S, ball (w p) R) :=
+        exact Finset.sum_le_sum fun p _ ↦ hpos_ball _
+    _ = μ (⋃ p ∈ S, ball (gridPt z R p) R) :=
         (measure_biUnion_finset hdisj (fun _ _ ↦ measurableSet_ball)).symm
     _ ≤ μ (ball z (r - R₀)) := measure_mono (iUnion₂_subset hw_sub)
 
@@ -397,98 +416,109 @@ theorem volume_halfCell (p : ℤ × ℤ) : volume (halfCell p) = ENNReal.ofReal 
   rw [h1, h2, ← ENNReal.ofReal_mul (by norm_num)]
   norm_num
 
-theorem genWeight_annulus_upper {μ : Measure ℂ} {A₀ R₀ : ℝ} (hA₀ : 0 ≤ A₀) (hR₀ : 0 < R₀)
-    (hhalf : ∀ z : ℂ, μ (ball z (1 / 2)) ≤ ENNReal.ofReal A₀) :
-    ∃ C₂ : ℝ, 0 < C₂ ∧ ∀ᶠ r in atTop, ∀ z : ℂ,
-      μ (ball z (r + R₀) \ ball z (r - R₀)) ≤ ENNReal.ofReal (C₂ * r) := by
-  refine ⟨16 * Real.pi * (R₀ + 1) * (A₀ + 1), by positivity, ?_⟩
-  filter_upwards [eventually_gt_atTop (R₀ + 1)] with r hr z
-  have hr0 : 0 < r := by linarith
-  let ctr : ℤ × ℤ → ℂ := fun p ↦ ⟨(p.1 : ℝ) / 2 + 1 / 4, (p.2 : ℝ) / 2 + 1 / 4⟩
-  have hcell_ball : ∀ p : ℤ × ℤ, ∀ u ∈ halfCell p, ‖u - ctr p‖ < 1 / 2 := fun p u hu ↦ by
-    have hre : |u.re - ((p.1 : ℝ) / 2 + 1 / 4)| ≤ 1 / 4 := by
-      rw [abs_le]; constructor <;> linarith [hu.1, hu.2.1]
-    have him : |u.im - ((p.2 : ℝ) / 2 + 1 / 4)| ≤ 1 / 4 := by
-      rw [abs_le]; constructor <;> linarith [hu.2.2.1, hu.2.2.2]
-    have hsq : ‖u - ctr p‖ ^ 2 < (1 / 2 : ℝ) ^ 2 := by
-      rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply]
-      have h1 : (u - ctr p).re ^ 2 ≤ (1 / 4 : ℝ) ^ 2 := by
-        simpa [ctr, sq_abs] using pow_le_pow_left₀ (abs_nonneg _) hre 2
-      have h2 : (u - ctr p).im ^ 2 ≤ (1 / 4 : ℝ) ^ 2 := by
-        simpa [ctr, sq_abs] using pow_le_pow_left₀ (abs_nonneg _) him 2
-      nlinarith
-    exact (sq_lt_sq₀ (norm_nonneg _) (by norm_num)).1 hsq
+/-- Centre of the half-cell `halfCell p`. -/
+private def cellCenter (p : ℤ × ℤ) : ℂ := ⟨(p.1 : ℝ) / 2 + 1 / 4, (p.2 : ℝ) / 2 + 1 / 4⟩
+
+/-- Points of `halfCell p` are within `1/2` of its centre. -/
+private lemma norm_sub_cellCenter_lt (p : ℤ × ℤ) {u : ℂ} (hu : u ∈ halfCell p) :
+    ‖u - cellCenter p‖ < 1 / 2 := by
+  have hre : |u.re - ((p.1 : ℝ) / 2 + 1 / 4)| ≤ 1 / 4 := by
+    rw [abs_le]; constructor <;> linarith [hu.1, hu.2.1]
+  have him : |u.im - ((p.2 : ℝ) / 2 + 1 / 4)| ≤ 1 / 4 := by
+    rw [abs_le]; constructor <;> linarith [hu.2.2.1, hu.2.2.2]
+  have hsq : ‖u - cellCenter p‖ ^ 2 < (1 / 2 : ℝ) ^ 2 := by
+    rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply]
+    have h1 : (u - cellCenter p).re ^ 2 ≤ (1 / 4 : ℝ) ^ 2 := by
+      simpa [cellCenter, sq_abs] using pow_le_pow_left₀ (abs_nonneg _) hre 2
+    have h2 : (u - cellCenter p).im ^ 2 ≤ (1 / 4 : ℝ) ^ 2 := by
+      simpa [cellCenter, sq_abs] using pow_le_pow_left₀ (abs_nonneg _) him 2
+    nlinarith
+  exact (sq_lt_sq₀ (norm_nonneg _) (by norm_num)).1 hsq
+
+/-- The half-cells whose centres lie in the annulus `r - R₀ - 1/2 < ‖·‖ < r + R₀ + 1/2`. -/
+private noncomputable def annulusCells (r R₀ : ℝ) : Finset (ℤ × ℤ) :=
+  (Finset.Icc (-⌈2 * (r + R₀ + 1)⌉) ⌈2 * (r + R₀ + 1)⌉ ×ˢ
+    Finset.Icc (-⌈2 * (r + R₀ + 1)⌉) ⌈2 * (r + R₀ + 1)⌉).filter
+    (fun p ↦ r - R₀ - 1 / 2 < ‖cellCenter p‖ ∧ ‖cellCenter p‖ < r + R₀ + 1 / 2)
+
+/-- The annulus `D(z, r + R₀) \ D(z, r - R₀)` is covered by the half-cells of `annulusCells`. -/
+private lemma annulus_subset_cells (z : ℂ) (r R₀ : ℝ) :
+    ball z (r + R₀) \ ball z (r - R₀) ⊆
+      ⋃ p ∈ annulusCells r R₀, {w : ℂ | w - z ∈ halfCell p} := fun w hw ↦ by
+  obtain ⟨hw_in, hw_out⟩ := hw
+  rw [mem_ball, dist_eq_norm] at hw_in
+  rw [mem_ball, dist_eq_norm, not_lt] at hw_out
   set M : ℤ := ⌈2 * (r + R₀ + 1)⌉
-  set S : Finset (ℤ × ℤ) := (Finset.Icc (-M) M ×ˢ Finset.Icc (-M) M).filter
-    (fun p ↦ r - R₀ - 1 / 2 < ‖ctr p‖ ∧ ‖ctr p‖ < r + R₀ + 1 / 2)
-  have hcover : ball z (r + R₀) \ ball z (r - R₀) ⊆
-      ⋃ p ∈ S, {w : ℂ | w - z ∈ halfCell p} := fun w hw ↦ by
-    obtain ⟨hw_in, hw_out⟩ := hw
-    rw [mem_ball, dist_eq_norm] at hw_in
-    rw [mem_ball, dist_eq_norm, not_lt] at hw_out
-    set p : ℤ × ℤ := (⌊2 * (w - z).re⌋, ⌊2 * (w - z).im⌋)
-    have hwp : w - z ∈ halfCell p := by
-      refine ⟨?_, ?_, ?_, ?_⟩
-      · have := Int.floor_le (2 * (w - z).re); linarith
-      · have := Int.lt_floor_add_one (2 * (w - z).re); linarith
-      · have := Int.floor_le (2 * (w - z).im); linarith
-      · have := Int.lt_floor_add_one (2 * (w - z).im); linarith
-    have hdist_c : ‖(w - z) - ctr p‖ < 1 / 2 := hcell_ball p (w - z) hwp
-    have hctr_lt : ‖ctr p‖ < r + R₀ + 1 / 2 := by
-      have := norm_sub_norm_le (ctr p) (w - z)
-      rw [norm_sub_rev (ctr p)] at this
-      linarith
-    have hctr_gt : r - R₀ - 1 / 2 < ‖ctr p‖ := by
-      have := norm_sub_norm_le (w - z) (ctr p)
-      linarith
-    have hp1 : p.1 ∈ Finset.Icc (-M) M := by
-      have hre := (Complex.abs_re_le_norm (ctr p)).trans hctr_lt.le
-      have hM : 2 * (r + R₀ + 1) ≤ M := Int.le_ceil _
-      rw [Finset.mem_Icc]
-      have hle : |((p.1 : ℝ) / 2 + 1 / 4)| ≤ r + R₀ + 1 / 2 := by simpa [ctr] using hre
-      rw [abs_le] at hle
-      constructor
-      · exact_mod_cast (by linarith : (-M : ℝ) ≤ p.1)
-      · exact_mod_cast (by linarith : (p.1 : ℝ) ≤ M)
-    have hp2 : p.2 ∈ Finset.Icc (-M) M := by
-      have him := (Complex.abs_im_le_norm (ctr p)).trans hctr_lt.le
-      have hM : 2 * (r + R₀ + 1) ≤ M := Int.le_ceil _
-      rw [Finset.mem_Icc]
-      have hle : |((p.2 : ℝ) / 2 + 1 / 4)| ≤ r + R₀ + 1 / 2 := by simpa [ctr] using him
-      rw [abs_le] at hle
-      constructor
-      · exact_mod_cast (by linarith : (-M : ℝ) ≤ p.2)
-      · exact_mod_cast (by linarith : (p.2 : ℝ) ≤ M)
-    refine mem_iUnion.2 ⟨p, mem_iUnion.2 ⟨Finset.mem_filter.2
-      ⟨Finset.mem_product.2 ⟨hp1, hp2⟩, hctr_gt, hctr_lt⟩, hwp⟩⟩
-  have hcell_disj : (S : Set (ℤ × ℤ)).PairwiseDisjoint halfCell := by
-    intro p₁ _ p₂ _ hpne
-    dsimp [Function.onFun]
-    rw [Set.disjoint_left]
-    intro u hu1 hu2
-    have hcases : p₁.1 < p₂.1 ∨ p₂.1 < p₁.1 ∨ p₁.2 < p₂.2 ∨ p₂.2 < p₁.2 := by
-      by_contra hnot
-      push Not at hnot
-      exact hpne (Prod.ext (le_antisymm hnot.2.1 hnot.1) (le_antisymm hnot.2.2.2 hnot.2.2.1))
-    rcases hcases with h | h | h | h
-    · have : (p₁.1 : ℝ) + 1 ≤ p₂.1 := by exact_mod_cast Int.add_one_le_of_lt h
-      linarith [hu1.2.1, hu2.1]
-    · have : (p₂.1 : ℝ) + 1 ≤ p₁.1 := by exact_mod_cast Int.add_one_le_of_lt h
-      linarith [hu2.2.1, hu1.1]
-    · have : (p₁.2 : ℝ) + 1 ≤ p₂.2 := by exact_mod_cast Int.add_one_le_of_lt h
-      linarith [hu1.2.2.2, hu2.2.2.1]
-    · have : (p₂.2 : ℝ) + 1 ≤ p₁.2 := by exact_mod_cast Int.add_one_le_of_lt h
-      linarith [hu2.2.2.2, hu1.2.2.1]
+  set p : ℤ × ℤ := (⌊2 * (w - z).re⌋, ⌊2 * (w - z).im⌋)
+  have hwp : w - z ∈ halfCell p := by
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · have := Int.floor_le (2 * (w - z).re); linarith
+    · have := Int.lt_floor_add_one (2 * (w - z).re); linarith
+    · have := Int.floor_le (2 * (w - z).im); linarith
+    · have := Int.lt_floor_add_one (2 * (w - z).im); linarith
+  have hdist_c : ‖(w - z) - cellCenter p‖ < 1 / 2 := norm_sub_cellCenter_lt p hwp
+  have hctr_lt : ‖cellCenter p‖ < r + R₀ + 1 / 2 := by
+    have := norm_sub_norm_le (cellCenter p) (w - z)
+    rw [norm_sub_rev (cellCenter p)] at this
+    linarith
+  have hctr_gt : r - R₀ - 1 / 2 < ‖cellCenter p‖ := by
+    have := norm_sub_norm_le (w - z) (cellCenter p)
+    linarith
+  have hM : 2 * (r + R₀ + 1) ≤ M := Int.le_ceil _
+  have hp1 : p.1 ∈ Finset.Icc (-M) M := by
+    have hre := (Complex.abs_re_le_norm (cellCenter p)).trans hctr_lt.le
+    rw [Finset.mem_Icc]
+    have hle : |((p.1 : ℝ) / 2 + 1 / 4)| ≤ r + R₀ + 1 / 2 := by simpa [cellCenter] using hre
+    rw [abs_le] at hle
+    constructor
+    · exact_mod_cast (by linarith : (-M : ℝ) ≤ p.1)
+    · exact_mod_cast (by linarith : (p.1 : ℝ) ≤ M)
+  have hp2 : p.2 ∈ Finset.Icc (-M) M := by
+    have him := (Complex.abs_im_le_norm (cellCenter p)).trans hctr_lt.le
+    rw [Finset.mem_Icc]
+    have hle : |((p.2 : ℝ) / 2 + 1 / 4)| ≤ r + R₀ + 1 / 2 := by simpa [cellCenter] using him
+    rw [abs_le] at hle
+    constructor
+    · exact_mod_cast (by linarith : (-M : ℝ) ≤ p.2)
+    · exact_mod_cast (by linarith : (p.2 : ℝ) ≤ M)
+  exact mem_iUnion.2 ⟨p, mem_iUnion.2 ⟨Finset.mem_filter.2
+    ⟨Finset.mem_product.2 ⟨hp1, hp2⟩, hctr_gt, hctr_lt⟩, hwp⟩⟩
+
+/-- Distinct half-cells are disjoint. -/
+private lemma pairwiseDisjoint_halfCell (S : Set (ℤ × ℤ)) : S.PairwiseDisjoint halfCell := by
+  intro p₁ _ p₂ _ hpne
+  dsimp [Function.onFun]
+  rw [Set.disjoint_left]
+  intro u hu1 hu2
+  have hcases : p₁.1 < p₂.1 ∨ p₂.1 < p₁.1 ∨ p₁.2 < p₂.2 ∨ p₂.2 < p₁.2 := by
+    by_contra hnot
+    push Not at hnot
+    exact hpne (Prod.ext (le_antisymm hnot.2.1 hnot.1) (le_antisymm hnot.2.2.2 hnot.2.2.1))
+  rcases hcases with h | h | h | h
+  · have : (p₁.1 : ℝ) + 1 ≤ p₂.1 := by exact_mod_cast Int.add_one_le_of_lt h
+    linarith [hu1.2.1, hu2.1]
+  · have : (p₂.1 : ℝ) + 1 ≤ p₁.1 := by exact_mod_cast Int.add_one_le_of_lt h
+    linarith [hu2.2.1, hu1.1]
+  · have : (p₁.2 : ℝ) + 1 ≤ p₂.2 := by exact_mod_cast Int.add_one_le_of_lt h
+    linarith [hu1.2.2.2, hu2.2.2.1]
+  · have : (p₂.2 : ℝ) + 1 ≤ p₁.2 := by exact_mod_cast Int.add_one_le_of_lt h
+    linarith [hu2.2.2.2, hu1.2.2.1]
+
+/-- Area count: the number of half-cells in `annulusCells r R₀` is at most `16 π (R₀+1) r`. -/
+private lemma card_annulusCells_le {r R₀ : ℝ} (hR₀ : 0 < R₀) (hr : R₀ + 1 < r) :
+    ((annulusCells r R₀).card : ℝ≥0∞) ≤ ENNReal.ofReal (16 * Real.pi * (R₀ + 1) * r) := by
+  have hr0 : 0 < r := by linarith
+  set S := annulusCells r R₀
   have hcell_sub : ∀ p ∈ S, halfCell p ⊆ ball 0 (r + R₀ + 1) \ ball 0 (r - R₀ - 1) := by
     intro p hp u hu
     obtain ⟨_, hgt, hlt⟩ := Finset.mem_filter.1 hp
-    have hdc := hcell_ball p u hu
+    have hdc := norm_sub_cellCenter_lt p hu
     refine ⟨?_, ?_⟩
     · rw [mem_ball_zero_iff]
-      calc ‖u‖ ≤ ‖u - ctr p‖ + ‖ctr p‖ := norm_le_norm_sub_add u (ctr p)
+      calc ‖u‖ ≤ ‖u - cellCenter p‖ + ‖cellCenter p‖ := norm_le_norm_sub_add u (cellCenter p)
         _ < r + R₀ + 1 := by linarith
     · rw [mem_ball_zero_iff, not_lt]
-      have := norm_sub_norm_le (ctr p) u
+      have := norm_sub_norm_le (cellCenter p) u
       rw [norm_sub_rev] at this
       linarith
   have hvol_S : (S.card : ℝ≥0∞) * ENNReal.ofReal (1 / 4) ≤
@@ -497,7 +527,8 @@ theorem genWeight_annulus_upper {μ : Measure ℂ} {A₀ R₀ : ℝ} (hA₀ : 0 
         = ∑ _ ∈ S, ENNReal.ofReal (1 / 4) := by rw [Finset.sum_const, nsmul_eq_mul]
       _ = ∑ p ∈ S, volume (halfCell p) := Finset.sum_congr rfl fun p _ ↦ (volume_halfCell p).symm
       _ = volume (⋃ p ∈ S, halfCell p) :=
-          (measure_biUnion_finset hcell_disj (fun p _ ↦ measurableSet_halfCell p)).symm
+          (measure_biUnion_finset (pairwiseDisjoint_halfCell _)
+            (fun p _ ↦ measurableSet_halfCell p)).symm
       _ ≤ volume (ball 0 (r + R₀ + 1) \ ball 0 (r - R₀ - 1)) :=
           measure_mono (iUnion₂_subset hcell_sub)
       _ = ENNReal.ofReal (4 * Real.pi * (R₀ + 1) * r) := by
@@ -507,25 +538,37 @@ theorem genWeight_annulus_upper {μ : Measure ℂ} {A₀ R₀ : ℝ} (hA₀ : 0 
             BOC.volume_ball_complex 0 (by linarith), BOC.volume_ball_complex 0 (by linarith),
             ← ENNReal.ofReal_sub _ (mul_nonneg Real.pi_pos.le (sq_nonneg _))]
           congr 1; ring
-  have hcard_le : (S.card : ℝ≥0∞) ≤ ENNReal.ofReal (16 * Real.pi * (R₀ + 1) * r) := by
-    have h4 : ENNReal.ofReal (1 / 4) ≠ 0 := (ENNReal.ofReal_pos.2 (by norm_num)).ne'
-    have h4t : ENNReal.ofReal (1 / 4) ≠ ⊤ := ENNReal.ofReal_ne_top
-    have h1 : (S.card : ℝ≥0∞) * ENNReal.ofReal (1 / 4) ≤
-        ENNReal.ofReal (16 * Real.pi * (R₀ + 1) * r) * ENNReal.ofReal (1 / 4) := by
-      refine hvol_S.trans_eq ?_
-      rw [← ENNReal.ofReal_mul (by positivity)]
-      congr 1; ring
-    exact (ENNReal.mul_le_mul_iff_left h4 h4t).1 h1
+  have h4 : ENNReal.ofReal (1 / 4) ≠ 0 := (ENNReal.ofReal_pos.2 (by norm_num)).ne'
+  have h4t : ENNReal.ofReal (1 / 4) ≠ ⊤ := ENNReal.ofReal_ne_top
+  have h1 : (S.card : ℝ≥0∞) * ENNReal.ofReal (1 / 4) ≤
+      ENNReal.ofReal (16 * Real.pi * (R₀ + 1) * r) * ENNReal.ofReal (1 / 4) := by
+    refine hvol_S.trans_eq ?_
+    rw [← ENNReal.ofReal_mul (by positivity)]
+    congr 1; ring
+  exact (ENNReal.mul_le_mul_iff_left h4 h4t).1 h1
+
+theorem genWeight_annulus_upper {μ : Measure ℂ} {A₀ R₀ : ℝ} (hA₀ : 0 ≤ A₀) (hR₀ : 0 < R₀)
+    (hhalf : ∀ z : ℂ, μ (ball z (1 / 2)) ≤ ENNReal.ofReal A₀) :
+    ∃ C₂ : ℝ, 0 < C₂ ∧ ∀ᶠ r in atTop, ∀ z : ℂ,
+      μ (ball z (r + R₀) \ ball z (r - R₀)) ≤ ENNReal.ofReal (C₂ * r) := by
+  refine ⟨16 * Real.pi * (R₀ + 1) * (A₀ + 1), by positivity, ?_⟩
+  filter_upwards [eventually_gt_atTop (R₀ + 1)] with r hr z
+  have hr0 : 0 < r := by linarith
+  have hcard_le := card_annulusCells_le hR₀ hr
   calc μ (ball z (r + R₀) \ ball z (r - R₀))
-      ≤ μ (⋃ p ∈ S, {w : ℂ | w - z ∈ halfCell p}) := measure_mono hcover
-    _ ≤ ∑ p ∈ S, μ {w : ℂ | w - z ∈ halfCell p} := measure_biUnion_finset_le _ _
-    _ ≤ ∑ _ ∈ S, ENNReal.ofReal A₀ := by
+      ≤ μ (⋃ p ∈ annulusCells r R₀, {w : ℂ | w - z ∈ halfCell p}) :=
+        measure_mono (annulus_subset_cells z r R₀)
+    _ ≤ ∑ p ∈ annulusCells r R₀, μ {w : ℂ | w - z ∈ halfCell p} :=
+        measure_biUnion_finset_le _ _
+    _ ≤ ∑ _ ∈ annulusCells r R₀, ENNReal.ofReal A₀ := by
         refine Finset.sum_le_sum fun p _ ↦ ?_
-        have hsub : {w : ℂ | w - z ∈ halfCell p} ⊆ ball (z + ctr p) (1 / 2) := fun w hw ↦ by
-          rw [mem_ball, dist_eq_norm, show w - (z + ctr p) = (w - z) - ctr p by ring]
-          exact hcell_ball p (w - z) hw
-        exact (measure_mono hsub).trans (hhalf (z + ctr p))
-    _ = (S.card : ℝ≥0∞) * ENNReal.ofReal A₀ := by rw [Finset.sum_const, nsmul_eq_mul]
+        have hsub : {w : ℂ | w - z ∈ halfCell p} ⊆ ball (z + cellCenter p) (1 / 2) :=
+          fun w hw ↦ by
+            rw [mem_ball, dist_eq_norm, show w - (z + cellCenter p) = (w - z) - cellCenter p by ring]
+            exact norm_sub_cellCenter_lt p hw
+        exact (measure_mono hsub).trans (hhalf (z + cellCenter p))
+    _ = ((annulusCells r R₀).card : ℝ≥0∞) * ENNReal.ofReal A₀ := by
+        rw [Finset.sum_const, nsmul_eq_mul]
     _ ≤ ENNReal.ofReal (16 * Real.pi * (R₀ + 1) * r) * ENNReal.ofReal (A₀ + 1) :=
         mul_le_mul' hcard_le (ENNReal.ofReal_le_ofReal (by linarith))
     _ = ENNReal.ofReal (16 * Real.pi * (R₀ + 1) * (A₀ + 1) * r) := by

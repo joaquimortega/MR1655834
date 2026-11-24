@@ -380,6 +380,119 @@ private lemma seqNorm_mono {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) {�
       (tsum_mono_subtype (fun γ ↦ ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ)) ^ p.toReal) hsub)
       (by positivity)
 
+/-- For `1 ≤ p < ∞` and `q = p.toReal`, `seqNorm φ p Γ f ^ q` is the `ℝ≥0∞`-valued sum of the
+`q`-th powers of the weighted values of `f` on `Γ`. -/
+private lemma seqNorm_rpow_eq_tsum {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞) (Γ : Set ℂ)
+    (f : ℂ → ℂ) :
+    seqNorm φ p Γ f ^ p.toReal =
+      ∑' γ : Γ, ENNReal.ofReal (‖f γ‖ ^ p.toReal * Real.exp (-p.toReal * φ γ)) := by
+  have hq_pos : 0 < p.toReal := ENNReal.toReal_pos (lt_of_lt_of_le zero_lt_one hp).ne' hp'
+  rw [seqNorm, ite_eq_right hp', ← ENNReal.rpow_mul, one_div_mul_cancel hq_pos.ne',
+    ENNReal.rpow_one]
+  refine tsum_congr fun γ ↦ ?_
+  rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) hq_pos.le,
+    Real.mul_rpow (norm_nonneg _) (Real.exp_pos _).le, ← Real.exp_mul,
+    neg_mul, mul_comm (φ γ) p.toReal, ← neg_mul]
+
+/-- If every point of a `2δ`-separated set `S` is `δ`-close to a point `qk γ` of `Γ'`, and the
+oscillation sum of `f` between `γ` and `qk γ` is small, then the `q`-th power sum of `f` over `S`
+is bounded by that over `Γ'` plus the oscillation error. -/
+private lemma tsum_rpow_le_of_near {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)
+    {S Γ' : Set ℂ} {η₀ δ E : ℝ} (hδη : 2 * δ ≤ η₀)
+    (hsepS : ∀ a ∈ S, ∀ b ∈ S, a ≠ b → η₀ ≤ dist a b) (qk : S → Γ')
+    (hqk : ∀ γ : S, dist (γ : ℂ) (qk γ : ℂ) < δ) (f : ℂ → ℂ)
+    (hosc : ∑' γ : S, ENNReal.ofReal
+      |‖f (qk γ : ℂ)‖ ^ p.toReal * Real.exp (-p.toReal * φ (qk γ : ℂ)) -
+        ‖f γ‖ ^ p.toReal * Real.exp (-p.toReal * φ γ)| ≤ ENNReal.ofReal E *
+        fockNorm φ p f ^ p.toReal) :
+    ∑' γ : S, ENNReal.ofReal (‖f γ‖ ^ p.toReal * Real.exp (-p.toReal * φ γ)) ≤
+      seqNorm φ p Γ' f ^ p.toReal + ENNReal.ofReal E * fockNorm φ p f ^ p.toReal := by
+  set q := p.toReal
+  let g : ℂ → ℝ≥0∞ := fun z ↦ ENNReal.ofReal (‖f z‖ ^ q * Real.exp (-q * φ z))
+  have hqk_inj : Function.Injective qk := by
+    intro γ₁ γ₂ heq
+    by_contra hne
+    have hsep_k := hsepS γ₁.1 γ₁.2 γ₂.1 γ₂.2 (fun h ↦ hne (Subtype.ext h))
+    have hpt_eq : (qk γ₁ : ℂ) = qk γ₂ := congrArg Subtype.val heq
+    have htri : dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (γ₁ : ℂ) (qk γ₁ : ℂ) + dist (qk γ₂ : ℂ) (γ₂ : ℂ) := by
+      rw [← hpt_eq]
+      exact dist_triangle _ _ _
+    rw [dist_comm (qk γ₂ : ℂ)] at htri
+    linarith [hqk γ₁, hqk γ₂]
+  have hptwise : ∀ γ : S, g γ ≤ g (qk γ) + ENNReal.ofReal
+      |‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)) -
+        ‖f γ‖ ^ q * Real.exp (-q * φ γ)| := fun γ ↦ by
+    dsimp only [g]
+    rw [← ENNReal.ofReal_add (by positivity) (by positivity)]
+    refine ENNReal.ofReal_le_ofReal ?_
+    linarith [le_abs_self (‖f γ‖ ^ q * Real.exp (-q * φ γ) -
+      ‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ))),
+      abs_sub_comm (‖f γ‖ ^ q * Real.exp (-q * φ γ))
+        (‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)))]
+  calc ∑' γ : S, g γ
+      ≤ ∑' γ : S, (g (qk γ) + ENNReal.ofReal
+          |‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)) -
+            ‖f γ‖ ^ q * Real.exp (-q * φ γ)|) := tsum_le_tsum hptwise
+    _ = (∑' γ : S, g (qk γ)) + ∑' γ : S, ENNReal.ofReal
+          |‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)) -
+            ‖f γ‖ ^ q * Real.exp (-q * φ γ)| := tsum_add
+    _ ≤ seqNorm φ p Γ' f ^ q + ENNReal.ofReal E * fockNorm φ p f ^ q := by
+        refine add_le_add ?_ hosc
+        rw [seqNorm_rpow_eq_tsum hp hp']
+        exact tsum_comp_le_tsum_of_injective hqk_inj (fun γ' : Γ' ↦ g γ')
+
+/-- Absorption step: if `F^q ≤ (C^q N) S^q + (1/2) F^q` with `F, S < ∞`, then
+`F ≤ (2N)^{1/q} C · S`. -/
+private lemma le_mul_of_rpow_le_absorb {F S : ℝ≥0∞} {q : ℝ} (hq : 0 < q) {C C' : ℝ≥0} {N : ℕ}
+    (hF : F ≠ ∞) (hS : S ≠ ∞)
+    (h : F ^ q ≤ ENNReal.ofReal ((C : ℝ) ^ q * N) * S ^ q + ENNReal.ofReal (1 / 2) * F ^ q)
+    (hC' : (2 * (N : ℝ)) ^ (1 / q) * (C : ℝ) ≤ (C' : ℝ)) : F ≤ (C' : ℝ≥0∞) * S := by
+  have hF_q_ne : F ^ q ≠ ∞ := (ENNReal.rpow_lt_top_of_nonneg hq.le hF).ne
+  have hS_q_ne : S ^ q ≠ ∞ := (ENNReal.rpow_lt_top_of_nonneg hq.le hS).ne
+  have hR := ENNReal.toReal_mono
+    (ENNReal.add_ne_top.mpr ⟨ENNReal.mul_ne_top ENNReal.ofReal_ne_top hS_q_ne,
+      ENNReal.mul_ne_top ENNReal.ofReal_ne_top hF_q_ne⟩) h
+  rw [ENNReal.toReal_add (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hS_q_ne)
+      (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hF_q_ne),
+    ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity),
+    ENNReal.toReal_ofReal (by positivity), ← ENNReal.toReal_rpow, ← ENNReal.toReal_rpow] at hR
+  have hR' : F.toReal ^ q ≤ (2 * (N : ℝ) * (C : ℝ) ^ q) * S.toReal ^ q := by linarith
+  have hR_root := Real.rpow_le_rpow (by positivity) hR' (by positivity : 0 ≤ 1 / q)
+  rw [← Real.rpow_mul ENNReal.toReal_nonneg, mul_one_div_cancel hq.ne', Real.rpow_one,
+    Real.mul_rpow (by positivity) (by positivity),
+    ← Real.rpow_mul ENNReal.toReal_nonneg, mul_one_div_cancel hq.ne', Real.rpow_one,
+    Real.mul_rpow (by positivity) (by positivity),
+    ← Real.rpow_mul (NNReal.coe_nonneg C), mul_one_div_cancel hq.ne', Real.rpow_one] at hR_root
+  have hF_leR : F.toReal ≤ (C' : ℝ) * S.toReal :=
+    hR_root.trans (mul_le_mul_of_nonneg_right hC' ENNReal.toReal_nonneg)
+  calc F = ENNReal.ofReal F.toReal := (ENNReal.ofReal_toReal hF).symm
+    _ ≤ ENNReal.ofReal ((C' : ℝ) * S.toReal) := ENNReal.ofReal_le_ofReal hF_leR
+    _ = (C' : ℝ≥0∞) * S := by
+        rw [ENNReal.ofReal_mul (NNReal.coe_nonneg C'), ENNReal.ofReal_coe_nnreal,
+          ENNReal.ofReal_toReal hS]
+
+/-- Combining the sampling inequality for `Γ` with the bound `‖f‖^q ≤ C^q ‖f|Γ‖^q` and the
+decomposition estimate for `‖f|Γ‖^q` gives the inequality fed into the absorption step. -/
+private lemma rpow_fockNorm_le_of_decomp {F S₀ S : ℝ≥0∞} {q : ℝ} (hq : 0 < q) {C : ℝ≥0} {N : ℕ}
+    {L δ : ℝ} (hδ_abs : (C : ℝ) ^ q * L * δ ≤ 1 / 2)
+    (hFC : F ≤ C * S₀)
+    (hsum : S₀ ^ q ≤ (N : ℝ≥0∞) * S ^ q + ENNReal.ofReal (L * δ) * F ^ q) :
+    F ^ q ≤ ENNReal.ofReal ((C : ℝ) ^ q * N) * S ^ q + ENNReal.ofReal (1 / 2) * F ^ q := by
+  have h1 : F ^ q ≤ ENNReal.ofReal ((C : ℝ) ^ q) * S₀ ^ q := by
+    calc F ^ q ≤ ((C : ℝ≥0∞) * S₀) ^ q := ENNReal.rpow_le_rpow hFC hq.le
+      _ = (C : ℝ≥0∞) ^ q * S₀ ^ q := ENNReal.mul_rpow_of_nonneg _ _ hq.le
+      _ = ENNReal.ofReal ((C : ℝ) ^ q) * S₀ ^ q := by
+          rw [← ENNReal.ofReal_coe_nnreal,
+            ENNReal.ofReal_rpow_of_nonneg (NNReal.coe_nonneg C) hq.le]
+  refine h1.trans ((mul_le_mul_of_nonneg_left hsum zero_le).trans ?_)
+  rw [mul_add, ← mul_assoc, ← mul_assoc]
+  refine add_le_add ?_ ?_
+  · rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity)]
+  · rw [← ENNReal.ofReal_mul (by positivity)]
+    gcongr
+    linarith [hδ_abs]
+
+
 private lemma prop2_finite_of_decomp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)
     {Γ : Set ℂ} {C : ℝ≥0} (hC_pos : 0 < C)
@@ -434,72 +547,24 @@ private lemma prop2_finite_of_decomp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
     · rw [htop, ENNReal.mul_top (ENNReal.coe_ne_zero.mpr hC'_pos.ne')]
       exact le_top
     have hF_fin : fockNorm φ p f < ∞ := hf.2
-    let g : ℂ → ℝ≥0∞ := fun z ↦ ENNReal.ofReal (‖f z‖ * Real.exp (-φ z)) ^ q
-    have hg_eq : ∀ z : ℂ, g z = ENNReal.ofReal (‖f z‖ ^ q * Real.exp (-q * φ z)) := fun z ↦ by
-      dsimp [g]
-      rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) hq_pos.le,
-        Real.mul_rpow (norm_nonneg _) (Real.exp_pos _).le, ← Real.exp_mul,
-        neg_mul, mul_comm (φ z) q, ← neg_mul]
+    have hk_bound : ∀ k : Fin N, ∑' γ : Γs k, ENNReal.ofReal
+        (‖f γ‖ ^ q * Real.exp (-q * φ γ)) ≤
+        (seqNorm φ p Γ' f) ^ q + ENNReal.ofReal (Ls k * δ) * fockNorm φ p f ^ q := fun k ↦ by
+      have hk_sub : Γs k ⊆ Γ := hΓ_eq ▸ Set.subset_iUnion Γs k
+      let qk : Γs k → Γ' := fun γ ↦ ⟨qpt γ.1 (hk_sub γ.2), hqpt_mem γ.1 (hk_sub γ.2)⟩
+      refine tsum_rpow_le_of_near hp hp' (by linarith) (hsep_η₀ k) qk
+        (fun γ ↦ hqpt_dist γ.1 (hk_sub γ.2)) f ?_
+      exact hLs_bound k δ hδ_pos.le hδ_half (fun γ ↦ (qk γ : ℂ))
+        (fun γ ↦ by rw [dist_comm]; exact (hqpt_dist γ.1 (hk_sub γ.2)).le) f hf
     have hsum_Γ : (seqNorm φ p Γ f) ^ q ≤
         (N : ℝ≥0∞) * (seqNorm φ p Γ' f) ^ q +
           ENNReal.ofReal (L * δ) * fockNorm φ p f ^ q := by
-      have hseq_Γ : (seqNorm φ p Γ f) ^ q = ∑' γ : Γ, g γ := by
-        rw [seqNorm, ite_eq_right hp', ← ENNReal.rpow_mul, one_div_mul_cancel hq_pos.ne',
-          ENNReal.rpow_one]
-      have hseq_Γ' : (seqNorm φ p Γ' f) ^ q = ∑' γ : Γ', g γ := by
-        rw [seqNorm, ite_eq_right hp', ← ENNReal.rpow_mul, one_div_mul_cancel hq_pos.ne',
-          ENNReal.rpow_one]
-      have h_union : ∑' γ : Γ, g γ ≤ ∑ k : Fin N, ∑' γ : Γs k, g γ := by
-        rw [hΓ_eq]
-        exact tsum_iUnion_le g Γs
-      have hk_bound : ∀ k : Fin N, ∑' γ : Γs k, g γ ≤
-          (seqNorm φ p Γ' f) ^ q + ENNReal.ofReal (Ls k * δ) * fockNorm φ p f ^ q := by
-        intro k
-        have hk_sub : Γs k ⊆ Γ := hΓ_eq ▸ Set.subset_iUnion Γs k
-        let qk : Γs k → Γ' := fun γ ↦ ⟨qpt γ.1 (hk_sub γ.2), hqpt_mem γ.1 (hk_sub γ.2)⟩
-        have hqk_inj : Function.Injective qk := by
-          intro γ₁ γ₂ heq
-          by_contra hne
-          have hne' : (γ₁ : ℂ) ≠ (γ₂ : ℂ) := fun h ↦ hne (Subtype.ext h)
-          have hsep_k := hsep_η₀ k γ₁.1 γ₁.2 γ₂.1 γ₂.2 hne'
-          have hpt_eq : qpt γ₁.1 (hk_sub γ₁.2) = qpt γ₂.1 (hk_sub γ₂.2) :=
-            congrArg Subtype.val heq
-          have hd1 := hqpt_dist γ₁.1 (hk_sub γ₁.2)
-          have hd2 := hqpt_dist γ₂.1 (hk_sub γ₂.2)
-          have htri : dist (γ₁ : ℂ) (γ₂ : ℂ) ≤
-              dist (γ₁ : ℂ) (qpt γ₁.1 (hk_sub γ₁.2)) +
-              dist (qpt γ₂.1 (hk_sub γ₂.2)) (γ₂ : ℂ) := by
-            rw [← hpt_eq]
-            exact dist_triangle _ _ _
-          rw [dist_comm (qpt γ₂.1 _)] at htri
-          linarith
-        have hptwise : ∀ γ : Γs k, g γ ≤ g (qk γ) + ENNReal.ofReal
-            |‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)) -
-              ‖f γ‖ ^ q * Real.exp (-q * φ γ)| := fun γ ↦ by
-          rw [hg_eq, hg_eq, ← ENNReal.ofReal_add (by positivity) (by positivity)]
-          refine ENNReal.ofReal_le_ofReal ?_
-          linarith [le_abs_self (‖f γ‖ ^ q * Real.exp (-q * φ γ) -
-            ‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ))),
-            abs_sub_comm (‖f γ‖ ^ q * Real.exp (-q * φ γ))
-              (‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)))]
-        calc ∑' γ : Γs k, g γ
-            ≤ ∑' γ : Γs k, (g (qk γ) + ENNReal.ofReal
-                |‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)) -
-                  ‖f γ‖ ^ q * Real.exp (-q * φ γ)|) :=
-              tsum_le_tsum hptwise
-          _ = (∑' γ : Γs k, g (qk γ)) + ∑' γ : Γs k, ENNReal.ofReal
-                |‖f (qk γ : ℂ)‖ ^ q * Real.exp (-q * φ (qk γ : ℂ)) -
-                  ‖f γ‖ ^ q * Real.exp (-q * φ γ)| :=
-              tsum_add
-          _ ≤ (seqNorm φ p Γ' f) ^ q + ENNReal.ofReal (Ls k * δ) * fockNorm φ p f ^ q := by
-              refine add_le_add ?_ ?_
-              · rw [hseq_Γ']
-                exact tsum_comp_le_tsum_of_injective hqk_inj (fun γ' : Γ' ↦ g γ')
-              · exact hLs_bound k δ hδ_pos.le hδ_half (fun γ ↦ (qk γ : ℂ))
-                  (fun γ ↦ by rw [dist_comm]; exact (hqpt_dist γ.1 (hk_sub γ.2)).le) f hf
+      let g : ℂ → ℝ≥0∞ := fun z ↦ ENNReal.ofReal (‖f z‖ ^ q * Real.exp (-q * φ z))
       calc (seqNorm φ p Γ f) ^ q
-          = ∑' γ : Γ, g γ := hseq_Γ
-        _ ≤ ∑ k : Fin N, ∑' γ : Γs k, g γ := h_union
+          = ∑' γ : Γ, g γ := seqNorm_rpow_eq_tsum hp hp' Γ f
+        _ ≤ ∑ k : Fin N, ∑' γ : Γs k, g γ := by
+            rw [hΓ_eq]
+            exact tsum_iUnion_le g Γs
         _ ≤ ∑ k : Fin N, ((seqNorm φ p Γ' f) ^ q +
               ENNReal.ofReal (Ls k * δ) * fockNorm φ p f ^ q) :=
             Finset.sum_le_sum fun k _ ↦ hk_bound k
@@ -511,52 +576,9 @@ private lemma prop2_finite_of_decomp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
             congr 2
             rw [← ENNReal.ofReal_sum_of_nonneg (fun k _ ↦ mul_nonneg (hLs_pos k).le hδ_pos.le),
               ← Finset.sum_mul]
-    have hF_pow : fockNorm φ p f ^ q ≤
-        ENNReal.ofReal ((C : ℝ) ^ q * N) * (seqNorm φ p Γ' f) ^ q +
-          ENNReal.ofReal (1 / 2) * fockNorm φ p f ^ q := by
-      have h1 : fockNorm φ p f ^ q ≤ ENNReal.ofReal ((C : ℝ) ^ q) * (seqNorm φ p Γ f) ^ q := by
-        calc fockNorm φ p f ^ q
-            ≤ ((C : ℝ≥0∞) * seqNorm φ p Γ f) ^ q := ENNReal.rpow_le_rpow (hC f hf).2 hq_pos.le
-          _ = (C : ℝ≥0∞) ^ q * (seqNorm φ p Γ f) ^ q := ENNReal.mul_rpow_of_nonneg _ _ hq_pos.le
-          _ = ENNReal.ofReal ((C : ℝ) ^ q) * (seqNorm φ p Γ f) ^ q := by
-              rw [← ENNReal.ofReal_coe_nnreal,
-                ENNReal.ofReal_rpow_of_nonneg (NNReal.coe_nonneg C) hq_pos.le]
-      refine h1.trans ((mul_le_mul_of_nonneg_left hsum_Γ zero_le).trans ?_)
-      rw [mul_add, ← mul_assoc, ← mul_assoc]
-      refine add_le_add ?_ ?_
-      · rw [← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity)]
-      · rw [← ENNReal.ofReal_mul (by positivity)]
-        gcongr
-        linarith [hδ_abs]
-    have hF_q_ne : fockNorm φ p f ^ q ≠ ∞ := (ENNReal.rpow_lt_top_of_nonneg hq_pos.le hF_fin.ne).ne
-    have hS_q_ne : (seqNorm φ p Γ' f) ^ q ≠ ∞ := (ENNReal.rpow_lt_top_of_nonneg hq_pos.le hfin).ne
-    have hR := ENNReal.toReal_mono
-      (ENNReal.add_ne_top.mpr ⟨ENNReal.mul_ne_top ENNReal.ofReal_ne_top hS_q_ne,
-        ENNReal.mul_ne_top ENNReal.ofReal_ne_top hF_q_ne⟩)
-      hF_pow
-    rw [ENNReal.toReal_add (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hS_q_ne)
-        (ENNReal.mul_ne_top ENNReal.ofReal_ne_top hF_q_ne),
-      ENNReal.toReal_mul, ENNReal.toReal_mul, ENNReal.toReal_ofReal (by positivity),
-      ENNReal.toReal_ofReal (by positivity), ← ENNReal.toReal_rpow, ← ENNReal.toReal_rpow] at hR
-    have hR' : (fockNorm φ p f).toReal ^ q ≤
-        (2 * (N : ℝ) * (C : ℝ) ^ q) * (seqNorm φ p Γ' f).toReal ^ q := by linarith
-    have hR_root := Real.rpow_le_rpow (by positivity) hR' (by positivity : 0 ≤ 1 / q)
-    rw [← Real.rpow_mul ENNReal.toReal_nonneg, mul_one_div_cancel hq_pos.ne', Real.rpow_one,
-      Real.mul_rpow (by positivity) (by positivity),
-      ← Real.rpow_mul ENNReal.toReal_nonneg, mul_one_div_cancel hq_pos.ne', Real.rpow_one,
-      Real.mul_rpow (by positivity) (by positivity),
-      ← Real.rpow_mul (NNReal.coe_nonneg C),
-      mul_one_div_cancel hq_pos.ne', Real.rpow_one] at hR_root
-    have hC'_le : (2 * (N : ℝ)) ^ (1 / q) * (C : ℝ) ≤ (C' : ℝ) :=
-      NNReal.coe_le_coe.mpr (le_max_right _ _)
-    have hF_leR : (fockNorm φ p f).toReal ≤ (C' : ℝ) * (seqNorm φ p Γ' f).toReal :=
-      hR_root.trans (mul_le_mul_of_nonneg_right hC'_le ENNReal.toReal_nonneg)
-    calc fockNorm φ p f
-        = ENNReal.ofReal (fockNorm φ p f).toReal := (ENNReal.ofReal_toReal hF_fin.ne).symm
-      _ ≤ ENNReal.ofReal ((C' : ℝ) * (seqNorm φ p Γ' f).toReal) := ENNReal.ofReal_le_ofReal hF_leR
-      _ = (C' : ℝ≥0∞) * seqNorm φ p Γ' f := by
-          rw [ENNReal.ofReal_mul (NNReal.coe_nonneg C'), ENNReal.ofReal_coe_nnreal,
-            ENNReal.ofReal_toReal hfin]
+    exact le_mul_of_rpow_le_absorb hq_pos hF_fin.ne hfin
+      (rpow_fockNorm_le_of_decomp hq_pos hδ_abs (hC f hf).2 hsum_Γ)
+      (NNReal.coe_le_coe.mpr (le_max_right _ _))
 
 private lemma prop2_finite {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞)

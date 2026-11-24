@@ -1,4 +1,4 @@
-import BeurlingDensity.Sufficiency.GaussAux
+import BeurlingDensity.InterpStability.GaussianAux
 import BeurlingDensity.Regularization
 
 /-!

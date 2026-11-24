@@ -2,11 +2,10 @@ import BeurlingDensity.Defs
 import BeurlingDensity.LocalEstimates
 
 /-!
-# M12 auxiliary: Gaussian integrals, Gaussian sums over separated sets, weighted Hölder
+# Interpolation stability: Gaussian integrals and Gaussian sums over separated sets
 
-Public copies of the helper estimates used for `lemma5` (they are `private` in
-`InterpStability.lean`): the Gaussian integral over `ℂ`, the bound for
-`∑_{γ ∈ Γ} exp(-α |z - γ|²)` over an `η`-separated set `Γ`, and a weighted Hölder inequality.
+The Gaussian integral over `ℂ` and the bound for `∑_{γ ∈ Γ} exp(-α |z - γ|²)` over an
+`η`-separated set `Γ`, used for Lemma 5 (`InterpStability.lean`) and in `Sufficiency`.
 -/
 
 open MeasureTheory Metric Set Complex Filter Topology
@@ -15,41 +14,6 @@ open scoped ENNReal NNReal ComplexConjugate
 noncomputable section
 
 namespace BD
-
-/-- Weighted Hölder inequality `(∫ A B)^q ≤ (∫ A)^(q-1) ∫ A B^q` for `q ≥ 1`. -/
-lemma lintegral_mul_rpow_le_of_one_le {α : Type*} [MeasurableSpace α] {ν : Measure α}
-    {A B : α → ℝ≥0∞} (hA : AEMeasurable A ν) (hB : AEMeasurable B ν) {q : ℝ} (hq : 1 ≤ q) :
-    (∫⁻ x, A x * B x ∂ν) ^ q ≤ (∫⁻ x, A x ∂ν) ^ (q - 1) * ∫⁻ x, A x * B x ^ q ∂ν := by
-  have hq0 : 0 < q := by linarith
-  rcases eq_or_lt_of_le hq with rfl | hq1
-  · simp
-  · have hconj : Real.HolderConjugate q.conjExponent q :=
-      (Real.HolderConjugate.conjExponent hq1).symm
-    set q' := q.conjExponent
-    have hq'0 : 0 < q' := hconj.pos
-    have hfac : ∀ x, A x * B x = A x ^ (1 / q') * (A x ^ (1 / q) * B x) := fun x ↦ by
-      rw [← mul_assoc, ← ENNReal.rpow_add_of_nonneg _ _ (by positivity) (by positivity)]
-      simp_rw [one_div]; rw [hconj.inv_add_inv_eq_one, ENNReal.rpow_one]
-    have hhold := ENNReal.lintegral_mul_le_Lp_mul_Lq ν hconj
-      (f := fun x ↦ A x ^ (1 / q')) (g := fun x ↦ A x ^ (1 / q) * B x)
-      (hA.pow_const _) ((hA.pow_const _).mul hB)
-    have hL1 : (∫⁻ x, (A x ^ (1 / q')) ^ q' ∂ν) ^ (1 / q') = (∫⁻ x, A x ∂ν) ^ (1 / q') := by
-      congr 1; exact lintegral_congr fun x ↦ by
-        rw [← ENNReal.rpow_mul, one_div_mul_cancel hconj.ne_zero, ENNReal.rpow_one]
-    have hL2 : (∫⁻ x, (A x ^ (1 / q) * B x) ^ q ∂ν) ^ (1 / q) =
-        (∫⁻ x, A x * B x ^ q ∂ν) ^ (1 / q) := by
-      congr 1; exact lintegral_congr fun x ↦ by
-        rw [ENNReal.mul_rpow_of_nonneg _ _ hq0.le, ← ENNReal.rpow_mul,
-          one_div_mul_cancel hq0.ne', ENNReal.rpow_one]
-    simp_rw [hfac]; rw [hL1, hL2] at hhold
-    have hr := ENNReal.rpow_le_rpow hhold hq0.le
-    rw [ENNReal.mul_rpow_of_nonneg _ _ hq0.le, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
-      one_div_mul_cancel hq0.ne', ENNReal.rpow_one] at hr
-    have hq'_mul : 1 / q' * q = q - 1 := by
-      have hinv := hconj.inv_add_inv_eq_one
-      have h1 : 1 / q' = 1 - 1 / q := by simp only [one_div]; linarith
-      rw [h1, sub_mul, one_mul, one_div_mul_cancel hq0.ne']
-    rwa [hq'_mul] at hr
 
 /-- The Gaussian integral `∫_ℂ exp(-a|z-γ|²) = π/a`. -/
 lemma lintegral_exp_neg_mul_normSq (a : ℝ) (ha : 0 < a) (γ : ℂ) :
@@ -118,8 +82,6 @@ lemma lintegral_exp_neg_mul_normSq (a : ℝ) (ha : 0 < a) (γ : ℂ) :
     exact tendsto_nhds_unique (tendsto_atTop_iSup hmono) hlim
   rw [hsup_eq, ← ENNReal.ofReal_mul Real.pi_pos.le]
   congr 1; ring
-
-/-! ### Gaussian sums over separated sets -/
 
 /-- Gaussian sum bound over an `η`-separated set. -/
 lemma gaussian_tsum_le {Γ : Set ℂ} {η : ℝ} (hη : 0 < η)
@@ -193,4 +155,5 @@ lemma gaussian_summable {Γ : Set ℂ} {η : ℝ} (hη : 0 < η)
   have hne : (∑' γ : Γ, ENNReal.ofReal (Real.exp (-α * ‖z - γ‖ ^ 2))) ≠ ∞ :=
     ((gaussian_tsum_le hη hsep hα hα1 z).trans_lt ENNReal.ofReal_lt_top).ne
   exact (ENNReal.summable_toReal hne).congr fun γ ↦ ENNReal.toReal_ofReal (Real.exp_pos _).le
+
 end BD

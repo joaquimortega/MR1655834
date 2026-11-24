@@ -1,4 +1,5 @@
-import BeurlingDensity.Sufficiency.GaussAux
+import BeurlingDensity.InterpStability.GaussianAux
+import BeurlingDensity.BergmanAndDbar.ProjectionAux
 
 /-!
 # M12 auxiliary: `ℓ^p → L^p` estimates from the pointwise inequality `(⋆)`
@@ -40,7 +41,7 @@ lemma gaussFactor_rpow (ε s : ℝ) (x : ℝ) :
 /-- Hölder step: `(∑ E B)^q ≤ (∑ E)^(q-1) ∑ E B^q` over a countable set of points. -/
 lemma tsum_mul_rpow_le {Γ : Set ℂ} [Countable Γ] (E B : Γ → ℝ≥0∞) {q : ℝ} (hq : 1 ≤ q) :
     (∑' i, E i * B i) ^ q ≤ (∑' i, E i) ^ (q - 1) * ∑' i, E i * B i ^ q := by
-  have h := lintegral_mul_rpow_le_of_one_le (ν := Measure.count)
+  have h := proj_lintegral_mul_rpow_le_of_one_le (ν := Measure.count)
     (measurable_of_countable E).aemeasurable (measurable_of_countable B).aemeasurable hq
   simpa only [lintegral_count] using h
 

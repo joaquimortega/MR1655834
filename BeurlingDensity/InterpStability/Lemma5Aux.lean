@@ -278,7 +278,7 @@ lemma enorm_rpow_le_of_gaussian_bound {Γ : Set ℂ} {η : ℝ} (hη : 0 < η)
   rw [ENNReal.mul_rpow_of_nonneg _ _ hr0.le] at h1
   have hhold : (∑' γ : Γ, B γ * Kε γ) ^ r ≤
       (∑' γ : Γ, Kε γ) ^ (r - 1) * ∑' γ : Γ, B γ ^ r * Kε γ := by
-    have h := proj_lintegral_mul_rpow_le_of_one_le (ν := Measure.count)
+    have h := lintegral_mul_rpow_le_of_one_le (ν := Measure.count)
       (measurable_of_countable Kε).aemeasurable (measurable_of_countable B).aemeasurable hr
     simp_rw [lintegral_count] at h
     refine (le_of_eq ?_).trans (h.trans (le_of_eq ?_))

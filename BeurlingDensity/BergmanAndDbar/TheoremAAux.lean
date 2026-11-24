@@ -147,7 +147,8 @@ private lemma locallyIntegrable_of_eLpNorm_mul_exp_lt_top {φ : ℂ → ℝ} (h�
   LocallyIntegrable.locallyIntegrableOn (fun x ↦ ⟨closedBall x 1, closedBall_mem_nhds x one_pos,
     integrableOn_compact_of_eLpNorm_mul_exp_lt_top hφ hp hg hgp (isCompact_closedBall x 1)⟩) univ
 
-private lemma lintegral_mul_rpow_le_of_one_le {α : Type*} [MeasurableSpace α] {ν : Measure α}
+/-- Weighted Hölder (Jensen) inequality: `(∫ A B)^q ≤ (∫ A)^(q-1) ∫ A B^q` for `q ≥ 1`. -/
+lemma lintegral_mul_rpow_le_of_one_le {α : Type*} [MeasurableSpace α] {ν : Measure α}
     {A B : α → ℝ≥0∞} (hA : AEMeasurable A ν) (hB : AEMeasurable B ν) {q : ℝ} (hq : 1 ≤ q) :
     (∫⁻ x, A x * B x ∂ν) ^ q ≤ (∫⁻ x, A x ∂ν) ^ (q - 1) * ∫⁻ x, A x * B x ^ q ∂ν := by
   have hq0 : 0 < q := by linarith

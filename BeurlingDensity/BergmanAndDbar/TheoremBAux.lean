@@ -55,37 +55,37 @@ theorem isBergmanKernel_unique {φ : ℂ → ℝ} {K₁ K₂ : ℂ → ℂ → �
     _ = conj (K₂ ζ z) := by rw [h2]
     _ = K₂ z ζ := (hK₂.2.1 z ζ).symm
 
-private lemma fockSubspace_norm_eq {φ : ℂ → ℝ} (hφc : Continuous φ)
-    {x : fockSubspace φ hφc} {f : ℂ → ℂ}
+private lemma fockSubspace_norm_eq {φ : ℂ → ℝ}
+    {x : fockSubspace φ} {f : ℂ → ℂ}
     (hae : (x.1 : ℂ → ℂ) =ᵐ[volume] fun z ↦ f z * (Real.exp (-φ z) : ℂ)) :
     fockNorm φ 2 f = ENNReal.ofReal ‖x‖ := by
   simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
   rw [← eLpNorm_congr_ae hae, show ‖x‖ = ‖x.1‖ from rfl, Lp.norm_def,
     ENNReal.ofReal_toReal (Lp.memLp _).eLpNorm_lt_top.ne]
 
-private def fockRep {φ : ℂ → ℝ} (hφc : Continuous φ) (x : fockSubspace φ hφc) : ℂ → ℂ :=
+private def fockRep {φ : ℂ → ℝ} (x : fockSubspace φ) : ℂ → ℂ :=
   Classical.choose x.2
 
-private lemma fockRep_spec {φ : ℂ → ℝ} (hφc : Continuous φ) (x : fockSubspace φ hφc) :
-    MemFock φ 2 (fockRep hφc x) ∧
-      ∀ᵐ z ∂volume, (x.1 : ℂ → ℂ) z = fockRep hφc x z * (Real.exp (-φ z) : ℂ) :=
+private lemma fockRep_spec {φ : ℂ → ℝ} (x : fockSubspace φ) :
+    MemFock φ 2 (fockRep x) ∧
+      ∀ᵐ z ∂volume, (x.1 : ℂ → ℂ) z = fockRep x z * (Real.exp (-φ z) : ℂ) :=
   Classical.choose_spec x.2
 
-private lemma fockRep_add {φ : ℂ → ℝ} (hφc : Continuous φ) (x y : fockSubspace φ hφc) :
-    fockRep hφc (x + y) = fun z ↦ fockRep hφc x z + fockRep hφc y z := by
-  have hxy := fockRep_spec hφc (x + y)
-  have hx := fockRep_spec hφc x
-  have hy := fockRep_spec hφc y
+private lemma fockRep_add {φ : ℂ → ℝ} (x y : fockSubspace φ) :
+    fockRep (x + y) = fun z ↦ fockRep x z + fockRep y z := by
+  have hxy := fockRep_spec (x + y)
+  have hx := fockRep_spec x
+  have hy := fockRep_spec y
   refine continuous_mul_exp_ae_eq φ hxy.1.1.continuous
     (hx.1.1.continuous.add hy.1.1.continuous) ?_
   filter_upwards [hxy.2, hx.2, hy.2, Lp.coeFn_add x.1 y.1] with z hz1 hzx hzy hadd
   have hcoe : (x + y).1 = x.1 + y.1 := rfl
   rw [hcoe] at hz1; rw [← hz1, hadd, Pi.add_apply, hzx, hzy]; ring
 
-private lemma fockRep_smul {φ : ℂ → ℝ} (hφc : Continuous φ) (c : ℂ) (x : fockSubspace φ hφc) :
-    fockRep hφc (c • x) = fun z ↦ c * fockRep hφc x z := by
-  have hcx := fockRep_spec hφc (c • x)
-  have hx := fockRep_spec hφc x
+private lemma fockRep_smul {φ : ℂ → ℝ} (c : ℂ) (x : fockSubspace φ) :
+    fockRep (c • x) = fun z ↦ c * fockRep x z := by
+  have hcx := fockRep_spec (c • x)
+  have hx := fockRep_spec x
   refine continuous_mul_exp_ae_eq φ hcx.1.1.continuous
     (continuous_const.mul hx.1.1.continuous) ?_
   filter_upwards [hcx.2, hx.2, Lp.coeFn_smul c x.1] with z hz1 hzx hsmul
@@ -156,20 +156,20 @@ private lemma memFock_eq_of_rep_eq {φ : ℂ → ℝ} (hφc : Continuous φ) {f 
   exact sub_eq_zero.mp (Measure.eqOn_open_of_ae_eq hae0 isOpen_univ
     hdiff_mem.1.continuous.continuousOn continuous_zero.continuousOn (mem_univ w))
 
-private lemma memFock_inner_eq {φ : ℂ → ℝ} (hφc : Continuous φ) (x y : fockSubspace φ hφc) :
-    inner ℂ x y = ∫ w, fockRep hφc y w * conj (fockRep hφc x w) * (Real.exp (-2 * φ w) : ℂ) := by
+private lemma memFock_inner_eq {φ : ℂ → ℝ} (x y : fockSubspace φ) :
+    inner ℂ x y = ∫ w, fockRep y w * conj (fockRep x w) * (Real.exp (-2 * φ w) : ℂ) := by
   change inner ℂ x.1 y.1 = _
   rw [L2.inner_def]
   refine integral_congr_ae ?_
-  filter_upwards [(fockRep_spec hφc x).2, (fockRep_spec hφc y).2] with w hwx hwy
+  filter_upwards [(fockRep_spec x).2, (fockRep_spec y).2] with w hwx hwy
   rw [hwx, hwy, RCLike.inner_apply', map_mul, Complex.conj_ofReal]
   have hexp : (Real.exp (-φ w) : ℂ) * (Real.exp (-φ w) : ℂ) = (Real.exp (-2 * φ w) : ℂ) := by
     rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 2; ring
-  calc conj (fockRep hφc x w) * (Real.exp (-φ w) : ℂ) *
-        (fockRep hφc y w * (Real.exp (-φ w) : ℂ))
-      = fockRep hφc y w * conj (fockRep hφc x w) *
+  calc conj (fockRep x w) * (Real.exp (-φ w) : ℂ) *
+        (fockRep y w * (Real.exp (-φ w) : ℂ))
+      = fockRep y w * conj (fockRep x w) *
           ((Real.exp (-φ w) : ℂ) * (Real.exp (-φ w) : ℂ)) := by ring
-    _ = fockRep hφc y w * conj (fockRep hφc x w) * (Real.exp (-2 * φ w) : ℂ) := by rw [hexp]
+    _ = fockRep y w * conj (fockRep x w) * (Real.exp (-2 * φ w) : ℂ) := by rw [hexp]
 
 /-- Existence of the Bergman kernel for any bounded-Laplacian weight. -/
 theorem exists_isBergmanKernel {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
@@ -177,26 +177,26 @@ theorem exists_isBergmanKernel {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     ∃ K : ℂ → ℂ → ℂ, IsBergmanKernel φ K := by
   have hφc := hφ.subharmonic.continuous
   obtain ⟨C₀, hC₀, hpt⟩ := lemma1_pointwise M (hφ.hm.trans_le hφ.hmM)
-  let S := fockSubspace φ hφc
+  let S := fockSubspace φ
   have : CompleteSpace S := (isClosed_fockSubspace hφ).completeSpace_coe
   let evLin : ℂ → S →ₗ[ℂ] ℂ := fun ζ ↦
-    { toFun := fun x ↦ fockRep hφc x ζ
+    { toFun := fun x ↦ fockRep x ζ
       map_add' := fun x y ↦ by rw [fockRep_add]
       map_smul' := fun c x ↦ by rw [fockRep_smul]; rfl }
   let ev : ℂ → StrongDual ℂ S := fun ζ ↦
     (evLin ζ).mkContinuous (C₀ * Real.exp (φ ζ)) fun x ↦ by
-      have hx := fockRep_spec hφc x
-      have h1 := hpt φ μ m hφ 2 one_le_two (fockRep hφc x) hx.1 ζ
-      rw [fockSubspace_norm_eq hφc hx.2, ← ENNReal.ofReal_mul hC₀.le,
+      have hx := fockRep_spec x
+      have h1 := hpt φ μ m hφ 2 one_le_two (fockRep x) hx.1 ζ
+      rw [fockSubspace_norm_eq hx.2, ← ENNReal.ofReal_mul hC₀.le,
         ENNReal.ofReal_le_ofReal_iff (by positivity)] at h1
-      calc ‖evLin ζ x‖ = (‖fockRep hφc x ζ‖ * Real.exp (-φ ζ)) * Real.exp (φ ζ) := by
+      calc ‖evLin ζ x‖ = (‖fockRep x ζ‖ * Real.exp (-φ ζ)) * Real.exp (φ ζ) := by
             simp only [evLin, LinearMap.coe_mk, AddHom.coe_mk]
             rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
         _ ≤ (C₀ * ‖x‖) * Real.exp (φ ζ) := by gcongr
         _ = C₀ * Real.exp (φ ζ) * ‖x‖ := by ring
   let k : ℂ → S := fun ζ ↦ (InnerProductSpace.toDual ℂ S).symm (ev ζ)
-  let K : ℂ → ℂ → ℂ := fun z ζ ↦ fockRep hφc (k ζ) z
-  have hev_eq : ∀ ζ (x : S), inner ℂ (k ζ) x = fockRep hφc x ζ := fun ζ x ↦ by
+  let K : ℂ → ℂ → ℂ := fun z ζ ↦ fockRep (k ζ) z
+  have hev_eq : ∀ ζ (x : S), inner ℂ (k ζ) x = fockRep x ζ := fun ζ x ↦ by
     simp [k, ev, evLin]
   have hsym : ∀ z ζ : ℂ, K z ζ = conj (K ζ z) := fun z ζ ↦ by
     rw [show K z ζ = inner ℂ (k z) (k ζ) from (hev_eq z (k ζ)).symm,
@@ -204,20 +204,20 @@ theorem exists_isBergmanKernel {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
       memFock_inner_eq, memFock_inner_eq, ← integral_conj]
     refine integral_congr_ae (.of_forall fun w ↦ ?_)
     simp only [map_mul, Complex.conj_ofReal, conj_conj]; ring
-  refine ⟨K, fun ζ ↦ (fockRep_spec hφc (k ζ)).1, hsym, fun f hf z ↦ ?_⟩
+  refine ⟨K, fun ζ ↦ (fockRep_spec (k ζ)).1, hsym, fun f hf z ↦ ?_⟩
   have hf_lp := fockRep_memLp hφc hf
   let x : S := ⟨hf_lp.toLp, f, hf, hf_lp.coeFn_toLp⟩
-  have hfx_eq : fockRep hφc x = f := by
-    refine continuous_mul_exp_ae_eq φ (fockRep_spec hφc x).1.1.continuous hf.1.continuous ?_
-    filter_upwards [(fockRep_spec hφc x).2, hf_lp.coeFn_toLp] with w hw1 hw2
+  have hfx_eq : fockRep x = f := by
+    refine continuous_mul_exp_ae_eq φ (fockRep_spec x).1.1.continuous hf.1.continuous ?_
+    filter_upwards [(fockRep_spec x).2, hf_lp.coeFn_toLp] with w hw1 hw2
     rw [← hw1]; exact hw2
-  calc f z = fockRep hφc x z := by rw [hfx_eq]
+  calc f z = fockRep x z := by rw [hfx_eq]
     _ = inner ℂ (k z) x := (hev_eq z x).symm
-    _ = ∫ ζ, fockRep hφc x ζ * conj (fockRep hφc (k z) ζ) * (Real.exp (-2 * φ ζ) : ℂ) :=
-        memFock_inner_eq hφc (k z) x
+    _ = ∫ ζ, fockRep x ζ * conj (fockRep (k z) ζ) * (Real.exp (-2 * φ ζ) : ℂ) :=
+        memFock_inner_eq (k z) x
     _ = ∫ ζ, K z ζ * f ζ * (Real.exp (-2 * φ ζ) : ℂ) := by
         refine integral_congr_ae (.of_forall fun ζ ↦ ?_)
-        dsimp only; rw [hfx_eq, show fockRep hφc (k z) ζ = K ζ z from rfl, ← hsym z ζ]; ring
+        dsimp only; rw [hfx_eq, show fockRep (k z) ζ = K ζ z from rfl, ← hsym z ζ]; ring
 
 /-- Extremal Cauchy–Schwarz bound and reality on the diagonal for any Bergman kernel. -/
 lemma bergmanKernel_diag_cs_le {φ : ℂ → ℝ} (hφc : Continuous φ)

@@ -98,40 +98,6 @@ lemma integrable_norm_mul_exp_neg_dist {p : ℝ≥0∞} (hp : 1 ≤ p) {g : ℂ 
       exact hhold.trans_lt (ENNReal.mul_lt_top hgp
         (ENNReal.rpow_lt_top_of_nonneg (by positivity) ENNReal.ofReal_ne_top))
 
-lemma proj_lintegral_mul_rpow_le_of_one_le {α : Type*} [MeasurableSpace α] {ν : Measure α}
-    {A B : α → ℝ≥0∞} (hA : AEMeasurable A ν) (hB : AEMeasurable B ν) {q : ℝ} (hq : 1 ≤ q) :
-    (∫⁻ x, A x * B x ∂ν) ^ q ≤ (∫⁻ x, A x ∂ν) ^ (q - 1) * ∫⁻ x, A x * B x ^ q ∂ν := by
-  have hq0 : 0 < q := by linarith
-  rcases eq_or_lt_of_le hq with rfl | hq1
-  · simp
-  · have hconj : Real.HolderConjugate q.conjExponent q :=
-      (Real.HolderConjugate.conjExponent hq1).symm
-    set q' := q.conjExponent
-    have hq'0 : 0 < q' := hconj.pos
-    have hfac : ∀ x, A x * B x = A x ^ (1 / q') * (A x ^ (1 / q) * B x) := fun x ↦ by
-      rw [← mul_assoc, ← ENNReal.rpow_add_of_nonneg _ _ (by positivity) (by positivity)]
-      simp_rw [one_div]; rw [hconj.inv_add_inv_eq_one, ENNReal.rpow_one]
-    have hhold := ENNReal.lintegral_mul_le_Lp_mul_Lq ν hconj
-      (f := fun x ↦ A x ^ (1 / q')) (g := fun x ↦ A x ^ (1 / q) * B x)
-      (hA.pow_const _) ((hA.pow_const _).mul hB)
-    have hL1 : (∫⁻ x, (A x ^ (1 / q')) ^ q' ∂ν) ^ (1 / q') = (∫⁻ x, A x ∂ν) ^ (1 / q') := by
-      congr 1; exact lintegral_congr fun x ↦ by
-        rw [← ENNReal.rpow_mul, one_div_mul_cancel hconj.ne_zero, ENNReal.rpow_one]
-    have hL2 : (∫⁻ x, (A x ^ (1 / q) * B x) ^ q ∂ν) ^ (1 / q) =
-        (∫⁻ x, A x * B x ^ q ∂ν) ^ (1 / q) := by
-      congr 1; exact lintegral_congr fun x ↦ by
-        rw [ENNReal.mul_rpow_of_nonneg _ _ hq0.le, ← ENNReal.rpow_mul,
-          one_div_mul_cancel hq0.ne', ENNReal.rpow_one]
-    simp_rw [hfac]; rw [hL1, hL2] at hhold
-    have hr := ENNReal.rpow_le_rpow hhold hq0.le
-    rw [ENNReal.mul_rpow_of_nonneg _ _ hq0.le, ← ENNReal.rpow_mul, ← ENNReal.rpow_mul,
-      one_div_mul_cancel hq0.ne', ENNReal.rpow_one] at hr
-    have h1 : 1 / q' * q = q - 1 := by
-      have hinv := hconj.inv_add_inv_eq_one
-      have h2 : 1 / q' = 1 - 1 / q := by simp only [one_div]; linarith
-      rw [h2, sub_mul, one_mul, one_div_mul_cancel hq0.ne']
-    rwa [h1] at hr
-
 lemma bergmanKernel_deriv_aesm {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ} (hK : IsBergmanKernel φ K)
     (z₀ : ℂ) : AEStronglyMeasurable (fun ζ ↦ deriv (fun w ↦ K w ζ) z₀) volume := by
   have hKc : ∀ z : ℂ, Continuous (fun ζ ↦ K z ζ) := fun z ↦ by
@@ -294,7 +260,7 @@ lemma lintegral_exp_conv_le {ε q : ℝ} (hε : 0 < ε) (hq : 1 ≤ q)
   have hstep1 : ∫⁻ z, (∫⁻ ζ, ENNReal.ofReal (Real.exp (-ε * dist z ζ)) * G₀ ζ) ^ q ≤
       ∫⁻ z, I ^ (q - 1) * ∫⁻ ζ, ENNReal.ofReal (Real.exp (-ε * dist z ζ)) * G₀ ζ ^ q := by
     refine lintegral_mono fun z ↦ ?_
-    have h := proj_lintegral_mul_rpow_le_of_one_le (ν := volume)
+    have h := lintegral_mul_rpow_le_of_one_le (ν := volume)
       (hE_meas z).aemeasurable hG₀_meas.aemeasurable hq
     rwa [hE_int z] at h
   have hstep2 : ∫⁻ z, I ^ (q - 1) * ∫⁻ ζ, ENNReal.ofReal (Real.exp (-ε * dist z ζ)) * G₀ ζ ^ q =

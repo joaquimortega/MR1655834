@@ -117,7 +117,7 @@ lemma memFock_smul {φ : ℂ → ℝ} {p : ℝ≥0∞} (c : ℂ)
 
 /-- The subspace of `L²(ℂ)` of (classes of) functions `f` with `MemFock φ 2 f`, i.e. the
 weighted Fock space realised inside `L²` via `f ↦ f e^{-φ}`. -/
-def fockSubspace (φ : ℂ → ℝ) (_hφ : Continuous φ) :
+def fockSubspace (φ : ℂ → ℝ) :
     Submodule ℂ (Lp ℂ 2 (volume : Measure ℂ)) where
   carrier := {x | ∃ f : ℂ → ℂ, MemFock φ 2 f ∧
     ∀ᵐ z ∂volume, (x : ℂ → ℂ) z = f z * (Real.exp (-φ z) : ℂ)}
@@ -329,12 +329,12 @@ private lemma tendsto_of_diffSeq {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : �
 
 lemma isClosed_fockSubspace {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) :
-    IsClosed (fockSubspace φ hφ.subharmonic.continuous).carrier := by
+    IsClosed (fockSubspace φ).carrier := by
   have hφc := hφ.subharmonic.continuous
   refine isClosed_of_closure_subset fun y hy ↦ ?_
   rw [Metric.mem_closure_iff] at hy
   have hseq : ∃ σ : ℕ → Lp ℂ 2 volume,
-      (∀ k, σ k ∈ fockSubspace φ hφc) ∧
+      (∀ k, σ k ∈ fockSubspace φ) ∧
       (∀ k, dist (σ k) y < (1 / 2 : ℝ) ^ (k + 2)) := by
     choose σ hσ using fun k : ℕ ↦ hy ((1 / 2 : ℝ) ^ (k + 2)) (by positivity)
     exact ⟨σ, fun k ↦ (hσ k).1, fun k ↦ by simpa [dist_comm] using (hσ k).2⟩
@@ -349,7 +349,7 @@ lemma isClosed_fockSubspace {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     rw [memLp_two_mul_exp_iff hφc hF_mem.1.continuous.aestronglyMeasurable,
       ← eLpNorm_two_sq_eq_lintegral hφc hF_mem.1.continuous.aestronglyMeasurable]
     exact ENNReal.pow_lt_top (by simpa [fockNorm] using hF_mem.2)
-  have hyF_mem : hF_lp.toLp ∈ fockSubspace φ hφc := ⟨F, hF_mem, hF_lp.coeFn_toLp⟩
+  have hyF_mem : hF_lp.toLp ∈ fockSubspace φ := ⟨F, hF_mem, hF_lp.coeFn_toLp⟩
   have htend := tendsto_of_diffSeq hφ hσ_ae hgs_mem htail_bound hsum_gs hF_lp
   rwa [tendsto_nhds_unique (tendsto_of_dist_lt_half_pow hσ_dist) htend]
 
@@ -1314,7 +1314,7 @@ private lemma exists_orthogonal_solution {φ : ℂ → ℝ} {m M : ℝ} (hφ : C
   have hu₀_lp : MemLp (fun z ↦ u₀ z * (Real.exp (-φ z) : ℂ)) 2 volume :=
     (memLp_two_mul_exp_iff hφ.continuous hu₀_meas).mpr hu₀_int
   let U₀ : Lp ℂ 2 volume := hu₀_lp.toLp
-  let S : Submodule ℂ (Lp ℂ 2 volume) := fockSubspace φ hφ.continuous
+  let S : Submodule ℂ (Lp ℂ 2 volume) := fockSubspace φ
   have : CompleteSpace S := (isClosed_fockSubspace hbw).completeSpace_coe
   let P : S := S.orthogonalProjectionOnto U₀
   obtain ⟨p₀, hp₀_mem, hp₀_ae⟩ := P.2

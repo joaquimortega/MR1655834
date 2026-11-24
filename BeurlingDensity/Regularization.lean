@@ -192,14 +192,6 @@ private lemma le_mul_of_le_add_of_le {a b x : ℝ≥0∞} {c : ℝ} (hc : 1 < c)
   rw [← add_mul, ← ENNReal.ofReal_one, ← ENNReal.ofReal_add zero_le_one (sub_nonneg.2 hc.le)]
   ring_nf
 
-/-- The mass of balls `t ↦ μ(D(z,t))` is monotone. -/
-private lemma monotone_toReal_measure_ball {μ : Measure ℂ} [IsLocallyFiniteMeasure μ] (z : ℂ) :
-    Monotone (fun t : ℝ ↦ (μ (ball z t)).toReal) := fun s t hst ↦ by
-  rcases le_or_gt t 0 with ht0 | _ht0
-  · simp [ball_eq_empty.2 (hst.trans ht0), ball_eq_empty.2 ht0]
-  · exact ENNReal.toReal_mono ((measure_mono ball_subset_closedBall).trans_lt
-      (isCompact_closedBall z t).measure_lt_top).ne (measure_mono (ball_subset_ball hst))
-
 /-- Upper mass bound `μ(D(z,t)) ≤ M π t²` for a measure with density at most `M`. -/
 private lemma toReal_measure_ball_le {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) (z : ℂ) {t : ℝ} (ht : 0 ≤ t) :

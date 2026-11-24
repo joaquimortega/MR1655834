@@ -116,11 +116,7 @@ theorem genWeight_logIntegral_bound {φ : ℂ → ℝ} {μ : Measure ℂ}
   have hμR_fin : μ (ball z R₀) < ∞ := (hK₀ z).trans_lt ENNReal.ofReal_lt_top
   have : IsFiniteMeasure (μ.restrict (ball z R₀)) :=
     ⟨by rw [Measure.restrict_apply_univ]; exact hμR_fin⟩
-  have hmono : Monotone (fun t : ℝ ↦ (μ (ball z t)).toReal) := fun s t hst ↦ by
-    rcases le_or_gt t 0 with ht0 | _ht0
-    · simp [ball_eq_empty.2 (hst.trans ht0), ball_eq_empty.2 ht0]
-    · exact ENNReal.toReal_mono ((measure_mono ball_subset_closedBall).trans_lt
-        (isCompact_closedBall z t).measure_lt_top).ne (measure_mono (ball_subset_ball hst))
+  have hmono := monotone_toReal_measure_ball (μ := μ) z
   have haesm : AEStronglyMeasurable (fun t : ℝ ↦ (μ (ball z t)).toReal / t)
       (volume.restrict (Ioo 0 R₀)) :=
     (hmono.measurable.div measurable_id).aestronglyMeasurable

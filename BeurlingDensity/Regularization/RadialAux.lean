@@ -19,6 +19,14 @@ namespace BD
 
 private theorem paperLap_eq_boc_lap' (φ : ℂ → ℝ) (z : ℂ) : paperLap φ z = BOC.lap φ z := rfl
 
+/-- The mass of balls `t ↦ μ(D(z,t))` is monotone. -/
+theorem monotone_toReal_measure_ball {μ : Measure ℂ} [IsLocallyFiniteMeasure μ] (z : ℂ) :
+    Monotone (fun t : ℝ ↦ (μ (ball z t)).toReal) := fun s t hst ↦ by
+  rcases le_or_gt t 0 with ht0 | _ht0
+  · simp [ball_eq_empty.2 (hst.trans ht0), ball_eq_empty.2 ht0]
+  · exact ENNReal.toReal_mono ((measure_mono ball_subset_closedBall).trans_lt
+      (isCompact_closedBall z t).measure_lt_top).ne (measure_mono (ball_subset_ball hst))
+
 theorem integrable_continuous_compactSupport {f : ℂ → ℝ} {ν : Measure ℂ}
     [IsLocallyFiniteMeasure ν] (hf : Continuous f) (hfc : HasCompactSupport f) :
     Integrable f ν :=
@@ -338,11 +346,8 @@ theorem integrableOn_master_rhs {p₁ p₂ : ℝ → ℝ} {R : ℝ} {μ : Measur
       (fun t ↦ ((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t) * (μ (ball z t)).toReal)
       (Ioo 0 R) := by
   have hg_int := integrableOn_g_master hp₁ hp₂
-  have hmono_meas : Monotone (fun t : ℝ ↦ (μ (ball z t)).toReal) := fun s t hst ↦ by
-    rcases le_or_gt t 0 with ht0 | _ht0
-    · simp [ball_eq_empty.2 (hst.trans ht0), ball_eq_empty.2 ht0]
-    · exact ENNReal.toReal_mono ((measure_mono ball_subset_closedBall).trans_lt
-        (isCompact_closedBall z t).measure_lt_top).ne (measure_mono (ball_subset_ball hst))
+  have := hμ
+  have hmono_meas := monotone_toReal_measure_ball (μ := μ) z
   have hprod : IntegrableOn (fun t ↦ (2 / Real.pi *
       ((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t)) * (μ (ball z t)).toReal)
       (Ioo 0 R) := by
@@ -362,6 +367,146 @@ theorem integrableOn_master_rhs {p₁ p₂ : ℝ → ℝ} {R : ℝ} {μ : Measur
   dsimp only
   field_simp [Real.pi_pos.ne']
 
+/-- The compactly supported test function `χ` of the master radial potential formula, written in
+terms of the profiles `p₁, p₂`. -/
+abbrev masterChi (p₁ p₂ : ℝ → ℝ) (R : ℝ) (u : ℂ) : ℝ :=
+  (BOC.sFn p₁ (R ^ 2) (‖u‖ ^ 2) - BOC.sFn p₂ (R ^ 2) (‖u‖ ^ 2)) / Real.pi
+
+/-- The radial density `g(t) = (2/π) (m₁(t²) - m₂(t²)) / t` representing `χ`. -/
+abbrev masterDens (p₁ p₂ : ℝ → ℝ) (t : ℝ) : ℝ :=
+  (2 / Real.pi) * ((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t)
+
+/-- `masterDens` is nonnegative on `(0, R)`. -/
+lemma masterDens_nonneg {p₁ p₂ : ℝ → ℝ} {R : ℝ}
+    (hM : ∀ t ∈ Ioo 0 R, BOC.massFn p₂ (t ^ 2) ≤ BOC.massFn p₁ (t ^ 2)) {t : ℝ}
+    (ht : t ∈ Ioo 0 R) : 0 ≤ masterDens p₁ p₂ t :=
+  mul_nonneg (by positivity) (div_nonneg (sub_nonneg.2 (hM t ht)) ht.1.le)
+
+/-- `masterDens` is nonnegative on all of `(0, ∞)` (it vanishes beyond `R`). -/
+lemma masterDens_nonneg_of_pos {p₁ p₂ : ℝ → ℝ} {R : ℝ} (hR : 0 ≤ R) (hp₁ : BOC.IsProfile p₁ (R ^ 2))
+    (hp₂ : BOC.IsProfile p₂ (R ^ 2))
+    (hM : ∀ t ∈ Ioo 0 R, BOC.massFn p₂ (t ^ 2) ≤ BOC.massFn p₁ (t ^ 2)) {t : ℝ}
+    (ht0 : 0 < t) : 0 ≤ masterDens p₁ p₂ t := by
+  by_cases htR : t < R
+  · exact masterDens_nonneg hM ⟨ht0, htR⟩
+  · have hR2 : R ^ 2 ≤ t ^ 2 := pow_le_pow_left₀ hR (not_lt.1 htR) 2
+    simp [masterDens, hp₁.massFn_of_ge hR2, hp₂.massFn_of_ge hR2]
+
+/-- `χ(u)` is the integral of `g` over `(‖u‖, R)`. -/
+lemma masterChi_eq_integral {p₁ p₂ : ℝ → ℝ} {R : ℝ} (hR : 0 < R)
+    (hp₁ : BOC.IsProfile p₁ (R ^ 2)) (hp₂ : BOC.IsProfile p₂ (R ^ 2)) (u : ℂ) :
+    masterChi p₁ p₂ R u = ∫ t in Ioo 0 R, (Ioi ‖u‖).indicator (masterDens p₁ p₂) t := by
+  rw [masterChi, sFn_sub_sFn_eq_integral hR hp₁ hp₂, ← integral_const_mul,
+    show Ioo ‖u‖ R = Ioo 0 R ∩ Ioi ‖u‖ by
+      ext t
+      exact ⟨fun ⟨h1, h2⟩ ↦ ⟨⟨(norm_nonneg _).trans_lt h1, h2⟩, h1⟩,
+        fun ⟨⟨_, h2⟩, h1⟩ ↦ ⟨h1, h2⟩⟩,
+    ← setIntegral_indicator measurableSet_Ioi]
+
+/-- `χ ≥ 0`. -/
+lemma masterChi_nonneg {p₁ p₂ : ℝ → ℝ} {R : ℝ} (hR : 0 < R)
+    (hp₁ : BOC.IsProfile p₁ (R ^ 2)) (hp₂ : BOC.IsProfile p₂ (R ^ 2))
+    (hM : ∀ t ∈ Ioo 0 R, BOC.massFn p₂ (t ^ 2) ≤ BOC.massFn p₁ (t ^ 2)) (u : ℂ) :
+    0 ≤ masterChi p₁ p₂ R u := by
+  rw [masterChi, sFn_sub_sFn_eq_integral hR hp₁ hp₂]
+  refine mul_nonneg (by positivity) (setIntegral_nonneg measurableSet_Ioo fun t ht ↦ ?_)
+  exact div_nonneg (sub_nonneg.2 (hM t ⟨lt_of_le_of_lt (norm_nonneg _) ht.1, ht.2⟩))
+    (lt_of_le_of_lt (norm_nonneg _) ht.1).le
+
+/-- Layer-cake representation of `χ(w - z)` as a lower integral. -/
+lemma ofReal_masterChi_eq_lintegral {p₁ p₂ : ℝ → ℝ} {R : ℝ} (hR : 0 < R)
+    (hp₁ : BOC.IsProfile p₁ (R ^ 2)) (hp₂ : BOC.IsProfile p₂ (R ^ 2))
+    (hM : ∀ t ∈ Ioo 0 R, BOC.massFn p₂ (t ^ 2) ≤ BOC.massFn p₁ (t ^ 2)) (w z : ℂ) :
+    ENNReal.ofReal (masterChi p₁ p₂ R (w - z)) =
+      ∫⁻ t in Ioo 0 R, (if ‖w - z‖ < t then ENNReal.ofReal (masterDens p₁ p₂ t) else 0) := by
+  have hg_int : IntegrableOn (masterDens p₁ p₂) (Ioo 0 R) := integrableOn_g_master hp₁ hp₂
+  rw [masterChi_eq_integral hR hp₁ hp₂,
+    ofReal_integral_eq_lintegral_ofReal (hg_int.indicator measurableSet_Ioi)
+    (ae_restrict_of_ae (ae_of_all _ fun t ↦ ?_))]
+  · refine setLIntegral_congr_fun measurableSet_Ioo fun t _ ↦ ?_
+    by_cases hwt : ‖w - z‖ < t <;> simp [hwt]
+  · by_cases hwt : t ∈ Ioi ‖w - z‖
+    · rw [indicator_of_mem hwt]
+      exact masterDens_nonneg_of_pos hR.le hp₁ hp₂ hM (lt_of_le_of_lt (norm_nonneg _) (mem_Ioi.1 hwt))
+    · simp [indicator_of_notMem hwt]
+
+/-- The lower integral of a constant over the ball indicator. -/
+lemma lintegral_ite_norm_sub_lt {μ : Measure ℂ} [IsLocallyFiniteMeasure μ] (z : ℂ) {c : ℝ}
+    (hc : 0 ≤ c) (t : ℝ) :
+    (∫⁻ w, (if ‖w - z‖ < t then ENNReal.ofReal c else 0) ∂μ) =
+      ENNReal.ofReal (c * (μ (ball z t)).toReal) := by
+  have hset : (fun w : ℂ ↦ if ‖w - z‖ < t then ENNReal.ofReal c else 0) =
+      (ball z t).indicator (fun _ ↦ ENNReal.ofReal c) := by
+    ext w; by_cases hw : w ∈ ball z t
+    · rw [indicator_of_mem hw, ite_eq_left_iff]
+      intro h; exact absurd (by simpa [mem_ball, dist_eq_norm] using hw) h
+    · rw [indicator_of_notMem hw, ite_eq_right_iff]
+      intro h; exact absurd (by simpa [mem_ball, dist_eq_norm] using h) hw
+  rw [hset, lintegral_indicator measurableSet_ball, lintegral_const,
+    Measure.restrict_apply MeasurableSet.univ, univ_inter]
+  have hfin : μ (ball z t) ≠ ∞ :=
+    ((measure_mono ball_subset_closedBall).trans_lt (isCompact_closedBall z t).measure_lt_top).ne
+  conv_lhs => rw [← ENNReal.ofReal_toReal hfin]
+  rw [← ENNReal.ofReal_mul hc]
+
+/-- Fubini step of the master radial potential formula: `∫ χ(w - z) dμ(w)` equals
+`(2/π) ∫₀ᴿ (m₁(t²) - m₂(t²)) / t · μ(D(z,t)) dt`. -/
+lemma integral_masterChi_sub {p₁ p₂ : ℝ → ℝ} {R : ℝ} {μ : Measure ℂ} [IsLocallyFiniteMeasure μ]
+    (hR : 0 < R) (hp₁ : BOC.IsProfile p₁ (R ^ 2)) (hp₂ : BOC.IsProfile p₂ (R ^ 2))
+    (hM : ∀ t ∈ Ioo 0 R, BOC.massFn p₂ (t ^ 2) ≤ BOC.massFn p₁ (t ^ 2)) (z : ℂ) :
+    ∫ w, masterChi p₁ p₂ R (w - z) ∂μ =
+      (2 / Real.pi) * ∫ t in Ioo 0 R, ((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t) *
+        (μ (ball z t)).toReal := by
+  obtain ⟨hχ_cd, hχ_cs, _⟩ := chi_compactSupport_lap hR hp₁ hp₂
+  have hχz_cd : ContDiff ℝ (⊤ : ℕ∞) (fun w ↦ masterChi p₁ p₂ R (w - z)) :=
+    hχ_cd.comp (contDiff_id.sub contDiff_const)
+  have hχz_cs : HasCompactSupport (fun w ↦ masterChi p₁ p₂ R (w - z)) :=
+    hχ_cs.comp_homeomorph (Homeomorph.subRight z)
+  have hg_nonneg : ∀ t ∈ Ioo 0 R, 0 ≤ masterDens p₁ p₂ t := fun t ht ↦ masterDens_nonneg hM ht
+  rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ fun w ↦ masterChi_nonneg hR hp₁ hp₂ hM (w - z))
+    (integrable_continuous_compactSupport hχz_cd.continuous hχz_cs).aestronglyMeasurable]
+  simp_rw [ofReal_masterChi_eq_lintegral hR hp₁ hp₂ hM _ z]
+  have hmeas_prod : Measurable (fun p : ℂ × ℝ ↦
+      if ‖p.1 - z‖ < p.2 then ENNReal.ofReal (masterDens p₁ p₂ p.2) else 0) := by
+    refine Measurable.ite
+      (isOpen_lt (continuous_norm.comp (continuous_fst.sub continuous_const))
+        continuous_snd).measurableSet
+      (ENNReal.measurable_ofReal.comp ((measurable_const.mul
+        (((hp₁.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable.sub
+          (hp₂.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable).div
+          measurable_id)).comp measurable_snd)) measurable_const
+  rw [lintegral_lintegral_swap hmeas_prod.aemeasurable,
+    setLIntegral_congr_fun measurableSet_Ioo fun t ht ↦
+      lintegral_ite_norm_sub_lt z (hg_nonneg t ht) t]
+  have hbound : IntegrableOn (fun t ↦ masterDens p₁ p₂ t * (μ (ball z t)).toReal) (Ioo 0 R) := by
+    have hmul : IntegrableOn (fun t ↦ (2 / Real.pi) *
+        (((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t) * (μ (ball z t)).toReal))
+        (Ioo 0 R) :=
+      (integrableOn_master_rhs z inferInstance hp₁ hp₂ hM).const_mul (2 / Real.pi)
+    refine hmul.congr_fun (fun t _ ↦ ?_) measurableSet_Ioo
+    dsimp only [masterDens]; ring
+  rw [← ofReal_integral_eq_lintegral_ofReal hbound (ae_restrict_of_ae (ae_of_all _ fun t ↦ by
+    rcases le_or_gt t 0 with ht0 | ht0
+    · simp [ball_eq_empty.2 ht0]
+    · exact mul_nonneg (masterDens_nonneg_of_pos hR.le hp₁ hp₂ hM ht0) ENNReal.toReal_nonneg))]
+  rw [ENNReal.toReal_ofReal (setIntegral_nonneg measurableSet_Ioo fun t ht ↦
+    mul_nonneg (hg_nonneg t ht) ENNReal.toReal_nonneg)]
+  simp only [masterDens, mul_assoc]
+  rw [integral_const_mul]
+
+/-- Integrability of `φ · (p(‖z - ·‖²) / π)` for a continuous `φ` and a profile `p`. -/
+lemma integrable_mul_profile {φ : ℂ → ℝ} (hφ : Continuous φ) {p : ℝ → ℝ} {R : ℝ} (hR : 0 ≤ R)
+    (hp : BOC.IsProfile p (R ^ 2)) (z : ℂ) :
+    Integrable (fun w ↦ φ w * (p (‖z - w‖ ^ 2) / Real.pi)) := by
+  refine (hφ.mul ((hp.continuous.comp
+    (continuous_norm.comp (continuous_const.sub continuous_id) |>.pow 2)).div_const
+    _)).integrable_of_hasCompactSupport
+    (HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall z R) fun w hw ↦ ?_)
+  by_contra hwR
+  rw [mem_closedBall, dist_comm, dist_eq_norm, not_le] at hwR
+  have hp0 : p (‖z - w‖ ^ 2) = 0 := hp.vanish _ (by gcongr)
+  simp [hp0] at hw
+
 theorem master_radial_potential {p₁ p₂ : ℝ → ℝ} {R : ℝ} {φ : ℂ → ℝ} {μ : Measure ℂ}
     (hR : 0 < R) (hp₁ : BOC.IsProfile p₁ (R ^ 2)) (hp₂ : BOC.IsProfile p₂ (R ^ 2))
     (hM : ∀ t ∈ Ioo 0 R, BOC.massFn p₂ (t ^ 2) ≤ BOC.massFn p₁ (t ^ 2))
@@ -371,111 +516,20 @@ theorem master_radial_potential {p₁ p₂ : ℝ → ℝ} {R : ℝ} {φ : ℂ �
         ∫ t in Ioo 0 R, ((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t) *
           (μ (ball z t)).toReal := by
   have hloc : IsLocallyFiniteMeasure μ := hsub.locallyFinite
-  set χ : ℂ → ℝ := fun u ↦
-    (BOC.sFn p₁ (R ^ 2) (‖u‖ ^ 2) - BOC.sFn p₂ (R ^ 2) (‖u‖ ^ 2)) / Real.pi
   obtain ⟨hχ_cd, hχ_cs, hχ_lap⟩ := chi_compactSupport_lap hR hp₁ hp₂
-  have hχz_cd : ContDiff ℝ (⊤ : ℕ∞) (fun w ↦ χ (w - z)) :=
+  have hχz_cd : ContDiff ℝ (⊤ : ℕ∞) (fun w ↦ masterChi p₁ p₂ R (w - z)) :=
     hχ_cd.comp (contDiff_id.sub contDiff_const)
-  have hχz_cs : HasCompactSupport (fun w ↦ χ (w - z)) :=
+  have hχz_cs : HasCompactSupport (fun w ↦ masterChi p₁ p₂ R (w - z)) :=
     hχ_cs.comp_homeomorph (Homeomorph.subRight z)
-  have hlap_eq := hsub.laplacian_eq (fun w ↦ χ (w - z)) hχz_cd hχz_cs
-  have hlap_rw : (fun w ↦ φ w * paperLap (fun u ↦ χ (u - z)) w) =
+  have hlap_eq := hsub.laplacian_eq (fun w ↦ masterChi p₁ p₂ R (w - z)) hχz_cd hχz_cs
+  have hlap_rw : (fun w ↦ φ w * paperLap (fun u ↦ masterChi p₁ p₂ R (u - z)) w) =
       fun w ↦ φ w * (p₂ (‖z - w‖ ^ 2) / Real.pi) - φ w * (p₁ (‖z - w‖ ^ 2) / Real.pi) := by
     ext w; rw [paperLap_eq_boc_lap', BOC.lap_comp_sub, ← paperLap_eq_boc_lap', hχ_lap, norm_sub_rev]
     ring
-  have hint_p : ∀ p : ℝ → ℝ, BOC.IsProfile p (R ^ 2) →
-      Integrable (fun w ↦ φ w * (p (‖z - w‖ ^ 2) / Real.pi)) := fun p hp ↦ by
-    refine (hsub.continuous.mul ((hp.continuous.comp
-      (continuous_norm.comp (continuous_const.sub continuous_id) |>.pow 2)).div_const
-      _)).integrable_of_hasCompactSupport
-      (HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall z R) fun w hw ↦ ?_)
-    by_contra hwR
-    rw [mem_closedBall, dist_comm, dist_eq_norm, not_le] at hwR
-    have hp0 : p (‖z - w‖ ^ 2) = 0 := hp.vanish _ (by gcongr)
-    simp [hp0] at hw
-  rw [hlap_rw, integral_sub (hint_p p₂ hp₂) (hint_p p₁ hp₁)] at hlap_eq
+  rw [hlap_rw, integral_sub (integrable_mul_profile hsub.continuous hR.le hp₂ z)
+    (integrable_mul_profile hsub.continuous hR.le hp₁ z)] at hlap_eq
   rw [hlap_eq]
-  set g : ℝ → ℝ := fun t ↦
-    (2 / Real.pi) * ((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t)
-  have hg_nonneg : ∀ t ∈ Ioo 0 R, 0 ≤ g t := fun t ht ↦
-    mul_nonneg (by positivity) (div_nonneg (sub_nonneg.2 (hM t ht)) ht.1.le)
-  have hg_int : IntegrableOn g (Ioo 0 R) := integrableOn_g_master hp₁ hp₂
-  have hχ_eq_g : ∀ w, χ (w - z) = ∫ t in Ioo 0 R, (Ioi ‖w - z‖).indicator g t := fun w ↦ by
-    dsimp only [χ]
-    rw [sFn_sub_sFn_eq_integral hR hp₁ hp₂, ← integral_const_mul,
-      show Ioo ‖w - z‖ R = Ioo 0 R ∩ Ioi ‖w - z‖ by
-        ext t
-        exact ⟨fun ⟨h1, h2⟩ ↦ ⟨⟨(norm_nonneg _).trans_lt h1, h2⟩, h1⟩,
-          fun ⟨⟨_, h2⟩, h1⟩ ↦ ⟨h1, h2⟩⟩,
-      ← setIntegral_indicator measurableSet_Ioi]
-  have hχ_nonneg : ∀ w, 0 ≤ χ (w - z) := fun w ↦ by
-    dsimp only [χ]
-    rw [sFn_sub_sFn_eq_integral hR hp₁ hp₂]
-    refine mul_nonneg (by positivity) (setIntegral_nonneg measurableSet_Ioo fun t ht ↦ ?_)
-    exact div_nonneg (sub_nonneg.2 (hM t ⟨lt_of_le_of_lt (norm_nonneg _) ht.1, ht.2⟩))
-      (lt_of_le_of_lt (norm_nonneg _) ht.1).le
-  rw [integral_eq_lintegral_of_nonneg_ae (ae_of_all _ hχ_nonneg)
-    (integrable_continuous_compactSupport hχz_cd.continuous hχz_cs).aestronglyMeasurable]
-  have hofReal_χ : ∀ w, ENNReal.ofReal (χ (w - z)) =
-      ∫⁻ t in Ioo 0 R, (if ‖w - z‖ < t then ENNReal.ofReal (g t) else 0) := fun w ↦ by
-    rw [hχ_eq_g w, ofReal_integral_eq_lintegral_ofReal (hg_int.indicator measurableSet_Ioi)
-      (ae_restrict_of_ae (ae_of_all _ fun t ↦ ?_))]
-    · refine setLIntegral_congr_fun measurableSet_Ioo fun t _ ↦ ?_
-      by_cases hwt : ‖w - z‖ < t <;> simp [hwt]
-    · by_cases hwt : t ∈ Ioi ‖w - z‖
-      · rw [indicator_of_mem hwt]
-        by_cases htR : t < R
-        · exact hg_nonneg t ⟨lt_of_le_of_lt (norm_nonneg _) (mem_Ioi.1 hwt), htR⟩
-        · have hR2 : R ^ 2 ≤ t ^ 2 := by gcongr; exact not_lt.1 htR
-          simp [g, hp₁.massFn_of_ge hR2, hp₂.massFn_of_ge hR2]
-      · simp [indicator_of_notMem hwt]
-  simp_rw [hofReal_χ]
-  have hmeas_prod : Measurable (fun p : ℂ × ℝ ↦
-      if ‖p.1 - z‖ < p.2 then ENNReal.ofReal (g p.2) else 0) := by
-    refine Measurable.ite
-      (isOpen_lt (continuous_norm.comp (continuous_fst.sub continuous_const))
-        continuous_snd).measurableSet
-      (ENNReal.measurable_ofReal.comp ((measurable_const.mul
-        (((hp₁.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable.sub
-          (hp₂.contDiff_massFn.continuous.comp (continuous_pow 2)).measurable).div
-          measurable_id)).comp measurable_snd)) measurable_const
-  rw [lintegral_lintegral_swap hmeas_prod.aemeasurable]
-  have hinner : ∀ t ∈ Ioo 0 R,
-      (∫⁻ w, (if ‖w - z‖ < t then ENNReal.ofReal (g t) else 0) ∂μ) =
-        ENNReal.ofReal (g t * (μ (ball z t)).toReal) := fun t ht ↦ by
-    have hset : (fun w : ℂ ↦ if ‖w - z‖ < t then ENNReal.ofReal (g t) else 0) =
-        (ball z t).indicator (fun _ ↦ ENNReal.ofReal (g t)) := by
-      ext w; by_cases hw : w ∈ ball z t
-      · rw [indicator_of_mem hw, ite_eq_left_iff]
-        intro h; exact absurd (by simpa [mem_ball, dist_eq_norm] using hw) h
-      · rw [indicator_of_notMem hw, ite_eq_right_iff]
-        intro h; exact absurd (by simpa [mem_ball, dist_eq_norm] using h) hw
-    rw [hset, lintegral_indicator measurableSet_ball, lintegral_const,
-      Measure.restrict_apply MeasurableSet.univ, univ_inter]
-    have hfin : μ (ball z t) ≠ ∞ :=
-      ((measure_mono (ball_subset_closedBall.trans (closedBall_subset_closedBall ht.2.le))).trans_lt
-        (isCompact_closedBall z R).measure_lt_top).ne
-    conv_lhs => rw [← ENNReal.ofReal_toReal hfin]
-    rw [← ENNReal.ofReal_mul (hg_nonneg t ht)]
-  rw [setLIntegral_congr_fun measurableSet_Ioo hinner]
-  have hbound : IntegrableOn (fun t ↦ g t * (μ (ball z t)).toReal) (Ioo 0 R) := by
-    have hmul : IntegrableOn (fun t ↦ (2 / Real.pi) *
-        (((BOC.massFn p₁ (t ^ 2) - BOC.massFn p₂ (t ^ 2)) / t) * (μ (ball z t)).toReal))
-        (Ioo 0 R) :=
-      (integrableOn_master_rhs z hloc hp₁ hp₂ hM).const_mul (2 / Real.pi)
-    refine hmul.congr_fun (fun t _ ↦ ?_) measurableSet_Ioo
-    dsimp only [g]; ring
-  rw [← ofReal_integral_eq_lintegral_ofReal hbound (ae_restrict_of_ae (ae_of_all _ fun t ↦ by
-    by_cases ht : t ∈ Ioo 0 R
-    · exact mul_nonneg (hg_nonneg t ht) ENNReal.toReal_nonneg
-    · rcases le_or_gt t 0 with ht0 | ht0
-      · simp [ball_eq_empty.2 ht0]
-      · have hR2 : R ^ 2 ≤ t ^ 2 := by gcongr; exact not_lt.1 (fun h ↦ ht ⟨ht0, h⟩)
-        simp [g, hp₁.massFn_of_ge hR2, hp₂.massFn_of_ge hR2]))]
-  rw [ENNReal.toReal_ofReal (setIntegral_nonneg measurableSet_Ioo fun t ht ↦
-    mul_nonneg (hg_nonneg t ht) ENNReal.toReal_nonneg)]
-  simp only [g, mul_assoc]
-  rw [integral_const_mul]
+  exact integral_masterChi_sub hR hp₁ hp₂ hM z
 
 theorem fderiv_conv_apply {φ G : ℂ → ℝ} (hφ : Continuous φ) (hG : ContDiff ℝ 1 G)
     (hc : HasCompactSupport G) (z v : ℂ) :
@@ -1093,6 +1147,78 @@ theorem continuous_circleAverage {φ : ℂ → ℝ} (hφ : Continuous φ) (z : �
     _ = τ / 2 := by field_simp [Real.pi_pos.ne']
     _ < τ := half_lt_self hτ
 
+/-- Circle average of `φ · β(‖z - ·‖²)/π` on the circle of radius `s > 0`. -/
+private lemma circleAverage_mul_profile_smul {φ : ℂ → ℝ} (β : ℝ → ℝ) (z : ℂ) {s : ℝ}
+    (hs : 0 < s) :
+    (2 * Real.pi * s) • Real.circleAverage (fun w ↦ φ w * (β (‖z - w‖ ^ 2) / Real.pi)) z s =
+      (2 * s * β (s ^ 2)) * Real.circleAverage φ z s := by
+  have hcongr : Real.circleAverage (fun w ↦ φ w * (β (‖z - w‖ ^ 2) / Real.pi)) z s =
+      (β (s ^ 2) / Real.pi) * Real.circleAverage φ z s := by
+    have h1 : Real.circleAverage (fun w ↦ φ w * (β (‖z - w‖ ^ 2) / Real.pi)) z s =
+        Real.circleAverage (fun w ↦ (β (s ^ 2) / Real.pi) * φ w) z s := by
+      refine Real.circleAverage_congr_sphere fun w hw ↦ ?_
+      rw [mem_sphere, dist_eq_norm, abs_of_pos hs] at hw
+      rw [norm_sub_rev, hw, mul_comm]
+    rw [h1, Real.circleAverage_def, Real.circleAverage_def]
+    simp only [smul_eq_mul, intervalIntegral.integral_const_mul]
+    ring
+  rw [smul_eq_mul, hcongr]
+  field_simp [Real.pi_pos.ne']
+
+/-- The weight `s ↦ 2 s β(s²)` of the annular profile `β` is supported in `(R - ε, R)`, so
+integrals over `(0, ∞)` reduce to integrals over `(R - ε, R)`. -/
+private lemma integral_Ioi_annular_eq {R ε : ℝ} (hεn : 0 < ε) (hεR : ε < R / 4) (h : ℝ → ℝ) :
+    ∫ s in Ioi (0 : ℝ), (2 * s * annularProfile ((R - ε) ^ 2) (R ^ 2) (s ^ 2)) * h s =
+      ∫ s in Ioo (R - ε) R, (2 * s * annularProfile ((R - ε) ^ 2) (R ^ 2) (s ^ 2)) * h s := by
+  have ha : 0 < (R - ε) ^ 2 := sq_pos_of_pos (by linarith)
+  have hab : (R - ε) ^ 2 < R ^ 2 := by nlinarith
+  obtain ⟨hp, hp_le⟩ := isProfile_annularProfile ha hab
+  have hsub : Ioo (R - ε) R ⊆ Ioi (0 : ℝ) :=
+    Ioo_subset_Ioi_self.trans (Ioi_subset_Ioi (by linarith))
+  have hzero : ∀ s ∈ Ioi (0 : ℝ), s ∉ Ioo (R - ε) R →
+      (2 * s * annularProfile ((R - ε) ^ 2) (R ^ 2) (s ^ 2)) * h s = 0 := fun s hs hsn ↦ by
+    rw [mem_Ioo, not_and_or, not_lt, not_lt] at hsn
+    rcases hsn with hle | hge
+    · have hs0 : 0 ≤ s := (mem_Ioi.1 hs).le
+      simp [hp_le (s ^ 2) (by nlinarith)]
+    · simp [hp.vanish (s ^ 2) (by gcongr; linarith)]
+  rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Ioo]
+  congr 1; ext s
+  by_cases hs : s ∈ Ioo (R - ε) R
+  · simp [indicator_of_mem hs, indicator_of_mem (hsub hs)]
+  · by_cases hs0 : s ∈ Ioi (0 : ℝ)
+    · simp [indicator_of_notMem hs, indicator_of_mem hs0, hzero s hs0 hs]
+    · simp [indicator_of_notMem hs, indicator_of_notMem hs0]
+
+/-- The weight `2 s β(s²)` of the annular profile has total mass `1`. -/
+private lemma integral_Ioo_annular_mass {R ε : ℝ} (hR : 0 < R) (hεn : 0 < ε) (hεR : ε < R / 4) :
+    ∫ s in Ioo (R - ε) R, 2 * s * annularProfile ((R - ε) ^ 2) (R ^ 2) (s ^ 2) = 1 := by
+  have ha : 0 < (R - ε) ^ 2 := sq_pos_of_pos (by linarith)
+  have hab : (R - ε) ^ 2 < R ^ 2 := by nlinarith
+  obtain ⟨hp, hp_le⟩ := isProfile_annularProfile ha hab
+  set β := annularProfile ((R - ε) ^ 2) (R ^ 2)
+  have h1 : ∫ s in (0 : ℝ)..R, β (s ^ 2) * (2 * s) = ∫ τ in (0 : ℝ)..R ^ 2, β τ := by
+    have hsub := intervalIntegral.integral_comp_mul_deriv (a := (0 : ℝ)) (b := R)
+      (f := fun s : ℝ ↦ s ^ 2) (f' := fun s ↦ 2 * s) (g := β)
+      (fun s _ ↦ (by simpa using hasDerivAt_pow 2 s : HasDerivAt (fun x : ℝ ↦ x ^ 2) (2 * s) s))
+      (continuous_const.mul continuous_id).continuousOn hp.continuous
+    simpa using hsub
+  rw [hp.mass] at h1
+  rw [← h1, intervalIntegral.integral_of_le hR.le, integral_Ioc_eq_integral_Ioo]
+  symm
+  rw [← integral_indicator measurableSet_Ioo, ← integral_indicator measurableSet_Ioo]
+  congr 1; ext s
+  by_cases hs : s ∈ Ioo (R - ε) R
+  · have hs0 : s ∈ Ioo 0 R := ⟨by linarith [hs.1], hs.2⟩
+    simp [indicator_of_mem hs, indicator_of_mem hs0, mul_comm]
+  · by_cases hs0 : s ∈ Ioo 0 R
+    · have hsle : s ≤ R - ε := by
+        rw [mem_Ioo, not_and_or, not_lt, not_lt] at hs
+        exact hs.resolve_right (not_le.2 hs0.2)
+      simp [indicator_of_notMem hs, indicator_of_mem hs0,
+        hp_le (s ^ 2) (by nlinarith [hs0.1.le])]
+    · simp [indicator_of_notMem hs, indicator_of_notMem hs0]
+
 theorem tendsto_conv_annularProfile {φ : ℂ → ℝ} (hφ : Continuous φ) (z : ℂ) {R : ℝ}
     (hR : 0 < R) {ε : ℕ → ℝ} (hε_pos : ∀ n, 0 < ε n) (hε_lt : ∀ n, ε n < R / 4)
     (hε_lim : Tendsto ε atTop (𝓝 0)) :
@@ -1116,69 +1242,14 @@ theorem tendsto_conv_annularProfile {φ : ℂ → ℝ} (hφ : Continuous φ) (z 
   obtain ⟨hp, hp_le⟩ := isProfile_annularProfile ha hab
   set β := annularProfile a b
   have hint_w : Integrable (fun w ↦ φ w * (β (‖z - w‖ ^ 2) / Real.pi)) :=
-    (hφ.mul ((hp.continuous.comp (continuous_norm.comp
-      (continuous_const.sub continuous_id) |>.pow 2)).div_const _)).integrable_of_hasCompactSupport
-      (HasCompactSupport.of_support_subset_isCompact (isCompact_closedBall z R) fun w hw ↦ by
-        by_contra hwR
-        rw [mem_closedBall, dist_comm, dist_eq_norm, not_le] at hwR
-        have h0 : β (‖z - w‖ ^ 2) = 0 := hp.vanish _ (by simp only [b]; gcongr)
-        simp [h0] at hw)
+    integrable_mul_profile hφ hR.le hp z
   have hpolar := BOC.integral_eq_integral_circleAverage z hint_w
   have hca_eq : ∀ s ∈ Ioi (0 : ℝ),
       (2 * Real.pi * s) • Real.circleAverage (fun w ↦ φ w * (β (‖z - w‖ ^ 2) / Real.pi)) z s =
-        (2 * s * β (s ^ 2)) * Real.circleAverage φ z s := fun s hs ↦ by
-    have hcongr : Real.circleAverage (fun w ↦ φ w * (β (‖z - w‖ ^ 2) / Real.pi)) z s =
-        (β (s ^ 2) / Real.pi) * Real.circleAverage φ z s := by
-      have h1 : Real.circleAverage (fun w ↦ φ w * (β (‖z - w‖ ^ 2) / Real.pi)) z s =
-          Real.circleAverage (fun w ↦ (β (s ^ 2) / Real.pi) * φ w) z s := by
-        refine Real.circleAverage_congr_sphere fun w hw ↦ ?_
-        rw [mem_sphere, dist_eq_norm, abs_of_pos hs] at hw
-        rw [norm_sub_rev, hw, mul_comm]
-      rw [h1, Real.circleAverage_def, Real.circleAverage_def]
-      simp only [smul_eq_mul, intervalIntegral.integral_const_mul]
-      ring
-    rw [smul_eq_mul, hcongr]
-    field_simp [Real.pi_pos.ne']
-  have hIoo_eq : ∫ s in Ioi (0 : ℝ), (2 * s * β (s ^ 2)) * Real.circleAverage φ z s =
-      ∫ s in Ioo (R - ε n) R, (2 * s * β (s ^ 2)) * Real.circleAverage φ z s := by
-    have hsub : Ioo (R - ε n) R ⊆ Ioi (0 : ℝ) :=
-      Ioo_subset_Ioi_self.trans (Ioi_subset_Ioi (by linarith))
-    have hzero : ∀ s ∈ Ioi (0 : ℝ), s ∉ Ioo (R - ε n) R →
-        (2 * s * β (s ^ 2)) * Real.circleAverage φ z s = 0 := fun s hs hsn ↦ by
-      rw [mem_Ioo, not_and_or, not_lt, not_lt] at hsn
-      rcases hsn with hle | hge
-      · have hs0 : 0 ≤ s := (mem_Ioi.1 hs).le
-        simp [hp_le (s ^ 2) (by simp only [a]; nlinarith)]
-      · simp [hp.vanish (s ^ 2) (by simp only [b]; gcongr)]
-    rw [← integral_indicator measurableSet_Ioi, ← integral_indicator measurableSet_Ioo]
-    congr 1; ext s
-    by_cases hs : s ∈ Ioo (R - ε n) R
-    · simp [indicator_of_mem hs, indicator_of_mem (hsub hs)]
-    · by_cases hs0 : s ∈ Ioi (0 : ℝ)
-      · simp [indicator_of_notMem hs, indicator_of_mem hs0, hzero s hs0 hs]
-      · simp [indicator_of_notMem hs, indicator_of_notMem hs0]
-  have hmass_s : ∫ s in Ioo (R - ε n) R, 2 * s * β (s ^ 2) = 1 := by
-    have h1 : ∫ s in (0 : ℝ)..R, β (s ^ 2) * (2 * s) = ∫ τ in (0 : ℝ)..b, β τ := by
-      have hsub := intervalIntegral.integral_comp_mul_deriv (a := (0 : ℝ)) (b := R)
-        (f := fun s : ℝ ↦ s ^ 2) (f' := fun s ↦ 2 * s) (g := β)
-        (fun s _ ↦ (by simpa using hasDerivAt_pow 2 s : HasDerivAt (fun x : ℝ ↦ x ^ 2) (2 * s) s))
-        (continuous_const.mul continuous_id).continuousOn hp.continuous
-      simpa [b] using hsub
-    rw [hp.mass] at h1
-    rw [← h1, intervalIntegral.integral_of_le hR.le, integral_Ioc_eq_integral_Ioo]
-    symm
-    rw [← integral_indicator measurableSet_Ioo, ← integral_indicator measurableSet_Ioo]
-    congr 1; ext s
-    by_cases hs : s ∈ Ioo (R - ε n) R
-    · have hs0 : s ∈ Ioo 0 R := ⟨by linarith [hs.1], hs.2⟩
-      simp [indicator_of_mem hs, indicator_of_mem hs0, mul_comm]
-    · by_cases hs0 : s ∈ Ioo 0 R
-      · have hsle : s ≤ R - ε n := by
-          rw [mem_Ioo, not_and_or, not_lt, not_lt] at hs
-          exact hs.resolve_right (not_le.2 hs0.2)
-        simp [indicator_of_notMem hs, indicator_of_mem hs0,
-          hp_le (s ^ 2) (by simp only [a]; nlinarith [hs0.1.le])]
-      · simp [indicator_of_notMem hs, indicator_of_notMem hs0]
+        (2 * s * β (s ^ 2)) * Real.circleAverage φ z s := fun s hs ↦
+    circleAverage_mul_profile_smul β z hs
+  have hIoo_eq := integral_Ioi_annular_eq hεn hεnR (fun s ↦ Real.circleAverage φ z s)
+  have hmass_s := integral_Ioo_annular_mass hR hεn hεnR
   have hcont_ca := continuous_circleAverage hφ z
   have hwt_int : IntegrableOn (fun s ↦ 2 * s * β (s ^ 2)) (Ioo (R - ε n) R) :=
     (((continuous_const.mul continuous_id).mul

@@ -659,7 +659,8 @@ private lemma lintegral_sq_decay_factor_le {φ : ℂ → ℝ} {ε₀ ε₁ C_roo
       ENNReal.ofReal ((C_root * (1 / R)) ^ 2)) :
     (∫⁻ w, ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) ^ (2 : ℝ)) ^
       (1 / 2 : ℝ) ≤ ENNReal.ofReal (C_root * (1 / R)) := by
-  have hle : ∫⁻ w, ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) ^ (2 : ℝ) ≤ ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
+  have hle : ∫⁻ w, ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) ^
+      (2 : ℝ) ≤ ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
     refine (lintegral_mono fun w ↦ ?_).trans hu_dec
     rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), Real.rpow_two]
     refine ENNReal.ofReal_le_ofReal ?_
@@ -674,8 +675,10 @@ private lemma lintegral_sq_decay_factor_le {φ : ℂ → ℝ} {ε₀ ε₁ C_roo
 private lemma lintegral_sq_kernel_decay {ε₀ : ℝ} (hε₀ : 0 < ε₀) (z₀ : ℂ) :
     (∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ)) ^ (1 / 2 : ℝ) =
       ENNReal.ofReal (Real.sqrt (2 * Real.pi / ε₀ ^ 2)) := by
-  have heq : ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ) = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := by
-    calc ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ) = ∫⁻ w, ENNReal.ofReal (Real.exp (-ε₀ * dist w z₀)) := by
+  have heq : ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ) =
+      ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := by
+    calc ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ)
+        = ∫⁻ w, ENNReal.ofReal (Real.exp (-ε₀ * dist w z₀)) := by
           refine lintegral_congr fun w ↦ ?_
           rw [ENNReal.ofReal_rpow_of_nonneg (Real.exp_pos _).le (by norm_num), Real.rpow_two,
             sq, ← Real.exp_add, dist_comm w z₀]; congr 2; ring
@@ -983,7 +986,8 @@ private lemma cutoff_dbar_mul_bound {φ : ℂ → ℝ} {Bχ R : ℝ} (hBχ : 0 �
     ‖f w * dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w‖ * Real.exp (-φ w) ≤
       (Bχ / R) * (fockNorm φ ∞ f).toReal := by
   have hd_le : ‖dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w‖ ≤ Bχ / R := by
-    rw [show dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w = (R⁻¹ : ℂ) * dbar (fun v ↦ (projBump v : ℂ)) (w / (R : ℂ)) from
+    rw [show dbar (fun w ↦ (projBump (w / (R : ℂ)) : ℂ)) w =
+        (R⁻¹ : ℂ) * dbar (fun v ↦ (projBump v : ℂ)) (w / (R : ℂ)) from
       dbar_bump_rescaled projBump hR0 w, norm_mul, norm_inv, Complex.norm_real,
       Real.norm_of_nonneg hR0.le]
     exact (mul_le_mul_of_nonneg_left (hB_χ_bd _) (inv_nonneg.mpr hR0.le)).trans_eq

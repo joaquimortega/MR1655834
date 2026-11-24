@@ -681,7 +681,8 @@ private lemma lap_radialTrunc_ge (ζ₀ : ℂ) (B₀ : ℝ)
   have hcomp : radialTrunc ζ₀ N = fun w ↦ (fun u ↦ radialProfile N (‖u‖ ^ 2)) (w - ζ₀) := rfl
   obtain ⟨hd1, hd2⟩ := radialProfile_derivs N (sq_nonneg ‖z - ζ₀‖)
   rw [paperLap_eq_boc_lap, hcomp, BOC.lap_comp_sub (fun u ↦ radialProfile N (‖u‖ ^ 2)) ζ₀ z,
-    BOC.lap_comp_normSq ((radialProfile_contDiffAt N (sq_nonneg _)).of_le (by simp)), hd1.deriv, hd2]
+    BOC.lap_comp_normSq ((radialProfile_contDiffAt N (sq_nonneg _)).of_le (by simp)), hd1.deriv,
+    hd2]
   set t := ‖z - ζ₀‖ ^ 2
   have ht : 0 ≤ t := sq_nonneg _
   have hFp : 0 < Real.sqrt (1 + t) := Real.sqrt_pos.mpr (by positivity)
@@ -1406,8 +1407,6 @@ theorem delin_berndtsson_decay_aux (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M)
   obtain ⟨u₀, hu₀_bound, hu₀_sol⟩ := BOC.hormander isOpen_univ hψ0_cd continuousOn_const
     (fun _ _ ↦ by positivity) hψ0_lap hg_meas.restrict hg_int0
   rw [Measure.restrict_univ] at hu₀_bound
-  have hu₀_meas : AEStronglyMeasurable u₀ volume :=
-    hu₀_sol.1.aestronglyMeasurable.mono_measure (by rw [Measure.restrict_univ])
   have hu₀_int : ∫⁻ z, ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-2 * φ z)) < ∞ := by
     have heq : (fun z ↦ ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-2 * φ z))) =
         fun z ↦ ENNReal.ofReal (‖u₀ z‖ ^ 2 * Real.exp (-(2 * φ z))) := by

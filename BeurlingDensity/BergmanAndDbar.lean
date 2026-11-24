@@ -159,7 +159,8 @@ private lemma bergmanProj_ball_indicator_bound {φ : ℂ → ℝ} {K : ℂ → �
             _ = _ := by ring
       _ = ENNReal.ofReal (C_B * B * Real.exp (-ε * (‖z‖ - R))) * volume (ball (0 : ℂ) R) :=
           setLIntegral_const _ _
-      _ = ENNReal.ofReal ((C_B * B * (Real.pi * R ^ 2) * Real.exp (ε * R)) * Real.exp (-ε * ‖z‖)) := by
+      _ = ENNReal.ofReal ((C_B * B * (Real.pi * R ^ 2) * Real.exp (ε * R)) *
+            Real.exp (-ε * ‖z‖)) := by
           rw [BOC.volume_ball_complex 0 hR.le, ← ENNReal.ofReal_mul (by positivity)]
           congr 1; rw [show Real.exp (-ε * (‖z‖ - R)) = Real.exp (ε * R) * Real.exp (-ε * ‖z‖)
             by rw [← Real.exp_add]; congr 1; ring]; ring

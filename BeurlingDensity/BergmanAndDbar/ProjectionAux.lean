@@ -547,6 +547,141 @@ lemma proj_cutoff_unit_square_cover (g : ℂ → ℂ) {R : ℝ} (hR : 0 < R)
         (Set.disjoint_left.mp (pairwise_disjoint_projSq hkne.symm) hwk₀) g)
         (fun h ↦ absurd hk₀_mem h)).trans (indicator_of_mem hwk₀ g)
 
+/-- `L²(e^{-2φ})`-membership of the solution on a piece, from its exponential decay bound. -/
+private lemma proj_piece_memLp {φ : ℂ → ℝ} {ε₀ ε₁ C_root R : ℝ} {k : ℤ × ℤ} {u : ℂ → ℂ}
+    (hφc : Continuous φ) (hu_meas : AEStronglyMeasurable u volume) (hε₀ : 0 < ε₀)
+    (hε₀ε₁ : ε₀ ≤ ε₁)
+    (hu_dec : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) ≤
+      ENNReal.ofReal ((C_root * (1 / R)) ^ 2)) :
+    MemLp (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 volume := by
+  rw [memLp_two_mul_exp_iff hφc hu_meas]
+  refine (lintegral_mono fun w ↦ ENNReal.ofReal_le_ofReal ?_).trans_lt
+    (hu_dec.trans_lt ENNReal.ofReal_lt_top)
+  have hε1 : 0 ≤ ε₁ := hε₀.le.trans hε₀ε₁
+  gcongr; linarith [mul_nonneg (by positivity : 0 ≤ 2 * ε₁)
+    (dist_nonneg (x := w) (y := projSqC k))]
+
+/-- Local `L²` bound on the unit ball around `z₀` for a solution `u` with exponential decay
+away from the square `projSqC k`. -/
+private lemma proj_piece_local_L2_bound {φ : ℂ → ℝ} {ε₀ ε₁ C_root R : ℝ} {z₀ : ℂ} {k : ℤ × ℤ}
+    {u : ℂ → ℂ} (hφc : Continuous φ) (hu_meas : AEStronglyMeasurable u volume)
+    (hε₀ : 0 < ε₀) (hε₀ε₁ : ε₀ ≤ ε₁) (hC_root : 0 ≤ C_root) (hR : 0 < R)
+    (hdist : R - 1 - ‖z₀‖ ≤ dist z₀ (projSqC k))
+    (hu_dec : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) ≤
+      ENNReal.ofReal ((C_root * (1 / R)) ^ 2)) :
+    eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 (volume.restrict (ball z₀ 1)) ≤
+      ENNReal.ofReal (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) := by
+  have hu_w_meas : AEStronglyMeasurable (fun w ↦ u w * (Real.exp (-φ w) : ℂ))
+      (volume.restrict (ball z₀ 1)) :=
+    (hu_meas.mul (Complex.continuous_ofReal.comp hφc.neg.rexp).aestronglyMeasurable).mono_measure
+      Measure.restrict_le_self
+  have hexp2 : Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2 =
+      (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2 := by
+    calc Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2
+        = Real.exp (ε₀ * (2 + ‖z₀‖ - R)) ^ 2 * (C_root * (1 / R)) ^ 2 := by
+          rw [← Real.exp_nat_mul]; congr 2; ring
+      _ = _ := (mul_pow _ _ 2).symm
+  have hsq_le : ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ) ≤
+      ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
+    calc ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ)
+        = ∫⁻ w in ball z₀ 1, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w)) :=
+          setLIntegral_congr_fun measurableSet_ball fun w _ ↦ eNorm_mul_exp_sq w
+      _ ≤ ∫⁻ w in ball z₀ 1, ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
+            ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) := by
+          refine setLIntegral_mono_ae' measurableSet_ball (ae_of_all _ fun w hw ↦ ?_)
+          rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]; refine ENNReal.ofReal_le_ofReal ?_
+          have hdw : dist w z₀ < 1 := hw
+          have htri := dist_triangle z₀ w (projSqC k); rw [dist_comm z₀ w] at htri
+          have _hdw_k : R - 2 - ‖z₀‖ ≤ dist w (projSqC k) := by linarith
+          have hexp : Real.exp (-2 * φ w) ≤ Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) *
+              Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k)) := by
+            rw [← Real.exp_add]; refine Real.exp_le_exp.mpr ?_
+            nlinarith [hε₀.le, (dist_nonneg : 0 ≤ dist w (projSqC k))]
+          exact (mul_le_mul_of_nonneg_left hexp (sq_nonneg _)).trans_eq (by ring)
+      _ = ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) * ∫⁻ w in ball z₀ 1,
+            ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) :=
+          lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
+      _ ≤ ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
+            ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
+          gcongr; exact (setLIntegral_le_lintegral _ _).trans hu_dec
+      _ = ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
+          rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, hexp2]
+  have hL2_le : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
+      (volume.restrict (ball z₀ 1)) ≤
+      ENNReal.ofReal (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) := by
+    have h1 : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
+        (volume.restrict (ball z₀ 1)) ^ 2 ≤
+        ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
+      rwa [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by norm_num) hu_w_meas,
+        ENNReal.toReal_ofNat, one_div, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul,
+        Nat.cast_ofNat, inv_mul_cancel₀ (by norm_num), ENNReal.rpow_one]
+    have h2 := ENNReal.rpow_le_rpow h1 (by norm_num : (0 : ℝ) ≤ 1 / 2)
+    rwa [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, Nat.cast_ofNat,
+      mul_one_div_cancel (by norm_num), ENNReal.rpow_one,
+      ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
+      ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at h2
+  exact hL2_le
+
+/-- Pointwise bound for the Bergman integrand `u K(z₀, ·) e^{-2φ}`. -/
+private lemma proj_piece_kernel_pointwise_bound {φ : ℂ → ℝ} {K : ℂ → ℂ → ℂ}
+    {C_B ε ε₀ R : ℝ} (hC_B : 0 < C_B) (hε₀ : 0 < ε₀) (hε₀ε : ε₀ ≤ ε)
+    (hK_bd : ∀ z ζ : ℂ, ‖K z ζ‖ ≤ C_B * Real.exp (φ z + φ ζ - ε * dist z ζ))
+    {z₀ : ℂ} {k : ℤ × ℤ} (hdist : R - 1 - ‖z₀‖ ≤ dist z₀ (projSqC k)) {u : ℂ → ℂ} (w : ℂ) :
+    ‖u w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)‖ₑ ≤
+      ENNReal.ofReal (C_B * Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) *
+        (ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) *
+          ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w))) := by
+  rw [← ofReal_norm, ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
+  refine ENNReal.ofReal_le_ofReal ?_
+  rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
+  have htri : R - 2 - ‖z₀‖ ≤ dist z₀ w + dist w (projSqC k) := by
+    linarith [dist_triangle z₀ w (projSqC k)]
+  have hexp1 : Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w) ≤
+      Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
+        Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w) := by
+    rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
+    refine Real.exp_le_exp.mpr ?_
+    have hd1 : 0 ≤ dist z₀ w := dist_nonneg; have hd2 : 0 ≤ dist w (projSqC k) := dist_nonneg
+    nlinarith [hε₀.le]
+  calc ‖u w‖ * ‖K z₀ w‖ * Real.exp (-2 * φ w)
+      ≤ ‖u w‖ * (C_B * Real.exp (φ z₀ + φ w - ε * dist z₀ w)) * Real.exp (-2 * φ w) := by
+        gcongr; exact hK_bd z₀ w
+    _ = C_B * ‖u w‖ * (Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w)) := by ring
+    _ ≤ C_B * ‖u w‖ * (Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
+          Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w)) := by
+        gcongr
+    _ = _ := by ring
+
+/-- The `L²` norm of the decaying factor `‖u‖ e^{-φ + ε₀ d(·, c)}`. -/
+private lemma lintegral_sq_decay_factor_le {φ : ℂ → ℝ} {ε₀ ε₁ C_root R : ℝ} {k : ℤ × ℤ}
+    {u : ℂ → ℂ} (hε₀ε₁ : ε₀ ≤ ε₁) (hC_root : 0 ≤ C_root) (hR : 0 < R)
+    (hu_dec : ∫⁻ w, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) ≤
+      ENNReal.ofReal ((C_root * (1 / R)) ^ 2)) :
+    (∫⁻ w, ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) ^ (2 : ℝ)) ^
+      (1 / 2 : ℝ) ≤ ENNReal.ofReal (C_root * (1 / R)) := by
+  have hle : ∫⁻ w, ENNReal.ofReal (‖u w‖ * Real.exp (-φ w + ε₀ * dist w (projSqC k))) ^ (2 : ℝ) ≤ ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
+    refine (lintegral_mono fun w ↦ ?_).trans hu_dec
+    rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), Real.rpow_two]
+    refine ENNReal.ofReal_le_ofReal ?_
+    rw [mul_pow, ← Real.exp_nat_mul, Nat.cast_ofNat]
+    have hd : 0 ≤ dist w (projSqC k) := dist_nonneg
+    gcongr; nlinarith [hε₀ε₁]
+  have hr := ENNReal.rpow_le_rpow hle (by norm_num : (0 : ℝ) ≤ 1 / 2)
+  rwa [ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
+    ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at hr
+
+/-- The `L²` norm of the kernel decay factor `e^{-(ε₀/2) d(z₀, ·)}`. -/
+private lemma lintegral_sq_kernel_decay {ε₀ : ℝ} (hε₀ : 0 < ε₀) (z₀ : ℂ) :
+    (∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ)) ^ (1 / 2 : ℝ) =
+      ENNReal.ofReal (Real.sqrt (2 * Real.pi / ε₀ ^ 2)) := by
+  have heq : ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ) = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := by
+    calc ∫⁻ w, ENNReal.ofReal (Real.exp (-(ε₀ / 2) * dist z₀ w)) ^ (2 : ℝ) = ∫⁻ w, ENNReal.ofReal (Real.exp (-ε₀ * dist w z₀)) := by
+          refine lintegral_congr fun w ↦ ?_
+          rw [ENNReal.ofReal_rpow_of_nonneg (Real.exp_pos _).le (by norm_num), Real.rpow_two,
+            sq, ← Real.exp_add, dist_comm w z₀]; congr 2; ring
+      _ = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := lintegral_exp_neg_mul_dist z₀ hε₀
+  rw [heq, ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), ← Real.sqrt_eq_rpow]
+
 lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) {K : ℂ → ℂ → ℂ}
     {C_B ε C_pt ε₁ ε₀ C_root R : ℝ}
@@ -573,13 +708,7 @@ lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M :
   have hφc := hφ.subharmonic.continuous
   have hu_meas : AEStronglyMeasurable u volume := by
     have := hu_sol.1.aestronglyMeasurable; rwa [Measure.restrict_univ] at this
-  have hu_lp : MemLp (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2 volume := by
-    rw [memLp_two_mul_exp_iff hφc hu_meas]
-    refine (lintegral_mono fun w ↦ ENNReal.ofReal_le_ofReal ?_).trans_lt
-      (hu_dec.trans_lt ENNReal.ofReal_lt_top)
-    have hε1 : 0 ≤ ε₁ := hε₀.le.trans hε₀ε₁
-    gcongr; linarith [mul_nonneg (by positivity : 0 ≤ 2 * ε₁)
-      (dist_nonneg (x := w) (y := projSqC k))]
+  have hu_lp := proj_piece_memLp hφc hu_meas hε₀ hε₀ε₁ hu_dec
   refine ⟨hu_lp, ?_⟩
   have hdisj : Disjoint (ball z₀ 1) (ball (projSqC k) 1) := by
     rw [Set.disjoint_left]; intro w hw1 hw2
@@ -594,55 +723,7 @@ lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M :
   · have hpt_z := hpt φ μ m hφ 2 one_le_two (by norm_num) z₀ H hH_diff
     rw [eLpNorm_congr_ae (hH_ae'.mono fun w (hw : H w = u w) ↦
       congrArg (· * (Real.exp (-φ w) : ℂ)) hw)] at hpt_z
-    have hu_w_meas : AEStronglyMeasurable (fun w ↦ u w * (Real.exp (-φ w) : ℂ))
-        (volume.restrict (ball z₀ 1)) :=
-      (hu_meas.mul (Complex.continuous_ofReal.comp hφc.neg.rexp).aestronglyMeasurable).mono_measure
-        Measure.restrict_le_self
-    have hexp2 : Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2 =
-        (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2 := by
-      calc Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R)) ^ 2
-          = Real.exp (ε₀ * (2 + ‖z₀‖ - R)) ^ 2 * (C_root * (1 / R)) ^ 2 := by
-            rw [← Real.exp_nat_mul]; congr 2; ring
-        _ = _ := (mul_pow _ _ 2).symm
-    have hsq_le : ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ) ≤
-        ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
-      calc ∫⁻ w in ball z₀ 1, ‖u w * (Real.exp (-φ w) : ℂ)‖ₑ ^ (2 : ℝ)
-          = ∫⁻ w in ball z₀ 1, ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w)) :=
-            setLIntegral_congr_fun measurableSet_ball fun w _ ↦ eNorm_mul_exp_sq w
-        _ ≤ ∫⁻ w in ball z₀ 1, ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
-              ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) := by
-            refine setLIntegral_mono_ae' measurableSet_ball (ae_of_all _ fun w hw ↦ ?_)
-            rw [← ENNReal.ofReal_mul (Real.exp_pos _).le]; refine ENNReal.ofReal_le_ofReal ?_
-            have hdw : dist w z₀ < 1 := hw
-            have htri := dist_triangle z₀ w (projSqC k); rw [dist_comm z₀ w] at htri
-            have _hdw_k : R - 2 - ‖z₀‖ ≤ dist w (projSqC k) := by linarith
-            have hexp : Real.exp (-2 * φ w) ≤ Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R)) *
-                Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k)) := by
-              rw [← Real.exp_add]; refine Real.exp_le_exp.mpr ?_
-              nlinarith [hε₀.le, (dist_nonneg : 0 ≤ dist w (projSqC k))]
-            exact (mul_le_mul_of_nonneg_left hexp (sq_nonneg _)).trans_eq (by ring)
-        _ = ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) * ∫⁻ w in ball z₀ 1,
-              ENNReal.ofReal (‖u w‖ ^ 2 * Real.exp (-2 * φ w + 2 * ε₁ * dist w (projSqC k))) :=
-            lintegral_const_mul' _ _ ENNReal.ofReal_ne_top
-        _ ≤ ENNReal.ofReal (Real.exp (2 * ε₀ * (2 + ‖z₀‖ - R))) *
-              ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
-            gcongr; exact (setLIntegral_le_lintegral _ _).trans hu_dec
-        _ = ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
-            rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, hexp2]
-    have hL2_le : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
-        (volume.restrict (ball z₀ 1)) ≤
-        ENNReal.ofReal (Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) := by
-      have h1 : eLpNorm (fun w ↦ u w * (Real.exp (-φ w) : ℂ)) 2
-          (volume.restrict (ball z₀ 1)) ^ 2 ≤
-          ENNReal.ofReal ((Real.exp (ε₀ * (2 + ‖z₀‖ - R)) * (C_root * (1 / R))) ^ 2) := by
-        rwa [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by norm_num) hu_w_meas,
-          ENNReal.toReal_ofNat, one_div, ← ENNReal.rpow_natCast, ← ENNReal.rpow_mul,
-          Nat.cast_ofNat, inv_mul_cancel₀ (by norm_num), ENNReal.rpow_one]
-      have h2 := ENNReal.rpow_le_rpow h1 (by norm_num : (0 : ℝ) ≤ 1 / 2)
-      rwa [← ENNReal.rpow_natCast, ← ENNReal.rpow_mul, Nat.cast_ofNat,
-        mul_one_div_cancel (by norm_num), ENNReal.rpow_one,
-        ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
-        ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at h2
+    have hL2_le := proj_piece_local_L2_bound hφc hu_meas hε₀ hε₀ε₁ hC_root hR hdist hu_dec
     have hpt' := hpt_z.trans (mul_le_mul_of_nonneg_left hL2_le zero_le)
     rw [← ENNReal.ofReal_mul hC_pt.le, ENNReal.ofReal_le_ofReal_iff (by positivity)] at hpt'
     have hexp_half : Real.exp (ε₀ * (2 + ‖z₀‖ - R)) ≤
@@ -669,47 +750,13 @@ lemma proj_piece_loc_and_bergman_bd {φ : ℂ → ℝ} {μ : Measure ℂ} {m M :
         (continuous_const.mul (continuous_const.dist continuous_id)).rexp.measurable).aemeasurable
     have hpt_int : ∀ w : ℂ, ‖u w * K z₀ w * (Real.exp (-2 * φ w) : ℂ)‖ₑ ≤
         ENNReal.ofReal (C_B * Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖))) *
-          (A w * B w) := fun w ↦ by
-      rw [← ofReal_norm, ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
-      refine ENNReal.ofReal_le_ofReal ?_
-      rw [norm_mul, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
-      have htri : R - 2 - ‖z₀‖ ≤ dist z₀ w + dist w (projSqC k) := by
-        linarith [dist_triangle z₀ w (projSqC k)]
-      have hexp1 : Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w) ≤
-          Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
-            Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w) := by
-        rw [← Real.exp_add, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
-        refine Real.exp_le_exp.mpr ?_
-        have hd1 : 0 ≤ dist z₀ w := dist_nonneg; have hd2 : 0 ≤ dist w (projSqC k) := dist_nonneg
-        nlinarith [hε₀.le]
-      calc ‖u w‖ * ‖K z₀ w‖ * Real.exp (-2 * φ w)
-          ≤ ‖u w‖ * (C_B * Real.exp (φ z₀ + φ w - ε * dist z₀ w)) * Real.exp (-2 * φ w) := by
-            gcongr; exact hK_bd z₀ w
-        _ = C_B * ‖u w‖ * (Real.exp (φ z₀ + φ w - ε * dist z₀ w) * Real.exp (-2 * φ w)) := by ring
-        _ ≤ C_B * ‖u w‖ * (Real.exp (φ z₀) * Real.exp (-(ε₀ / 2) * (R - 2 - ‖z₀‖)) *
-              Real.exp (-φ w + ε₀ * dist w (projSqC k)) * Real.exp (-(ε₀ / 2) * dist z₀ w)) := by
-            gcongr
-        _ = _ := by ring
-    have hA_sq : (∫⁻ w, A w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) ≤ ENNReal.ofReal (C_root * (1 / R)) := by
-      have hle : ∫⁻ w, A w ^ (2 : ℝ) ≤ ENNReal.ofReal ((C_root * (1 / R)) ^ 2) := by
-        refine (lintegral_mono fun w ↦ ?_).trans hu_dec
-        rw [ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), Real.rpow_two]
-        refine ENNReal.ofReal_le_ofReal ?_
-        rw [mul_pow, ← Real.exp_nat_mul, Nat.cast_ofNat]
-        have hd : 0 ≤ dist w (projSqC k) := dist_nonneg
-        gcongr; nlinarith [hε₀ε₁]
-      have hr := ENNReal.rpow_le_rpow hle (by norm_num : (0 : ℝ) ≤ 1 / 2)
-      rwa [ENNReal.ofReal_rpow_of_nonneg (sq_nonneg _) (by norm_num),
-        ← Real.sqrt_eq_rpow, Real.sqrt_sq (by positivity)] at hr
+          (A w * B w) := fun w ↦
+      proj_piece_kernel_pointwise_bound hC_B hε₀ hε₀ε hK_bd hdist w
+    have hA_sq : (∫⁻ w, A w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) ≤ ENNReal.ofReal (C_root * (1 / R)) :=
+      lintegral_sq_decay_factor_le hε₀ε₁ hC_root hR hu_dec
     have hB_sq : (∫⁻ w, B w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) =
-        ENNReal.ofReal (Real.sqrt (2 * Real.pi / ε₀ ^ 2)) := by
-      have heq : ∫⁻ w, B w ^ (2 : ℝ) = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := by
-        calc ∫⁻ w, B w ^ (2 : ℝ) = ∫⁻ w, ENNReal.ofReal (Real.exp (-ε₀ * dist w z₀)) := by
-              refine lintegral_congr fun w ↦ ?_
-              rw [ENNReal.ofReal_rpow_of_nonneg (Real.exp_pos _).le (by norm_num), Real.rpow_two,
-                sq, ← Real.exp_add, dist_comm w z₀]; congr 2; ring
-          _ = ENNReal.ofReal (2 * Real.pi / ε₀ ^ 2) := lintegral_exp_neg_mul_dist z₀ hε₀
-      rw [heq, ENNReal.ofReal_rpow_of_nonneg (by positivity) (by norm_num), ← Real.sqrt_eq_rpow]
+        ENNReal.ofReal (Real.sqrt (2 * Real.pi / ε₀ ^ 2)) :=
+      lintegral_sq_kernel_decay hε₀ z₀
     have hcs : ∫⁻ w, A w * B w ≤
         (∫⁻ w, A w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) * (∫⁻ w, B w ^ (2 : ℝ)) ^ (1 / 2 : ℝ) := by
       simpa only [Pi.mul_apply] using ENNReal.lintegral_mul_le_Lp_mul_Lq volume

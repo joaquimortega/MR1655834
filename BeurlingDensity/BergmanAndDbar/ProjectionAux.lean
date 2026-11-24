@@ -414,9 +414,11 @@ lemma memFock_infty_pointwise_le {φ : ℂ → ℝ} {f : ℂ → ℂ} (hf : MemF
   rw [← ENNReal.ofReal_toReal hf.2.ne] at h1
   exact (ENNReal.ofReal_le_ofReal_iff ENNReal.toReal_nonneg).mp h1
 
+/-- The half-open unit square `[k₁, k₁+1) × [k₂, k₂+1)` in `ℂ` indexed by `k ∈ ℤ²`. -/
 def projSq (k : ℤ × ℤ) : Set ℂ :=
   {z : ℂ | (k.1 : ℝ) ≤ z.re ∧ z.re < k.1 + 1 ∧ (k.2 : ℝ) ≤ z.im ∧ z.im < k.2 + 1}
 
+/-- The center of the unit square `projSq k`. -/
 def projSqC (k : ℤ × ℤ) : ℂ := ⟨(k.1 : ℝ) + 1 / 2, (k.2 : ℝ) + 1 / 2⟩
 
 lemma projSq_sub_ball (k : ℤ × ℤ) : projSq k ⊆ ball (projSqC k) 1 := by
@@ -837,6 +839,8 @@ lemma integrable_mul_bergmanKernel_of_memLp2 {φ : ℂ → ℝ} (hφc : Continuo
       = v w * K z₀ w * ((Real.exp (-φ w) : ℂ) * (Real.exp (-φ w) : ℂ)) := by ring
     _ = v w * K z₀ w * (Real.exp (-2 * φ w) : ℂ) := by rw [hexp]
 
+/-- A smooth bump function on `ℂ` equal to `1` on the closed unit ball and supported in the
+ball of radius `2`. -/
 def projBump : ContDiffBump (0 : ℂ) := ⟨1, 2, zero_lt_one, one_lt_two⟩
 
 lemma bergmanProj_cutoff_tendsto {φ : ℂ → ℝ} (hφc : Continuous φ)

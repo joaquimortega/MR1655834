@@ -9,11 +9,9 @@ literature/
 *.pdf
 !fixed/paper.pdf
 
-# The working files of the corrected versions stay local; only the clean corrected paper
-# (fixed/paper.tex, fixed/paper.pdf) is committed (author's request). The original and the
-# red-marked versions are not committed.
+# The corrected versions stay local; only the corrected paper's PDF (fixed/paper.pdf) is
+# committed (author's request). Its TeX source, the original and the red-marked versions are not.
 fixed/*
-!fixed/paper.tex
 !fixed/paper.pdf
 
 # Scratch files

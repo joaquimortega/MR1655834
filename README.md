@@ -7,8 +7,7 @@ A Lean 4 / Mathlib formalization of
 > [doi:10.1007/BF02788702](https://doi.org/10.1007/BF02788702), MR1655834.
 
 Page references ("p. 254") are to the journal pagination. A corrected version of the paper, which
-incorporates the errata found during the formalization, is in [`fixed/paper.pdf`](fixed/paper.pdf)
-(source `fixed/paper.tex`, AMS-TeX).
+incorporates the errata found during the formalization, is in [`fixed/paper.pdf`](fixed/paper.pdf).
 
 ## What the paper proves
 
@@ -90,7 +89,7 @@ lake comparator --config comparator/config.json
 | `blueprint/` | Detailed blueprint with proofs and verbatim Lean statements, one file per module. |
 | `reviews/` | Independent referee reports on the blueprint and the statements. |
 | `comparator/`, `BDChallenge.lean`, `BDSolution.lean` | Comparator setup. |
-| `fixed/paper.tex`, `fixed/paper.pdf` | Corrected paper. |
+| `fixed/paper.pdf` | Corrected paper (its AMS-TeX source and the red-marked version are kept locally). |
 | `NOTEBOOK.md` | Errata and remarks. |
 | `formalization.yaml` | Metadata ([schema v0.4](https://github.com/mathlib-initiative/formalization.yaml)). |
 

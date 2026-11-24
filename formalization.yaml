@@ -327,8 +327,8 @@ automation:
           3. Seven Sonnet refactoring subagents for the Tau Ceti quality pass (proof length,
              duplicates), on disjoint file groups; the coordinator then removed the remaining
              duplicates and unused hypotheses and added copyright headers.
-          4. One agent for the corrected TeX versions: fixed/paper.tex and fixed/paper.pdf are
-             committed at the author's request; the original and red-marked versions stay local.
+          4. One agent for the corrected TeX versions: only fixed/paper.pdf is committed, at
+             the author's request; its TeX source and the original and red-marked versions stay local.
   spend_usd: "not tracked (subscription usage)"
   notes: >-
     Agents found no false statement. The statement checks (scripts/check_statements.py against

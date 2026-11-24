@@ -267,6 +267,10 @@ editorial differences found by page-by-page visual inspection are:
      inequality potentially false without `P_I` (though the subsequent Cauchy–Schwarz bound
      `≤ ‖P_S k_i - k_i‖ ‖k*_i‖` remains valid since `‖P_I‖ ≤ 1`). Also `‖P_S k_i - k_i‖ ≤ ε` gives
      `(1 - C ε) #{I ∩ D(z, R)}` with `C = sup_i ‖k*_i‖`, not `(1 - ε)` directly.
+  3. *Simplification (S), found in the quality pass:* the trace comparison is a fact about any
+     inner product space: if `W_I = span(k_i)` has a biorthogonal family `k*_i` with
+     `‖k*_i‖ ≤ M_I`, then `∑_i (1 - M_I ‖k_i - P_S k_i‖) ≤ tr(P_I P_S |_{W_I}) ≤ dim W_S`; no property
+     of `𝓕²_φ` is used (`Comparison/TraceAux.lean`).
 
 - **N-15 (T/G, p. 258, Lemma 4 — tail bound):**
   1. The second `≤` in `∑_{|s-i|>ρ} e^{-φ(s)} |k(s,i)| ‖k̃(w,s)‖ ≤ ∑_{|s-i|>ρ} e^{-ε|i-s|}` should
@@ -283,6 +287,11 @@ editorial differences found by page-by-page visual inspection are:
      interpolating for `𝓕^2_φ` whenever `D^+_φ(Λ) < 2/π`." This is backwards: to bound
      `D^+_φ(Γ)` from above using Lemma 4, `Λ` must be a **sampling** sequence with
      `D^+_φ(Λ) = D^-_φ(Λ) = 2/(π - ε) > 2/π`, constructed using **Theorem 2b of [1]**!
+  3. *Simplification (S):* the "easy to check" density of the auxiliary sequence `Λ` (one point
+     in each rectangle of mass `c = (π ± ε)/2`) reduces to the two-sided count bound
+     `∫_{D(z,R-D_0)} Δφ ≤ c · #(Λ ∩ D(z,R)) ≤ ∫_{D(z,R+D_0)} Δφ`, with `D_0` a bound for the
+     diameters of the rectangles; both densities follow from it at once
+     (`NonstrictDensity/StripAux.lean`).
 
 - **N-17 (E/G/T, pp. 258–259, Proposition 4):**
   1. *Hidden hypothesis:* For `p = ∞`, Proposition 4 is **false** unless `Γ` is a finite union of
@@ -351,6 +360,10 @@ editorial differences found by page-by-page visual inspection are:
      correction works **directly for any (nonlinear) interpolating sequence `Γ` in `𝓕^p_φ`** (all
      `1 ≤ p ≤ ∞`) with `δ` depending only on `M_Γ, M, p` — NO linearity assumption and NO
      `+ ε|z|²` space enlargement needed! This repairs both Lemma 6 and the entire §6 argument.
+  6. *Simplification (S):* the iteration at the end of the proof of Lemma 6 is an abstract
+     Neumann-series fact: if every datum of norm `≤ 1` can be interpolated up to an error of norm
+     `≤ 1/2` by a function of norm `≤ K_0`, then every datum is interpolated exactly with norm
+     `≤ 2K_0` times its norm (`exists_interpolant_of_contraction_step`).
 
 - **N-20 (E/G/T, p. 262, Lemma 7):**
   1. *False for large `ε`:* Like Lemma 5 (N-18.1), `K / ε^α` fails as `ε → ∞` for `p = ∞` and for
@@ -409,7 +422,8 @@ editorial differences found by page-by-page visual inspection are:
   1. For the first sentence ("removal of a point yields either a sampling sequence or a non-uniqueness
      set"), closedness of the projected range `π(Y)` when `Y ∩ ℂ e_{γ_0} = {0}` uses that
      `Y + ℂ e_{γ_0}` is closed (sum of a closed subspace and a 1-dimensional subspace; in Lean an
-     elementary 5-line `Metric.infDist(e_{γ_0}, Y) > 0` argument avoids Hahn–Banach altogether).
+     elementary `Metric.infDist(e_{γ_0}, Y) > 0` argument avoids Hahn–Banach altogether; the
+     formalization finally uses the even simpler dichotomy of item 4).
   2. For the second sentence (switching from `γ_0` to any `γ_1 ∈ Γ`), if `γ_1` is a zero of `f`
      of multiplicity `k ≥ 1`, one must divide by `(z - γ_1)^k` (not just `z - γ_1`), forming
      `g(z) = ((z - γ_0) / (z - γ_1)^k) f(z) ∈ 𝓕^p_φ`.

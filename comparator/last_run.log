@@ -1,0 +1,37 @@
+Resolving dependencies
+Building BDChallenge
+⚠ [18250/18252] Built BDChallenge (3.5s)
+warning: BDChallenge.lean:226:8: declaration uses `sorry`
+warning: BDChallenge.lean:234:8: declaration uses `sorry`
+warning: BDChallenge.lean:240:8: declaration uses `sorry`
+warning: BDChallenge.lean:246:8: declaration uses `sorry`
+warning: BDChallenge.lean:253:8: declaration uses `sorry`
+warning: BDChallenge.lean:264:8: declaration uses `sorry`
+warning: BDChallenge.lean:271:8: declaration uses `sorry`
+warning: BDChallenge.lean:278:8: declaration uses `sorry`
+warning: BDChallenge.lean:287:8: declaration uses `sorry`
+warning: BDChallenge.lean:295:8: declaration uses `sorry`
+warning: BDChallenge.lean:305:8: declaration uses `sorry`
+warning: BDChallenge.lean:313:8: declaration uses `sorry`
+warning: BDChallenge.lean:320:8: declaration uses `sorry`
+warning: BDChallenge.lean:327:8: declaration uses `sorry`
+warning: BDChallenge.lean:334:8: declaration uses `sorry`
+warning: BDChallenge.lean:343:8: declaration uses `sorry`
+warning: BDChallenge.lean:350:8: declaration uses `sorry`
+warning: BDChallenge.lean:357:8: declaration uses `sorry`
+warning: BDChallenge.lean:364:8: declaration uses `sorry`
+warning: BDChallenge.lean:372:8: declaration uses `sorry`
+warning: BDChallenge.lean:381:8: declaration uses `sorry`
+warning: BDChallenge.lean:392:8: declaration uses `sorry`
+warning: BDChallenge.lean:402:8: declaration uses `sorry`
+warning: BDChallenge.lean:413:8: declaration uses `sorry`
+Build completed successfully (18252 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, BD.theorem1, BD.theorem1_top, BD.theorem2, BD.theorem3, BD.theoremA, BD.theoremB, BD.isSampling_top_iff_zero, BD.general_weight_reduction, BD.lemma1_pointwise, BD.lemma1_grad, BD.lemma1_grad_false_of_lt_one, BD.prop1, BD.prop2, BD.prop3, BD.lemma3, BD.lemma4, BD.corollary1_sampling, BD.corollary1_interp, BD.prop4, BD.corollary2, BD.lemma5, BD.lemma6, BD.lemma7, BD.lemma8, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from BDChallenge
+Building BDSolution
+✔ [18390/18392] Built BDSolution (3.5s)
+Build completed successfully (18392 jobs).
+Exporting #[Quot, Quot.mk, Quot.lift, Quot.ind, BD.theorem1, BD.theorem1_top, BD.theorem2, BD.theorem3, BD.theoremA, BD.theoremB, BD.isSampling_top_iff_zero, BD.general_weight_reduction, BD.lemma1_pointwise, BD.lemma1_grad, BD.lemma1_grad_false_of_lt_one, BD.prop1, BD.prop2, BD.prop3, BD.lemma3, BD.lemma4, BD.corollary1_sampling, BD.corollary1_interp, BD.prop4, BD.corollary2, BD.lemma5, BD.lemma6, BD.lemma7, BD.lemma8, propext, Quot.sound, Classical.choice, Nat.add, Nat.sub, Nat.mul, Nat.pow, Nat.gcd, Nat.div, Nat.mod, Nat.beq, Nat.ble, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight, String.ofList, Char.ofNat, List, eagerReduce, Nat, String, String.mk, Char, optParam, autoParam, semiOutParam, outParam] from BDSolution
+Running Lean default kernel on solution
+Lean default kernel accepts the solution
+Your solution is okay!
+exit=0

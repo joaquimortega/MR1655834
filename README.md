@@ -106,7 +106,20 @@ Mechanical filters, all passing on the final tree:
   **0 warnings, 0 infos**; every file has a Mathlib-style copyright header and a module docstring;
   longest file 1458 lines;
 - Mathlib environment linters (`#lint in BeurlingDensity`, 15 linters incl. `docBlame`,
-  `unusedArguments`): **0 errors in 1161 declarations**.
+  `unusedArguments`): **0 errors in 1161 declarations**;
+- all 52 files are in the import closure of `BeurlingDensity.Main` (so all are compiled and
+  linted by `lake build BeurlingDensity`); no duplicate imports.
+
+Not applied (or only partly):
+
+- Tau Ceti requires every file to be a `module`; here only `Defs.lean` is (it must be, for the
+  comparator challenge); the proof files use plain `import`.
+- Tau Ceti's size guard for *new* files (1000–1250 lines) is not met by 5 files (1257–1458 lines);
+  all files are within the 1500-line `longFile` limit.
+- The Mathlib header linter only inspects files imported directly by the library root (here
+  `Main.lean`); the copyright headers of the other files were added by a script and are not
+  linter-checked.
+- The vendored library `BerndtssonOrtegaCerda/` (companion project) was outside the pass.
 
 ```
 Quality pass:
@@ -127,8 +140,8 @@ Quality pass:
 - Q5 proofs: changed (partly declined) — every declaration over 100 lines was split (49 of them,
   up to 807 lines, e.g. the Riesz-representation argument for weak limits of weights, Theorem A's
   local solutions, Lemma 3, Lemmas 5–6); no declaration now exceeds 100 lines (1100 declarations).
-  121 declarations of 51–100 lines remain: mostly long signatures (up to 37 lines) or single
-  calc/assembly chains; declined as not worth artificial cuts.
+  121 declarations of 51–100 lines remain and were not split (declined: out of scope of this
+  pass).
 ```
 
 ## Provenance

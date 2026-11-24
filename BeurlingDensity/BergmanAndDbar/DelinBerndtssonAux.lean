@@ -136,6 +136,197 @@ def fockSubspace (φ : ℂ → ℝ) (_hφ : Continuous φ) :
     simp only [Pi.smul_apply, smul_eq_mul, hzx] at hz ⊢
     rw [hz]; ring
 
+/-- The successive differences `fs 0, fs 1 - fs 0, fs 2 - fs 1, …` of a sequence of functions. -/
+private def diffSeq (fs : ℕ → ℂ → ℂ) : ℕ → ℂ → ℂ
+  | 0 => fs 0
+  | k + 1 => fun z ↦ fs (k + 1) z - fs k z
+
+/-- The partial sums of `diffSeq fs` telescope to `fs`. -/
+private lemma sum_diffSeq (fs : ℕ → ℂ → ℂ) (z : ℂ) (m : ℕ) :
+    ∑ i ∈ Finset.range (m + 1), diffSeq fs i z = fs m z := by
+  induction m with
+  | zero => simp [diffSeq]
+  | succ k ih =>
+    rw [Finset.sum_range_succ, ih]
+    simp [diffSeq]
+
+/-- The differences of a sequence in the Fock space are in the Fock space. -/
+private lemma memFock_diffSeq {φ : ℂ → ℝ} {fs : ℕ → ℂ → ℂ} (hfs : ∀ k, MemFock φ 2 (fs k))
+    (k : ℕ) : MemFock φ 2 (diffSeq fs k) := by
+  cases k with
+  | zero => exact hfs 0
+  | succ k =>
+    simpa only [diffSeq, sub_eq_add_neg] using memFock_add one_le_two (hfs (k + 1))
+      (by simpa using memFock_smul (-1 : ℂ) (hfs k))
+
+/-- If `σ k` is represented by `fs k` and `dist (σ k) y < 2^{-(k+2)}`, then the Fock norm of the
+`(k+1)`-st difference is at most `2^{-(k+1)}`. -/
+private lemma fockNorm_diffSeq_le {φ : ℂ → ℝ} {σ : ℕ → Lp ℂ 2 volume} {y : Lp ℂ 2 volume}
+    {fs : ℕ → ℂ → ℂ}
+    (hσ_ae : ∀ k, ∀ᵐ z ∂volume, (σ k : ℂ → ℂ) z = fs k z * (Real.exp (-φ z) : ℂ))
+    (hσ_dist : ∀ k, dist (σ k) y < (1 / 2 : ℝ) ^ (k + 2)) (k : ℕ) :
+    fockNorm φ 2 (diffSeq fs (k + 1)) ≤ ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + 1)) := by
+  have h1 : fockNorm φ 2 (diffSeq fs (k + 1)) = ENNReal.ofReal ‖σ (k + 1) - σ k‖ := by
+    have hae : (fun z ↦ diffSeq fs (k + 1) z * (Real.exp (-φ z) : ℂ)) =ᵐ[volume]
+        ((σ (k + 1) - σ k : Lp ℂ 2 volume) : ℂ → ℂ) := by
+      filter_upwards [Lp.coeFn_sub (σ (k + 1)) (σ k), hσ_ae (k + 1), hσ_ae k]
+        with z hz h1 h2
+      simp only [diffSeq, Pi.sub_apply, h1, h2] at hz ⊢
+      rw [hz]; ring
+    simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
+    rw [eLpNorm_congr_ae hae, Lp.norm_def,
+      ENNReal.ofReal_toReal (Lp.memLp _).eLpNorm_lt_top.ne]
+  have hdist : ‖σ (k + 1) - σ k‖ < (1 / 2 : ℝ) ^ (k + 1) := by
+    calc ‖σ (k + 1) - σ k‖ = dist (σ (k + 1)) (σ k) := (dist_eq_norm _ _).symm
+      _ ≤ dist (σ (k + 1)) y + dist y (σ k) := dist_triangle _ _ _
+      _ < (1 / 2 : ℝ) ^ (k + 3) + (1 / 2 : ℝ) ^ (k + 2) := by
+          rw [dist_comm y (σ k)]; exact add_lt_add (hσ_dist (k + 1)) (hσ_dist k)
+      _ ≤ (1 / 2 : ℝ) ^ (k + 1) := by ring_nf; linarith [show (0 : ℝ) < (1 / 2) ^ k by positivity]
+  exact h1.trans_le (ENNReal.ofReal_le_ofReal hdist.le)
+
+/-- The geometric series `∑_{k ≥ 0} 2^{-(k+n+1)}` equals `2^{-n}` in `ℝ≥0∞`. -/
+private lemma tsum_ofReal_half_pow_add (n : ℕ) :
+    ∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + n + 1)) = ENNReal.ofReal ((1 / 2 : ℝ) ^ n) := by
+  calc ∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + n + 1))
+      = ENNReal.ofReal ((1 / 2 : ℝ) ^ (n + 1)) * ∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ k) := by
+        rw [← ENNReal.tsum_mul_left]
+        congr 1; ext k
+        rw [← ENNReal.ofReal_mul (by positivity)]
+        congr 1
+        rw [← pow_add, add_comm (n + 1) k, add_assoc]
+    _ = ENNReal.ofReal ((1 / 2 : ℝ) ^ (n + 1)) * 2 := by
+        have hg : (∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ k)) = 2 := by
+          have heq : (fun k : ℕ ↦ ENNReal.ofReal ((1 / 2 : ℝ) ^ k)) =
+              fun k ↦ (1 / 2 : ℝ≥0∞) ^ k := by
+            ext k; rw [ENNReal.ofReal_pow (by positivity)]; simp
+          rw [heq, ENNReal.tsum_geometric]; norm_num
+        rw [hg]
+    _ = ENNReal.ofReal ((1 / 2 : ℝ) ^ n) := by
+        rw [ENNReal.ofReal_pow (by positivity), pow_succ, mul_assoc]
+        have h2 : ENNReal.ofReal (1 / 2 : ℝ) * 2 = 1 := by
+          rw [ENNReal.ofReal_div_of_pos (by positivity)]
+          norm_num
+          exact ENNReal.inv_mul_cancel (by norm_num) (by norm_num)
+        rw [h2, mul_one, ENNReal.ofReal_pow (by positivity)]
+
+/-- Tail estimate for the Fock norms of the differences. -/
+private lemma tsum_fockNorm_diffSeq_tail_le {φ : ℂ → ℝ} {fs : ℕ → ℂ → ℂ}
+    (hgs_norm : ∀ k, fockNorm φ 2 (diffSeq fs (k + 1)) ≤ ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + 1)))
+    (n : ℕ) :
+    (∑' k : ℕ, fockNorm φ 2 (diffSeq fs (k + (n + 1)))) ≤ ENNReal.ofReal ((1 / 2 : ℝ) ^ n) :=
+  calc ∑' k : ℕ, fockNorm φ 2 (diffSeq fs (k + (n + 1)))
+      ≤ ∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + n + 1)) :=
+        tsum_le_tsum fun k ↦ hgs_norm (k + n)
+    _ = _ := tsum_ofReal_half_pow_add n
+
+/-- The Fock norms of the differences are summable. -/
+private lemma tsum_fockNorm_diffSeq_lt_top {φ : ℂ → ℝ} {fs : ℕ → ℂ → ℂ}
+    (hfs : ∀ k, MemFock φ 2 (fs k))
+    (htail_bound : ∀ n : ℕ, (∑' k : ℕ, fockNorm φ 2 (diffSeq fs (k + (n + 1)))) ≤
+      ENNReal.ofReal ((1 / 2 : ℝ) ^ n)) :
+    (∑' k, fockNorm φ 2 (diffSeq fs k)) < ∞ := by
+  have hle : (∑' k, fockNorm φ 2 (diffSeq fs k)) ≤
+      fockNorm φ 2 (diffSeq fs 0) + ENNReal.ofReal 1 := by
+    rw [ENNReal.tsum_eq_iSup_nat]
+    refine iSup_le fun N ↦ ?_
+    cases N with
+    | zero => simp
+    | succ m =>
+      rw [Finset.sum_range_succ']
+      have hpart : (∑ i ∈ Finset.range m, fockNorm φ 2 (diffSeq fs (i + 1))) ≤
+          ∑' k, fockNorm φ 2 (diffSeq fs (k + 1)) :=
+        Summable.sum_le_tsum (Finset.range m) (fun _ _ ↦ zero_le) CompleteLattice.summable
+      rw [add_comm]
+      exact add_le_add le_rfl (hpart.trans (by simpa using htail_bound 0))
+  exact hle.trans_lt (ENNReal.add_lt_top.mpr ⟨(hfs 0).2, ENNReal.ofReal_lt_top⟩)
+
+/-- Pointwise summability of a series of Fock functions with summable Fock norms. -/
+private lemma summable_diffSeq_apply {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) {gs : ℕ → ℂ → ℂ} (hgs_mem : ∀ k, MemFock φ 2 (gs k))
+    (hsum_gs : (∑' k, fockNorm φ 2 (gs k)) < ∞) (z : ℂ) : Summable (fun k ↦ gs k z) := by
+  obtain ⟨C₀, hC₀, hpt⟩ := lemma1_pointwise M (hφ.hm.trans_le hφ.hmM)
+  have hsr : Summable fun k ↦ (fockNorm φ 2 (gs k)).toReal :=
+    ENNReal.summable_toReal hsum_gs.ne
+  refine Summable.of_norm_bounded (hsr.mul_left (C₀ * Real.exp (φ z))) fun k ↦ ?_
+  have hk := hpt φ μ m hφ 2 one_le_two (gs k) (hgs_mem k) z
+  rw [← ENNReal.ofReal_toReal (hgs_mem k).2.ne, ← ENNReal.ofReal_mul hC₀.le,
+    ENNReal.ofReal_le_ofReal_iff (by positivity)] at hk
+  calc ‖gs k z‖ = (‖gs k z‖ * Real.exp (-φ z)) * Real.exp (φ z) := by
+        rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
+    _ ≤ (C₀ * (fockNorm φ 2 (gs k)).toReal) * Real.exp (φ z) := by gcongr
+    _ = C₀ * Real.exp (φ z) * (fockNorm φ 2 (gs k)).toReal := by ring
+
+/-- Elementary: `2^{-(n+2)} ≤ 1/(n+1)`. -/
+private lemma half_pow_add_two_le (n : ℕ) : (1 / 2 : ℝ) ^ (n + 2) ≤ 1 / ((n : ℝ) + 1) := by
+  have hn1 : (n : ℝ) + 1 ≤ 2 ^ (n + 2) := by
+    have : n + 1 ≤ 2 ^ (n + 2) := by
+      induction n with
+      | zero => norm_num
+      | succ k ih =>
+        calc k + 1 + 1 = (k + 1) + 1 := rfl
+          _ ≤ 2 ^ (k + 2) + 2 ^ (k + 2) := by omega
+          _ = 2 ^ (k + 3) := by ring
+    exact_mod_cast this
+  rw [one_div_pow]
+  exact one_div_le_one_div_of_le (by positivity) hn1
+
+/-- A sequence with `dist (σ k) y < 2^{-(k+2)}` converges to `y`. -/
+private lemma tendsto_of_dist_lt_half_pow {E : Type*} [PseudoMetricSpace E] {σ : ℕ → E} {y : E}
+    (hσ_dist : ∀ k, dist (σ k) y < (1 / 2 : ℝ) ^ (k + 2)) : Tendsto σ atTop (𝓝 y) := by
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  obtain ⟨N, hN⟩ := exists_nat_one_div_lt hε
+  refine ⟨N, fun n hn ↦ (hσ_dist n).trans_le ?_⟩
+  have h2 : (1 / ((n : ℝ) + 1)) ≤ 1 / ((N : ℝ) + 1) :=
+    one_div_le_one_div_of_le (by positivity) (by gcongr)
+  exact (half_pow_add_two_le n).trans (h2.trans hN.le)
+
+/-- The tail identity `F - fs n = ∑_{k} gs (k + n + 1)` for `F = ∑ gs`. -/
+private lemma tsum_diffSeq_sub_eq (fs : ℕ → ℂ → ℂ)
+    (hsumm : ∀ z, Summable (fun k ↦ diffSeq fs k z)) (n : ℕ) :
+    (fun z ↦ (∑' k, diffSeq fs k z) - fs n z) = fun z ↦ ∑' k, diffSeq fs (k + (n + 1)) z := by
+  ext z
+  have hsp := (hsumm z).sum_add_tsum_nat_add (n + 1)
+  rw [sum_diffSeq] at hsp
+  exact eq_sub_of_add_eq' hsp |>.symm
+
+/-- The `L²` classes `σ n` converge to the class of `F = ∑ gs`, where `gs = diffSeq fs`. -/
+private lemma tendsto_of_diffSeq {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
+    (hφ : IsBoundedLapWeight φ μ m M) {σ : ℕ → Lp ℂ 2 volume} {fs : ℕ → ℂ → ℂ}
+    (hσ_ae : ∀ k, ∀ᵐ z ∂volume, (σ k : ℂ → ℂ) z = fs k z * (Real.exp (-φ z) : ℂ))
+    (hgs_mem : ∀ k, MemFock φ 2 (diffSeq fs k))
+    (htail_bound : ∀ n : ℕ, (∑' k : ℕ, fockNorm φ 2 (diffSeq fs (k + (n + 1)))) ≤
+      ENNReal.ofReal ((1 / 2 : ℝ) ^ n))
+    (hsum_gs : (∑' k, fockNorm φ 2 (diffSeq fs k)) < ∞)
+    (hF_lp : MemLp (fun z ↦ (∑' k, diffSeq fs k z) * (Real.exp (-φ z) : ℂ)) 2 volume) :
+    Tendsto σ atTop (𝓝 hF_lp.toLp) := by
+  rw [Metric.tendsto_atTop]
+  intro ε hε
+  obtain ⟨N, hN⟩ := exists_pow_lt_of_lt_one hε (by norm_num : (1 / 2 : ℝ) < 1)
+  refine ⟨N, fun n hn ↦ ?_⟩
+  have htail_sum : (∑' k, fockNorm φ 2 (diffSeq fs (k + (n + 1)))) < ∞ :=
+    (htail_bound n).trans_lt ENNReal.ofReal_lt_top
+  obtain ⟨_, hR_norm, _⟩ := fock_tsum_memFock hφ one_le_two
+    (fun k ↦ hgs_mem (k + (n + 1))) htail_sum
+  have hdiff_eq := tsum_diffSeq_sub_eq fs (summable_diffSeq_apply hφ hgs_mem hsum_gs) n
+  have hae : ((hF_lp.toLp - σ n : Lp ℂ 2 volume) : ℂ → ℂ) =ᵐ[volume]
+      fun z ↦ ((∑' k, diffSeq fs k z) - fs n z) * (Real.exp (-φ z) : ℂ) := by
+    filter_upwards [Lp.coeFn_sub hF_lp.toLp (σ n), hF_lp.coeFn_toLp, hσ_ae n] with z hz h1 h2
+    rw [Pi.sub_apply] at hz
+    rw [hz, h1, h2]; ring
+  have hdist_eq : dist (σ n) hF_lp.toLp =
+      (fockNorm φ 2 (fun z ↦ (∑' k, diffSeq fs k z) - fs n z)).toReal := by
+    rw [dist_comm, dist_eq_norm, Lp.norm_def, eLpNorm_congr_ae hae]
+    simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
+  rw [hdist_eq, hdiff_eq]
+  have hpow_le : (1 / 2 : ℝ) ^ n < ε :=
+    (pow_le_pow_of_le_one (by positivity) (by norm_num : (1 / 2 : ℝ) ≤ 1) hn).trans_lt hN
+  have hle_tail : fockNorm φ 2 (fun z ↦ ∑' k, diffSeq fs (k + (n + 1)) z) < ENNReal.ofReal ε :=
+    hR_norm.trans_lt ((htail_bound n).trans_lt (ENNReal.ofReal_lt_ofReal_iff hε |>.mpr hpow_le))
+  have hne : fockNorm φ 2 (fun z ↦ ∑' k, diffSeq fs (k + (n + 1)) z) ≠ ∞ :=
+    (hle_tail.trans ENNReal.ofReal_lt_top).ne
+  rwa [← ENNReal.ofReal_lt_ofReal_iff hε, ENNReal.ofReal_toReal hne]
+
 lemma isClosed_fockSubspace {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) :
     IsClosed (fockSubspace φ hφ.subharmonic.continuous).carrier := by
@@ -149,152 +340,18 @@ lemma isClosed_fockSubspace {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     exact ⟨σ, fun k ↦ (hσ k).1, fun k ↦ by simpa [dist_comm] using (hσ k).2⟩
   obtain ⟨σ, hσ_mem, hσ_dist⟩ := hseq
   choose fs hfs hσ_ae using hσ_mem
-  let gs : ℕ → ℂ → ℂ := fun k ↦ match k with
-    | 0 => fs 0
-    | k + 1 => fun z ↦ fs (k + 1) z - fs k z
-  have hgs_mem : ∀ k, MemFock φ 2 (gs k) := fun k ↦ by
-    cases k with
-    | zero => exact hfs 0
-    | succ k =>
-      simpa only [gs, sub_eq_add_neg] using memFock_add one_le_two (hfs (k + 1))
-        (by simpa using memFock_smul (-1 : ℂ) (hfs k))
-  have hgs_norm : ∀ k, fockNorm φ 2 (gs (k + 1)) ≤ ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + 1)) := by
-    intro k
-    have h1 : fockNorm φ 2 (gs (k + 1)) = ENNReal.ofReal ‖σ (k + 1) - σ k‖ := by
-      have hae : (fun z ↦ gs (k + 1) z * (Real.exp (-φ z) : ℂ)) =ᵐ[volume]
-          ((σ (k + 1) - σ k : Lp ℂ 2 volume) : ℂ → ℂ) := by
-        filter_upwards [Lp.coeFn_sub (σ (k + 1)) (σ k), hσ_ae (k + 1), hσ_ae k]
-          with z hz h1 h2
-        simp only [gs, Pi.sub_apply, h1, h2] at hz ⊢
-        rw [hz]; ring
-      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-      rw [eLpNorm_congr_ae hae, Lp.norm_def,
-        ENNReal.ofReal_toReal (Lp.memLp _).eLpNorm_lt_top.ne]
-    have hdist : ‖σ (k + 1) - σ k‖ < (1 / 2 : ℝ) ^ (k + 1) := by
-      calc ‖σ (k + 1) - σ k‖ = dist (σ (k + 1)) (σ k) := (dist_eq_norm _ _).symm
-        _ ≤ dist (σ (k + 1)) y + dist y (σ k) := dist_triangle _ _ _
-        _ < (1 / 2 : ℝ) ^ (k + 3) + (1 / 2 : ℝ) ^ (k + 2) := by
-            rw [dist_comm y (σ k)]; exact add_lt_add (hσ_dist (k + 1)) (hσ_dist k)
-        _ ≤ (1 / 2 : ℝ) ^ (k + 1) := by ring_nf; linarith [show (0 : ℝ) < (1 / 2) ^ k by positivity]
-    exact h1.trans_le (ENNReal.ofReal_le_ofReal hdist.le)
-  have htail_bound : ∀ n : ℕ, (∑' k : ℕ, fockNorm φ 2 (gs (k + (n + 1)))) ≤
-      ENNReal.ofReal ((1 / 2 : ℝ) ^ n) := fun n ↦ by
-    calc ∑' k : ℕ, fockNorm φ 2 (gs (k + (n + 1)))
-        ≤ ∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ (k + n + 1)) :=
-          tsum_le_tsum fun k ↦ hgs_norm (k + n)
-      _ = ENNReal.ofReal ((1 / 2 : ℝ) ^ (n + 1)) * ∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ k) := by
-          rw [← ENNReal.tsum_mul_left]
-          congr 1; ext k
-          rw [← ENNReal.ofReal_mul (by positivity)]
-          congr 1
-          rw [← pow_add, add_comm (n + 1) k, add_assoc]
-      _ = ENNReal.ofReal ((1 / 2 : ℝ) ^ (n + 1)) * 2 := by
-          have hg : (∑' k : ℕ, ENNReal.ofReal ((1 / 2 : ℝ) ^ k)) = 2 := by
-            have heq : (fun k : ℕ ↦ ENNReal.ofReal ((1 / 2 : ℝ) ^ k)) =
-                fun k ↦ (1 / 2 : ℝ≥0∞) ^ k := by
-              ext k; rw [ENNReal.ofReal_pow (by positivity)]; simp
-            rw [heq, ENNReal.tsum_geometric]; norm_num
-          rw [hg]
-      _ = ENNReal.ofReal ((1 / 2 : ℝ) ^ n) := by
-          rw [ENNReal.ofReal_pow (by positivity), pow_succ, mul_assoc]
-          have h2 : ENNReal.ofReal (1 / 2 : ℝ) * 2 = 1 := by
-            rw [ENNReal.ofReal_div_of_pos (by positivity)]
-            norm_num
-            exact ENNReal.inv_mul_cancel (by norm_num) (by norm_num)
-          rw [h2, mul_one, ENNReal.ofReal_pow (by positivity)]
-  have hsum_gs : (∑' k, fockNorm φ 2 (gs k)) < ∞ := by
-    have hle : (∑' k, fockNorm φ 2 (gs k)) ≤ fockNorm φ 2 (gs 0) + ENNReal.ofReal 1 := by
-      rw [ENNReal.tsum_eq_iSup_nat]
-      refine iSup_le fun N ↦ ?_
-      cases N with
-      | zero => simp
-      | succ m =>
-        rw [Finset.sum_range_succ']
-        have hpart : (∑ i ∈ Finset.range m, fockNorm φ 2 (gs (i + 1))) ≤
-            ∑' k, fockNorm φ 2 (gs (k + 1)) :=
-          Summable.sum_le_tsum (Finset.range m) (fun _ _ ↦ zero_le) CompleteLattice.summable
-        rw [add_comm]
-        exact add_le_add le_rfl (hpart.trans (by simpa using htail_bound 0))
-    exact hle.trans_lt (ENNReal.add_lt_top.mpr ⟨(hgs_mem 0).2, ENNReal.ofReal_lt_top⟩)
+  have hgs_mem := memFock_diffSeq hfs
+  have htail_bound := tsum_fockNorm_diffSeq_tail_le (fockNorm_diffSeq_le hσ_ae hσ_dist)
+  have hsum_gs := tsum_fockNorm_diffSeq_lt_top hfs htail_bound
   obtain ⟨hF_mem, _, _⟩ := fock_tsum_memFock hφ one_le_two hgs_mem hsum_gs
-  let F : ℂ → ℂ := fun z ↦ ∑' k, gs k z
+  let F : ℂ → ℂ := fun z ↦ ∑' k, diffSeq fs k z
   have hF_lp : MemLp (fun z ↦ F z * (Real.exp (-φ z) : ℂ)) 2 volume := by
     rw [memLp_two_mul_exp_iff hφc hF_mem.1.continuous.aestronglyMeasurable,
       ← eLpNorm_two_sq_eq_lintegral hφc hF_mem.1.continuous.aestronglyMeasurable]
     exact ENNReal.pow_lt_top (by simpa [fockNorm] using hF_mem.2)
-  let yF : Lp ℂ 2 volume := hF_lp.toLp
-  have hyF_mem : yF ∈ fockSubspace φ hφc := ⟨F, hF_mem, hF_lp.coeFn_toLp⟩
-  have htend : Tendsto σ atTop (𝓝 yF) := by
-    rw [Metric.tendsto_atTop]
-    intro ε hε
-    obtain ⟨N, hN⟩ := exists_pow_lt_of_lt_one hε (by norm_num : (1 / 2 : ℝ) < 1)
-    refine ⟨N, fun n hn ↦ ?_⟩
-    have htail_mem : ∀ k, MemFock φ 2 (gs (k + (n + 1))) := fun k ↦ hgs_mem (k + (n + 1))
-    have htail_sum : (∑' k, fockNorm φ 2 (gs (k + (n + 1)))) < ∞ :=
-      (htail_bound n).trans_lt ENNReal.ofReal_lt_top
-    obtain ⟨_, hR_norm, _⟩ := fock_tsum_memFock hφ one_le_two htail_mem htail_sum
-    have hdiff_eq : (fun z ↦ F z - fs n z) = fun z ↦ ∑' k, gs (k + (n + 1)) z := by
-      ext z
-      have hsumm_z : Summable (fun k ↦ gs k z) := by
-        obtain ⟨C₀, hC₀, hpt⟩ := lemma1_pointwise M (hφ.hm.trans_le hφ.hmM)
-        have hsr : Summable fun k ↦ (fockNorm φ 2 (gs k)).toReal :=
-          ENNReal.summable_toReal hsum_gs.ne
-        refine Summable.of_norm_bounded (hsr.mul_left (C₀ * Real.exp (φ z))) fun k ↦ ?_
-        have hk := hpt φ μ m hφ 2 one_le_two (gs k) (hgs_mem k) z
-        rw [← ENNReal.ofReal_toReal (hgs_mem k).2.ne, ← ENNReal.ofReal_mul hC₀.le,
-          ENNReal.ofReal_le_ofReal_iff (by positivity)] at hk
-        calc ‖gs k z‖ = (‖gs k z‖ * Real.exp (-φ z)) * Real.exp (φ z) := by
-              rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
-          _ ≤ (C₀ * (fockNorm φ 2 (gs k)).toReal) * Real.exp (φ z) := by gcongr
-          _ = C₀ * Real.exp (φ z) * (fockNorm φ 2 (gs k)).toReal := by ring
-      have hfin_sum : ∀ m : ℕ, ∑ i ∈ Finset.range (m + 1), gs i z = fs m z := by
-        intro m
-        induction m with
-        | zero => simp [gs]
-        | succ k ih =>
-          rw [Finset.sum_range_succ, ih]
-          simp [gs]
-      have hsp := hsumm_z.sum_add_tsum_nat_add (n + 1)
-      rw [hfin_sum n] at hsp
-      exact eq_sub_of_add_eq' hsp |>.symm
-    have hae : ((yF - σ n : Lp ℂ 2 volume) : ℂ → ℂ) =ᵐ[volume]
-        fun z ↦ (F z - fs n z) * (Real.exp (-φ z) : ℂ) := by
-      filter_upwards [Lp.coeFn_sub yF (σ n), hF_lp.coeFn_toLp, hσ_ae n] with z hz h1 h2
-      rw [Pi.sub_apply] at hz
-      rw [hz, h1, h2]; ring
-    have hdist_eq : dist (σ n) yF = (fockNorm φ 2 (fun z ↦ F z - fs n z)).toReal := by
-      rw [dist_comm, dist_eq_norm, Lp.norm_def, eLpNorm_congr_ae hae]
-      simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-    rw [hdist_eq, hdiff_eq]
-    have hpow_le : (1 / 2 : ℝ) ^ n < ε :=
-      (pow_le_pow_of_le_one (by positivity) (by norm_num : (1 / 2 : ℝ) ≤ 1) hn).trans_lt hN
-    have hle_tail : fockNorm φ 2 (fun z ↦ ∑' k, gs (k + (n + 1)) z) < ENNReal.ofReal ε :=
-      hR_norm.trans_lt ((htail_bound n).trans_lt (ENNReal.ofReal_lt_ofReal_iff hε |>.mpr hpow_le))
-    have hne : fockNorm φ 2 (fun z ↦ ∑' k, gs (k + (n + 1)) z) ≠ ∞ :=
-      (hle_tail.trans ENNReal.ofReal_lt_top).ne
-    rwa [← ENNReal.ofReal_lt_ofReal_iff hε, ENNReal.ofReal_toReal hne]
-  have hy_lim : Tendsto σ atTop (𝓝 y) := by
-    rw [Metric.tendsto_atTop]
-    intro ε hε
-    obtain ⟨N, hN⟩ := exists_nat_one_div_lt hε
-    refine ⟨N, fun n hn ↦ (hσ_dist n).trans_le ?_⟩
-    have h1 : (1 / 2 : ℝ) ^ (n + 2) ≤ 1 / ((n : ℝ) + 1) := by
-      have hn1 : (n : ℝ) + 1 ≤ 2 ^ (n + 2) := by
-        have : n + 1 ≤ 2 ^ (n + 2) := by
-          clear * -
-          induction n with
-          | zero => norm_num
-          | succ k ih =>
-            calc k + 1 + 1 = (k + 1) + 1 := rfl
-              _ ≤ 2 ^ (k + 2) + 2 ^ (k + 2) := by omega
-              _ = 2 ^ (k + 3) := by ring
-        exact_mod_cast this
-      rw [one_div_pow]
-      exact one_div_le_one_div_of_le (by positivity) hn1
-    have h2 : (1 / ((n : ℝ) + 1)) ≤ 1 / ((N : ℝ) + 1) :=
-      one_div_le_one_div_of_le (by positivity) (by gcongr)
-    exact h1.trans (h2.trans hN.le)
-  rwa [tendsto_nhds_unique hy_lim htend]
+  have hyF_mem : hF_lp.toLp ∈ fockSubspace φ hφc := ⟨F, hF_mem, hF_lp.coeFn_toLp⟩
+  have htend := tendsto_of_diffSeq hφ hσ_ae hgs_mem htail_bound hsum_gs hF_lp
+  rwa [tendsto_nhds_unique (tendsto_of_dist_lt_half_pow hσ_dist) htend]
 
 lemma isWeakDbarSol_zero_of_differentiable {f : ℂ → ℂ} (hf : Differentiable ℂ f) :
     IsWeakDbarSol univ f 0 := by

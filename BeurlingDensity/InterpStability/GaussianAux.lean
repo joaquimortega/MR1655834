@@ -156,4 +156,23 @@ lemma gaussian_summable {Γ : Set ℂ} {η : ℝ} (hη : 0 < η)
     ((gaussian_tsum_le hη hsep hα hα1 z).trans_lt ENNReal.ofReal_lt_top).ne
   exact (ENNReal.summable_toReal hne).congr fun γ ↦ ENNReal.toReal_ofReal (Real.exp_pos _).le
 
+/-- The constant `max (8 e^{η²/4} / η², π)` bounding both the Gaussian sum over an `η`-separated
+set and the Gaussian integral, up to the factor `1/ε`. -/
+def gaussConst (η : ℝ) : ℝ := max (8 * Real.exp (η ^ 2 / 4) / η ^ 2) Real.pi
+
+/-- `π ≤ gaussConst η`. -/
+lemma pi_le_gaussConst (η : ℝ) : Real.pi ≤ gaussConst η := le_max_right _ _
+
+/-- Gaussian sum bound `∑_{γ ∈ Γ} e^{-ε|z-γ|²} ≤ gaussConst η / ε` for `0 < ε ≤ 1`. -/
+lemma gaussian_tsum_le_div {Γ : Set ℂ} {η : ℝ} (hη : 0 < η)
+    (hsep : ∀ a ∈ Γ, ∀ b ∈ Γ, a ≠ b → η ≤ dist a b) {ε : ℝ} (hε : 0 < ε) (hε1 : ε ≤ 1)
+    (z : ℂ) :
+    ∑' γ : Γ, ENNReal.ofReal (Real.exp (-ε * ‖z - γ‖ ^ 2)) ≤
+      ENNReal.ofReal (gaussConst η / ε) := by
+  have h : ∑' γ : Γ, ENNReal.ofReal (Real.exp (-ε * ‖z - γ‖ ^ 2)) ≤
+      ENNReal.ofReal (8 * Real.exp (η ^ 2 / 4) / η ^ 2 / ε) := by
+    simpa [mul_comm, mul_assoc, div_eq_mul_inv] using gaussian_tsum_le hη hsep hε hε1 z
+  exact h.trans (ENNReal.ofReal_le_ofReal
+    (div_le_div_of_nonneg_right (le_max_left _ _) hε.le))
+
 end BD

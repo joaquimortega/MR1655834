@@ -7,9 +7,17 @@
 # Source paper and preliminary TeX copy are kept locally only (copyright).
 literature/
 *.pdf
+!fixed/paper.pdf
 
-# The corrected TeX versions are NOT committed (author's request).
-fixed/
+# The working files of the corrected versions stay local; only the clean corrected paper
+# (fixed/paper.tex, fixed/paper.pdf) is committed (author's request). The original and the
+# red-marked versions are not committed.
+fixed/*
+!fixed/paper.tex
+!fixed/paper.pdf
 
 # Scratch files
 scratch/
+
+# Python bytecode
+__pycache__/

@@ -1,0 +1,507 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# formalization.yaml (v0.4): repo-root metadata for this formalization project.
+
+version: "v0.4"
+
+project:
+  name: "Beurling-type density theorems for weighted L^p spaces of entire functions (Ortega-Cerdà–Seip 1998)"
+  description: >-
+    A Lean 4 / Mathlib formalization of J. Ortega-Cerdà and K. Seip, "Beurling-type density
+    theorems for weighted L^p spaces of entire functions", J. Analyse Math. 75 (1998), 247–266.
+
+    Setting. φ is a subharmonic weight on ℂ with 0 < m ≤ Δφ ≤ M (Δ = ∂²/∂z∂z̄, in the sense of
+    distributions), and 𝓕^p_φ is the space of entire f with f e^{−φ} ∈ L^p(ℂ), 1 ≤ p ≤ ∞. A set
+    Γ ⊂ ℂ is sampling if ‖f‖_{φ,p} ≍ ‖f|Γ‖_{φ,p} (the ℓ^p norm of f(γ)e^{−φ(γ)}), and
+    interpolating if every datum with finite weighted ℓ^p norm is the restriction of some
+    f ∈ 𝓕^p_φ. The densities D^±_φ(Γ) compare #(Γ ∩ D(z,r)) with the Laplacian mass
+    ∫_{D(z,r)} Δφ, and the critical density is 2/π.
+
+    Main theorems, all proved for every 1 ≤ p ≤ ∞ (both directions):
+      - Theorem 1: Γ is sampling iff (for p < ∞) it is a finite union of uniformly separated
+        sequences and it contains a uniformly separated Γ' with D⁻_φ(Γ') > 2/π.
+      - Theorem 2: Γ is interpolating iff it is uniformly separated and D⁺_φ(Γ) < 2/π.
+      - Theorem 3: Beurling's characterization of 𝓕^∞_φ-sampling sets by uniqueness of all weak
+        limits (Λ, ψ) ∈ W(Γ, φ).
+    Together with every lemma and proposition of the paper (Lemmas 1, 3–8, Propositions 1–4,
+    Corollaries 1–2, the §2 remark on general weights), and the two results of M. Christ that
+    the paper quotes as black boxes: Theorem A (weighted L^p estimate for ∂̄, constant depending
+    only on m, M) and Theorem B (off-diagonal exponential decay of the Bergman kernel).
+
+    Method. A single Delin–Berndtsson-type weighted L² estimate for the L²-minimal solution of
+    ∂̄, derived from Hörmander's theorem, yields both Theorem B and (with a unit-square partition
+    and local Cauchy transforms) Theorem A. Weights are general continuous subharmonic functions
+    with a distributional Laplacian between m and M (no C² assumption); they are regularized by
+    mollification, which changes neither norms (up to constants) nor densities. Sufficiency for
+    all p is derived from the p = 2 case (Theorems 2a/2b of Berndtsson–Ortega-Cerdà 1995,
+    formalized in a companion project and vendored here) by Lemma 5 (interpolation) and a
+    Gaussian-factor trick (sampling). Several errors of the printed proofs are repaired
+    (NOTEBOOK.md), notably a sign error in the translation operators (§4), a broken phase
+    argument in Lemma 6 (replaced by a nonlinear perturbation lemma valid in 𝓕^p_φ itself, which
+    also removes a δ-versus-ε circularity in §6), a missing Fock shift factor in Lemma 8, and an
+    insufficient choice τ > 0 in the final convolution of §6 (τ > 4M is needed).
+  authors:
+    - "Claude Opus 5.5 (Anthropic), coordinating a multi-agent run in Claude Code"
+    - "Claude Sonnet 5.5 (Anthropic), implementation and refactoring subagents"
+    - "Joaquim Ortega-Cerdà (direction)"
+  responsible_maintainers:
+    - "Joaquim Ortega-Cerdà"
+  license: "Apache-2.0"
+
+sources:
+  - title: "Beurling-type density theorems for weighted L^p spaces of entire functions"
+    authors:
+      - "Joaquim Ortega-Cerdà"
+      - "Kristian Seip"
+    id: "J. Analyse Math. 75 (1998), 247–266; doi:10.1007/BF02788702; MR1655834"
+    type: "article"
+    location: "Whole paper: §2 (Theorems 1, 2; general weights), §3 (Theorems A, B, Lemma 1, Propositions 1–3), §4 (translations, Lemma 3, Theorem 3), §5 (Lemma 4, Corollaries 1–2, Proposition 4), §6 (Lemmas 5–7, necessity in Theorem 2), §7 (Lemma 8, necessity in Theorem 1)"
+    relationship: "formalizes"
+    note: >-
+      All statements are formalized; where a printed statement is false or ambiguous the Lean
+      statement is the corrected one (Lemma 1 for r ≥ 1, Lemmas 5 and 7 for 0 < ε ≤ 1,
+      Proposition 4 for finite unions of separated sequences, Lemma 6 in a repaired nonlinear
+      form). Errata, gaps and simplifications found during the formalization are recorded in
+      NOTEBOOK.md (entries N-01–N-25, P-01–P-09). The formalization was directed by the first
+      author of the paper.
+    author_endorsement: "participated"
+  - title: "On the ∂̄ equation in weighted L² norms in ℂ¹"
+    authors:
+      - "Michael Christ"
+    id: "J. Geom. Anal. 1 (1991), 193–230 (cited as [4] in the article)"
+    type: "article"
+    location: "Theorems A and B as quoted on p. 251 of the article"
+    relationship: "background"
+    note: >-
+      Not assumed. Both theorems are proved here (BD.theoremA, BD.theoremB), with constants
+      depending only on m and M, by a Delin–Berndtsson weighted L² estimate derived from
+      Hörmander's theorem rather than by Christ's method.
+    author_endorsement: "n/a"
+  - title: "On interpolation and sampling in Hilbert spaces of analytic functions"
+    authors:
+      - "Bo Berndtsson"
+      - "Joaquim Ortega-Cerdà"
+    id: "J. reine angew. Math. 464 (1995), 109–128; doi:10.1515/crll.1995.464.109 (cited as [1] in the article)"
+    type: "article"
+    location: "Theorems 2(a), 2(b) (p = 2 sufficiency, averaged Laplacian), Hörmander's L² estimate"
+    relationship: "background"
+    note: >-
+      Not assumed: formalized in the companion project github.com/joaquimortega/MR1340337, whose
+      plane subset (17 files, namespace BOC) is vendored in BerndtssonOrtegaCerda/ (see
+      BerndtssonOrtegaCerda/VENDORED.md).
+    author_endorsement: "participated"
+  - title: "The collected works of Arne Beurling, Vol. 2"
+    authors:
+      - "Arne Beurling"
+    id: "Birkhäuser, Boston 1989, pp. 341–365 (cited as [2] in the article)"
+    type: "book"
+    location: "Beurling's weak-limit characterization of sampling, adapted as Theorem 3 (p. 256)"
+    relationship: "background"
+    note: "Not assumed: Theorem 3 is proved in both directions (BD.theorem3)."
+    author_endorsement: "n/a"
+  - title: "Incompleteness of sparse coherent states"
+    authors:
+      - "Jayakumar Ramanathan"
+      - "Tim Steger"
+    id: "Appl. Comput. Harmon. Anal. 2 (1995) (cited as [12] in the article)"
+    type: "article"
+    location: "Density comparison technique used in Lemma 4 (pp. 256–258)"
+    relationship: "background"
+    note: "Not assumed: Lemma 4 is proved (BD.lemma4) with the trace argument of the article."
+    author_endorsement: "n/a"
+
+related_formalizations:
+  - id: "https://github.com/joaquimortega/MR1340337"
+    relationship: "builds-on"
+    note: >-
+      Formalization of Berndtsson–Ortega-Cerdà (1995). Its plane subset (Wirtinger/polar
+      calculus, Pompeiu, Weyl, local holomorphic approximation, Hörmander's estimate,
+      Theorems 1–2) is vendored as the Lean library BerndtssonOrtegaCerda (commit 9710d41, with
+      mechanical updates for Lean/Mathlib v4.36.0 listed in BerndtssonOrtegaCerda/VENDORED.md), so
+      the repository is self-contained.
+
+classification:
+  arxiv: ["math.CV", "math.FA"]
+  msc2020: ["30H20", "30E05", "30D15", "94A20", "32W05"]
+
+status:
+  scope: >-
+    All results of the article, for all 1 ≤ p ≤ ∞, proved unconditionally (no Prop-valued
+    hypotheses standing for external results, no sorry, no extra axioms): Theorems 1, 2, 3, A, B;
+    Lemmas 1, 3, 4, 5, 6, 7, 8; Propositions 1–4; Corollaries 1–2; the §2 reduction of general
+    weights; the 𝓕^∞/𝓕^{∞,0} sampling equivalence. The final remark of §8 on 0 < p < 1 is not
+    formalized (it is partly false; NOTEBOOK N-24).
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+  main_results:
+    # BEGIN main_results (generated by scripts/gen_yaml_results.py)
+    - declaration: "BD.theorem1"
+      file: "BeurlingDensity/Sufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.theorem1_top"
+      file: "BeurlingDensity/Sufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.theorem2"
+      file: "BeurlingDensity/Sufficiency.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.theorem3"
+      file: "BeurlingDensity/CompactwiseLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.theoremA"
+      file: "BeurlingDensity/BergmanAndDbar.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.theoremB"
+      file: "BeurlingDensity/BergmanAndDbar.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.isSampling_top_iff_zero"
+      file: "BeurlingDensity/BergmanAndDbar.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.general_weight_reduction"
+      file: "BeurlingDensity/Regularization.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma1_pointwise"
+      file: "BeurlingDensity/LocalEstimates.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma1_grad"
+      file: "BeurlingDensity/LocalEstimates.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma1_grad_false_of_lt_one"
+      file: "BeurlingDensity/LocalEstimates.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.prop1"
+      file: "BeurlingDensity/BasicNecessary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.prop2"
+      file: "BeurlingDensity/BasicNecessary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.prop3"
+      file: "BeurlingDensity/BasicNecessary.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma3"
+      file: "BeurlingDensity/CompactwiseLimits.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma4"
+      file: "BeurlingDensity/Comparison.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.corollary1_sampling"
+      file: "BeurlingDensity/NonstrictDensity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.corollary1_interp"
+      file: "BeurlingDensity/NonstrictDensity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.prop4"
+      file: "BeurlingDensity/NonstrictDensity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.corollary2"
+      file: "BeurlingDensity/NonstrictDensity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma5"
+      file: "BeurlingDensity/InterpStability.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma6"
+      file: "BeurlingDensity/InterpStability.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma7"
+      file: "BeurlingDensity/InterpStability.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    - declaration: "BD.lemma8"
+      file: "BeurlingDensity/SamplingNecessity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Classical.choice", "Quot.sound"]
+      comparator_config: "comparator/config.json"
+      literature_dependencies: []
+    # END main_results
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["claude-opus-5-5", "claude-sonnet-5-5"]
+      framework: "Claude Code"
+      tool_setup: >-
+        A coordinating Claude Code session (Opus) wrote the blueprint and Defs.lean, launched
+        independent referee agents, and delegated implementation to background subagents, each
+        with full shell access to Lean/Lake and the Mathlib sources.
+
+        Isolation. Each implementation subagent worked on its own git branch in a separate git
+        worktree (scripts/new_worktree.sh) sharing the prebuilt Mathlib packages through a
+        symlink. The coordinator merged branches after re-running the full build, the statement
+        checks (scripts/check_statements.py, scripts/check_main_statements.py) and
+        `#print axioms`.
+
+        No Lean-specific plugins or retrieval tools were used: Mathlib was searched with grep,
+        and `exact?`/`apply?`/`simp?` were used inside proofs.
+
+        Verification: `lake comparator` (leanprover/comparator, bubblewrap sandbox) on the
+        generated self-contained BDChallenge.lean against BDSolution.lean (comparator/).
+      cost:
+        wall_time: "about 20 hours of wall-clock time over 2026-11-23/24 (several sessions; the final session completed M03, M08–M12, the quality pass and the deliverables)"
+        hardware: "API-only models; local workstation (16 cores, 31 GB RAM) for Lean builds"
+      prompting_notes: >-
+        Earlier sessions: a modular blueprint (blueprint/M00–M13) with detailed proofs and verbatim
+        Lean statements, a compiling scaffold, four adversarial referee reports (reviews/), the
+        notebook, and modules M00–M07.
+
+        Final session prompt (verbatim in substance): implement the remaining modules with cheap
+        agents; keep a notebook of mistakes, clarifications and simplifications; produce in an
+        uncommitted folder a minimally corrected TeX version and a version with the changes in
+        red; fix every linter warning by correcting the code; use comparator to produce a
+        self-contained file with the main results; fill out this file; make a final pass with the
+        Tau Ceti quality filters.
+
+        Workflow of the final session:
+          1. Verify the uncommitted work of the previous session (M08, M09 compiled; M03, M10 did
+             not and were handed to agents as starting points).
+          2. Seven Sonnet subagents, one per theorem group (M03; M10 Jensen bound; M10
+             convolution; M11 Lemma 8; M11 point removal; M11 reduction to p = ∞; M12), with the
+             rules: statements frozen, no sorry/axiom/set_option/nolint, files ≤ 1500 lines,
+             zero warnings, report errata found.
+          3. Seven Sonnet refactoring subagents for the Tau Ceti quality pass (proof length,
+             duplicates), on disjoint file groups.
+          4. One agent for the corrected TeX versions (fixed/, not committed).
+  spend_usd: "not tracked (subscription usage)"
+  notes: >-
+    Agents found no false statement. The statement checks confirm that no statement of the
+    reviewed scaffold changed, apart from documented de-duplications of auxiliary lemmas.
+
+fidelity:
+  divergences: >-
+    1. Weights. A weight is a pair (φ, μ): φ continuous, μ a locally finite Borel measure equal to
+       the distributional Laplacian ∂²φ/∂z∂z̄, with m·vol ≤ μ ≤ M·vol (IsBoundedLapWeight). This
+       is the paper's (2.1) for subharmonic φ (such φ are automatically continuous, even
+       C^{1,α}); no C² or Lipschitz-Laplacian assumption is made, except in lemma1_grad (C²,
+       as in the paper's pointwise gradient). The §2 remark on more general weights
+       (general_weight_reduction) additionally assumes φ continuous (NOTEBOOK N-02.3).
+    2. Corrected statements (the printed ones are false or ill-posed; NOTEBOOK): Lemma 1's
+       gradient bound for r ≥ 1, with a formal counterexample for 0 < r < 1
+       (lemma1_grad_false_of_lt_one, N-04); Lemmas 5 and 7 for 0 < ε ≤ 1 (N-18, N-20);
+       Proposition 4 assumes Γ is a finite union of uniformly separated sequences (N-17);
+       Lemma 6 is the repaired nonlinear perturbation lemma in 𝓕^p_φ (N-19); translations use the
+       corrected sign convention (N-09); Lemma 8 includes the Fock shift factor (N-22).
+    3. Sequences are subsets Γ ⊆ ℂ (the paper's sequences of distinct points). Norms, sums,
+       counts and densities are ℝ≥0∞-valued, so divergent quantities are ∞, not junk values.
+       The densities use μ(D(z,r)) (the Laplacian mass) as in the paper.
+    4. Theorem 3 and Lemma 8 keep the hypothesis that Γ is closed (the paper's convention for
+       W(Γ, φ)); it is not needed (sampling for 𝓕^∞_φ is invariant under closure).
+    5. W(Γ, φ) omits the paper's extra requirement Δφ_{a_j} → Δψ (automatic under the paper's
+       Lipschitz assumption), so Lemma 3 and Theorem 3 apply to all distributional weights
+       (NOTEBOOK N-10).
+    6. Internal constructions (statements unaffected): Theorems A and B are proved through a
+       Delin–Berndtsson weighted L² estimate instead of Christ's method; the 𝓕^∞/𝓕^{∞,0}
+       equivalence uses an ℓ¹ reproducing formula instead of the double-adjoint argument
+       (N-11.5); point removal (§7) uses a direct Cauchy-sequence dichotomy instead of the
+       closed-range argument (N-23.4); sufficiency for all p is derived from p = 2 (N-03).
+
+review:
+  status: "agent-reviewed"
+  reviewers:
+    - "Independent Claude agents: four adversarial referee reports on blueprint and scaffold (reviews/rv1–rv4)"
+  notes: >-
+    Before implementation, four referee agents checked the blueprint and the Lean statements
+    against the printed paper (reviews/). After implementation all 24 main results were checked
+    with `#print axioms` (only propext, Classical.choice, Quot.sound) and with comparator
+    (comparator/last_run.log), and scripts confirmed that every reviewed statement is
+    unchanged. Defs.lean is copied verbatim into the self-contained BDChallenge.lean. The
+    paper's first author directed the work; a human line-by-line review of the statements in
+    BDChallenge.lean is recommended before the formalization is cited.
+
+alignment:
+  namespace: "BD"
+  statements:
+    # BEGIN alignment (generated by scripts/gen_yaml_results.py)
+    - source: "Definitions (pp. 248–250, 253–255): 𝓕^p_φ, ℓ^p_φ(Γ), sampling, interpolating, uniformly separated, D^±_φ, W(Γ, φ)"
+      lean: "BD.IsBoundedLapWeight, BD.MemFock, BD.fockNorm, BD.seqNorm, BD.IsSampling, BD.IsInterpolating, BD.IsSeparated, BD.lowerDensity, BD.upperDensity, BD.criticalDensity, BD.WeakLimitSet"
+      module: "BeurlingDensity/Defs.lean"
+      status: "proved"
+      note: "definitions (BeurlingDensity/Defs.lean, copied verbatim into BDChallenge.lean)"
+    - source: "Theorem 1 (p. 249), 1 ≤ p < ∞"
+      lean: "BD.theorem1"
+      module: "BeurlingDensity/Sufficiency.lean"
+      status: "proved"
+    - source: "Theorem 1 (p. 249), p = ∞"
+      lean: "BD.theorem1_top"
+      module: "BeurlingDensity/Sufficiency.lean"
+      status: "proved"
+    - source: "Theorem 2 (p. 249)"
+      lean: "BD.theorem2"
+      module: "BeurlingDensity/Sufficiency.lean"
+      status: "proved"
+    - source: "§2 remark on general weights (pp. 249–250)"
+      lean: "BD.general_weight_reduction"
+      module: "BeurlingDensity/Regularization.lean"
+      status: "proved"
+      note: "adds continuity of φ (NOTEBOOK N-02.3)"
+    - source: "Theorem A (Christ, p. 251)"
+      lean: "BD.theoremA"
+      module: "BeurlingDensity/BergmanAndDbar.lean"
+      status: "proved"
+      note: "proved; constant depends only on m, M"
+    - source: "Theorem B (Christ, p. 251)"
+      lean: "BD.theoremB"
+      module: "BeurlingDensity/BergmanAndDbar.lean"
+      status: "proved"
+      note: "proved; C, ε depend only on m, M"
+    - source: "Corollary of Theorem B (pp. 251–252)"
+      lean: "BD.bergmanProj_projects"
+      module: "BeurlingDensity/BergmanAndDbar.lean"
+      status: "proved"
+      note: "reproducing property for all 1 ≤ p ≤ ∞ (NOTEBOOK N-25)"
+    - source: "Lemma 1 (p. 252)"
+      lean: "BD.lemma1_pointwise, BD.lemma1_grad, BD.lemma1_grad_false_of_lt_one"
+      module: "BeurlingDensity/LocalEstimates.lean"
+      status: "proved"
+      note: "gradient bound for r ≥ 1; counterexample for 0 < r < 1 (NOTEBOOK N-04)"
+    - source: "Proposition 1 (p. 253)"
+      lean: "BD.prop1"
+      module: "BeurlingDensity/BasicNecessary.lean"
+      status: "proved"
+    - source: "Proposition 2 (p. 253)"
+      lean: "BD.prop2"
+      module: "BeurlingDensity/BasicNecessary.lean"
+      status: "proved"
+    - source: "Proposition 3 (p. 254)"
+      lean: "BD.prop3"
+      module: "BeurlingDensity/BasicNecessary.lean"
+      status: "proved"
+      note: "non-circular open-mapping argument (NOTEBOOK N-08)"
+    - source: "Lemma 3 (p. 255)"
+      lean: "BD.lemma3"
+      module: "BeurlingDensity/CompactwiseLimits.lean"
+      status: "proved"
+    - source: "𝓕^∞ versus 𝓕^{∞,0} sampling (p. 256)"
+      lean: "BD.isSampling_top_iff_zero"
+      module: "BeurlingDensity/BergmanAndDbar.lean"
+      status: "proved"
+      note: "NOTEBOOK N-11"
+    - source: "Theorem 3 (p. 256)"
+      lean: "BD.theorem3"
+      module: "BeurlingDensity/CompactwiseLimits.lean"
+      status: "proved"
+    - source: "Lemma 4 (p. 256)"
+      lean: "BD.lemma4"
+      module: "BeurlingDensity/Comparison.lean"
+      status: "proved"
+    - source: "Corollary 1 (p. 258)"
+      lean: "BD.corollary1_sampling, BD.corollary1_interp"
+      module: "BeurlingDensity/NonstrictDensity.lean"
+      status: "proved"
+      note: "NOTEBOOK N-16"
+    - source: "Proposition 4 (p. 258)"
+      lean: "BD.prop4"
+      module: "BeurlingDensity/NonstrictDensity.lean"
+      status: "proved"
+      note: "assumes Γ a finite union of uniformly separated sequences (NOTEBOOK N-17)"
+    - source: "Corollary 2 (p. 259)"
+      lean: "BD.corollary2"
+      module: "BeurlingDensity/NonstrictDensity.lean"
+      status: "proved"
+    - source: "Lemma 5 (p. 260)"
+      lean: "BD.lemma5"
+      module: "BeurlingDensity/InterpStability.lean"
+      status: "proved"
+      note: "0 < ε ≤ 1 (NOTEBOOK N-18)"
+    - source: "Lemma 6 (p. 261)"
+      lean: "BD.lemma6"
+      module: "BeurlingDensity/InterpStability.lean"
+      status: "proved"
+      note: "repaired nonlinear form (NOTEBOOK N-19)"
+    - source: "Lemma 7 (p. 262)"
+      lean: "BD.lemma7"
+      module: "BeurlingDensity/InterpStability.lean"
+      status: "proved"
+      note: "0 < ε ≤ 1 (NOTEBOOK N-20)"
+    - source: "Inequality (6.1) and necessity in Theorem 2 (pp. 262–264)"
+      lean: "BD.jensen_density_bound, BD.theorem2_necessity"
+      module: "BeurlingDensity/InterpNecessity.lean"
+      status: "proved"
+      note: "repaired (NOTEBOOK N-19, N-21)"
+    - source: "Lemma 8 (p. 264)"
+      lean: "BD.lemma8"
+      module: "BeurlingDensity/SamplingNecessity.lean"
+      status: "proved"
+      note: "with the Fock shift factor (NOTEBOOK N-22)"
+    - source: "Necessity in Theorem 1 (p. 264)"
+      lean: "BD.theorem1_top_necessity, BD.isSampling_diff_singleton, BD.theorem1_necessity"
+      module: "BeurlingDensity/SamplingNecessity.lean"
+      status: "proved"
+      note: "NOTEBOOK N-23"
+    - source: "Sufficiency in Theorems 1 and 2 for all p (p. 249)"
+      lean: "BD.theorem2_sufficiency, BD.theorem1_sufficiency, BD.theorem1_top_sufficiency"
+      module: "BeurlingDensity/Sufficiency.lean"
+      status: "proved"
+      note: "from p = 2 (NOTEBOOK N-03)"
+    # END alignment
+
+acknowledgements: >-
+  Built on Mathlib, in particular Jensen's formula and the circle-average API, the analytic order
+  and divisor API, Hahn–Banach and the Riesz representation of c₀ duals, Arzelà–Ascoli, the
+  Lebesgue-integration and change-of-variables libraries. Verification used
+  leanprover/comparator (`lake comparator`).

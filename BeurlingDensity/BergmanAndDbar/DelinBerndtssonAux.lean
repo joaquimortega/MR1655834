@@ -995,10 +995,10 @@ private lemma delin_berndtsson_of_trunc {m r₀ B₀ ε C M₀ : ℝ} (hm : 0 < 
     simp only [U₁_fn, W₁_fn, φm, φp, map_sub, map_mul, Complex.conj_ofReal, conj_conj]
     have h1 : (Real.exp (2 * ε * ρ z) : ℂ) * (Real.exp (-2 * φ z) : ℂ) =
         (Real.exp (-2 * φ z + 2 * ε * ρ z) : ℂ) := by
-      rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring
+      rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring_nf
     have h2 : (Real.exp (-(φ z + ε * ρ z)) : ℂ) * (Real.exp (-(φ z - ε * ρ z)) : ℂ) =
         (Real.exp (-2 * φ z) : ℂ) := by
-      rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring
+      rw [← Complex.ofReal_mul, ← Real.exp_add]; congr 1; ring_nf
     calc u z * (conj (u z) * ↑(Real.exp (2 * ε * ρ z)) - conj (w z)) * ↑(Real.exp (-2 * φ z))
         = (u z * conj (u z)) * (↑(Real.exp (2 * ε * ρ z)) * ↑(Real.exp (-2 * φ z))) -
             u z * conj (w z) * (↑(Real.exp (-(φ z + ε * ρ z))) *
@@ -1139,7 +1139,7 @@ theorem delin_berndtsson_decay_aux (m M r₀ : ℝ) (hm : 0 < m) (hmM : m ≤ M)
     rw [Measure.restrict_univ]
     have heq : (fun z ↦ ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-(2 * φ z)) / (2 * m))) =
         fun z ↦ ENNReal.ofReal (2 * m)⁻¹ * ENNReal.ofReal (‖g z‖ ^ 2 * Real.exp (-2 * φ z)) := by
-      ext z; rw [← ENNReal.ofReal_mul (by positivity)]; congr 1; ring
+      ext z; rw [← ENNReal.ofReal_mul (by positivity)]; congr 1; ring_nf
     rw [heq, lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
     exact ENNReal.mul_lt_top ENNReal.ofReal_lt_top hg_int
   obtain ⟨u₀, hu₀_bound, hu₀_sol⟩ := BOC.hormander isOpen_univ hψ0_cd continuousOn_const

@@ -772,7 +772,7 @@ lemma lintegral_ball_abs_log_div_le (a : ℂ) {d k : ℝ} (hd : 0 < d) (hk3 : k 
           _ = 6 * d := by ring
     _ = ENNReal.ofReal (2 * Real.pi) * ENNReal.ofReal (k * d * (6 * d)) := by
         rw [setLIntegral_const, Real.volume_Ioo, sub_zero, ← ENNReal.ofReal_mul (by positivity)]
-        congr 1; ring
+        congr 1; ring_nf
     _ = ENNReal.ofReal (12 * Real.pi * k * d ^ 2) := by
         rw [← ENNReal.ofReal_mul Real.two_pi_pos.le]; congr 1; ring
 

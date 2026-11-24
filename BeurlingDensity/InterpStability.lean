@@ -626,7 +626,7 @@ theorem lemma5 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
                   ← mul_assoc (ENNReal.ofReal (max C₂ Real.pi / ε) ^ (r - 1)), hpow_r,
                   ← mul_assoc, ← ENNReal.mul_rpow_of_nonneg _ _ hr0.le,
                   ← ENNReal.ofReal_mul (by positivity)]
-                congr 2; dsimp [K_real]; ring
+                congr 2; dsimp [K_real]; ring_nf
         have hpow_root := ENNReal.rpow_le_rpow hint_pow (one_div_nonneg.mpr hr0.le)
         rw [ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hr0.le), ← ENNReal.rpow_mul,
           mul_one_div_cancel hr0.ne', ENNReal.rpow_one] at hpow_root

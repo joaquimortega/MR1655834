@@ -5,7 +5,6 @@ import BeurlingDensity.NonstrictDensity
 import BeurlingDensity.InterpStability
 import BeurlingDensity.InterpNecessity
 import BeurlingDensity.SamplingNecessity
-import BeurlingDensity.InterpStability.GaussianAux
 import BeurlingDensity.Sufficiency.GaussianFactorAux
 import BeurlingDensity.Sufficiency.SamplingAux
 import BeurlingDensity.Sufficiency.SamplingBounds

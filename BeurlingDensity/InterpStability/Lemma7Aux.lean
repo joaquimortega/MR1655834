@@ -27,7 +27,8 @@ lemma rpow_pointwise_le_local {φ : ℂ → ℝ} (hφc : Continuous φ) {p : ℝ
         eLpNorm (fun w ↦ f w * (Real.exp (-φ w) : ℂ)) p (volume.restrict (ball a r₀)))
     {g : ℂ → ℂ} (hg : MemFock φ p g) (a : ℂ) :
     ENNReal.ofReal (‖g a‖ * Real.exp (-φ a)) ^ p.toReal ≤
-      ENNReal.ofReal C_pt ^ p.toReal * ∫⁻ w in ball a r₀, ‖g w * (Real.exp (-φ w) : ℂ)‖ₑ ^ p.toReal := by
+      ENNReal.ofReal C_pt ^ p.toReal *
+        ∫⁻ w in ball a r₀, ‖g w * (Real.exp (-φ w) : ℂ)‖ₑ ^ p.toReal := by
   have hp0 : p ≠ 0 := (zero_lt_one.trans_le hp).ne'
   have hq : 0 < p.toReal := ENNReal.toReal_pos hp0 hp'
   have hg_cont : Continuous fun w ↦ g w * (Real.exp (-φ w) : ℂ) :=
@@ -175,9 +176,9 @@ lemma fockNorm_add_quad_le {φ : ℂ → ℝ} (hφc : Continuous φ) {ε : ℝ} 
       (Real.exp_le_exp.mpr (by linarith [mul_nonneg hε (sq_nonneg ‖z - γ‖)])) (norm_nonneg _)
   · simp only [fockNorm, hp', ↓reduceIte]
     refine eLpNorm_mono_eNorm_ae ?_ (ae_of_all _ fun z ↦ ?_)
-    · exact (hg.mul (Complex.continuous_ofReal.comp
-        ((hφc.add (continuous_const.mul ((continuous_id.sub continuous_const).norm.pow 2))).neg.rexp)
-        )).aestronglyMeasurable
+    · have hψ_cont : Continuous fun z ↦ φ z + ε * ‖z - γ‖ ^ 2 := hφc.add
+        (continuous_const.mul ((continuous_id.sub continuous_const).norm.pow 2))
+      exact (hg.mul (Complex.continuous_ofReal.comp hψ_cont.neg.rexp)).aestronglyMeasurable
     · rw [eNorm_le_iff_norm_le, norm_mul, norm_mul, Complex.norm_real, Complex.norm_real,
         Real.norm_of_nonneg (Real.exp_pos _).le, Real.norm_of_nonneg (Real.exp_pos _).le]
       exact mul_le_mul_of_nonneg_left
@@ -229,7 +230,8 @@ for the weight `φ`. -/
 lemma fockNorm_sub_mul_le {φ : ℂ → ℝ} (hφc : Continuous φ) {p : ℝ≥0∞} (hp : 1 ≤ p) {ε : ℝ}
     (hε : 0 < ε) (hε1 : ε ≤ 1) (γ : ℂ) {g h : ℂ → ℂ} (hg : MemFock φ p g)
     (hh : Differentiable ℂ h) {C_g C_h : ℝ} (hC_g : 0 ≤ C_g)
-    (hg_norm : fockNorm φ p g ≤ ENNReal.ofReal C_g) (hh_norm : fockNorm φ p h ≤ ENNReal.ofReal C_h) :
+    (hg_norm : fockNorm φ p g ≤ ENNReal.ofReal C_g)
+    (hh_norm : fockNorm φ p h ≤ ENNReal.ofReal C_h) :
     fockNorm (fun z ↦ φ z + ε * ‖z - γ‖ ^ 2) p (fun z ↦ g z - (z - γ) * h z) ≤
       ENNReal.ofReal (C_g * ε ^ (-(1 / 2 : ℝ))) + ENNReal.ofReal (C_h * ε ^ (-(1 / 2 : ℝ))) := by
   set ψ : ℂ → ℝ := fun z ↦ φ z + ε * ‖z - γ‖ ^ 2

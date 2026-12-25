@@ -29,3 +29,11 @@ the vendored library builds warning-free on Lean `v4.36.0` / Mathlib `v4.36.0`:
 - `Potential/Radial.lean`: explicit binder type `(t : ℝ) (ht : t ∈ Icc (η ^ 2) b)` on line 416.
 - `Dbar/Hormander.lean`: split `apriori_identity'` helper lemmas (`bk_A1_reg`, `bk_A2_reg`,
   `bk_hpt`, `bk_integrable_terms`, `integral_eq_add_of_zero_div`) to avoid `whnf` timeout.
+
+## Port to Lean `v4.37.0-rc2` (25 December 2026)
+
+The 17 files are now those of the same commit line of `github.com/joaquimortega/MR1340337` (commit `2d0a020`, after the quality
+pass of that project) with the changes needed for Lean `v4.37.0-rc2` / Mathlib `a7bad5a`. No statement and no definition of the
+17 files changed. The changes of the quality pass are copyright headers, docstrings, shorter lines, unused names, and helper
+lemmas split from long proofs (`Complex/LocalApprox.lean`, `Complex/Pompeiu.lean`). The changes of the port are
+`LinearEquiv.coe_coe` → `LinearEquiv.coe_toLinearMap` and `memLp_iff` → `memLp_iff_eLpNorm_of_ne_zero` in `Dbar/Duality.lean`.

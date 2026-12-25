@@ -62,19 +62,19 @@ theorem isBergmanKernel_unique {φ : ℂ → ℝ} {K₁ K₂ : ℂ → ℂ → �
 
 private lemma fockSubspace_norm_eq {φ : ℂ → ℝ}
     {x : fockSubspace φ} {f : ℂ → ℂ}
-    (hae : (x.1 : ℂ → ℂ) =ᵐ[volume] fun z ↦ f z * (Real.exp (-φ z) : ℂ)) :
+    (hae : (x.val : ℂ → ℂ) =ᵐ[volume] fun z ↦ f z * (Real.exp (-φ z) : ℂ)) :
     fockNorm φ 2 f = ENNReal.ofReal ‖x‖ := by
   simp only [fockNorm, ENNReal.ofNat_ne_top, ↓reduceIte]
-  rw [← eLpNorm_congr_ae hae, show ‖x‖ = ‖x.1‖ from rfl, Lp.norm_def,
+  rw [← eLpNorm_congr_ae hae, show ‖x‖ = ‖x.val‖ from rfl, Lp.norm_def,
     ENNReal.ofReal_toReal (Lp.memLp _).eLpNorm_lt_top.ne]
 
 private def fockRep {φ : ℂ → ℝ} (x : fockSubspace φ) : ℂ → ℂ :=
-  Classical.choose x.2
+  Classical.choose x.property
 
 private lemma fockRep_spec {φ : ℂ → ℝ} (x : fockSubspace φ) :
     MemFock φ 2 (fockRep x) ∧
-      ∀ᵐ z ∂volume, (x.1 : ℂ → ℂ) z = fockRep x z * (Real.exp (-φ z) : ℂ) :=
-  Classical.choose_spec x.2
+      ∀ᵐ z ∂volume, (x.val : ℂ → ℂ) z = fockRep x z * (Real.exp (-φ z) : ℂ) :=
+  Classical.choose_spec x.property
 
 private lemma fockRep_add {φ : ℂ → ℝ} (x y : fockSubspace φ) :
     fockRep (x + y) = fun z ↦ fockRep x z + fockRep y z := by
@@ -83,8 +83,8 @@ private lemma fockRep_add {φ : ℂ → ℝ} (x y : fockSubspace φ) :
   have hy := fockRep_spec y
   refine continuous_mul_exp_ae_eq φ hxy.1.1.continuous
     (hx.1.1.continuous.add hy.1.1.continuous) ?_
-  filter_upwards [hxy.2, hx.2, hy.2, Lp.coeFn_add x.1 y.1] with z hz1 hzx hzy hadd
-  have hcoe : (x + y).1 = x.1 + y.1 := rfl
+  filter_upwards [hxy.2, hx.2, hy.2, Lp.coeFn_add x.val y.val] with z hz1 hzx hzy hadd
+  have hcoe : (x + y).val = x.val + y.val := rfl
   rw [hcoe] at hz1; rw [← hz1, hadd, Pi.add_apply, hzx, hzy]; ring
 
 private lemma fockRep_smul {φ : ℂ → ℝ} (c : ℂ) (x : fockSubspace φ) :
@@ -93,8 +93,8 @@ private lemma fockRep_smul {φ : ℂ → ℝ} (c : ℂ) (x : fockSubspace φ) :
   have hx := fockRep_spec x
   refine continuous_mul_exp_ae_eq φ hcx.1.1.continuous
     (continuous_const.mul hx.1.1.continuous) ?_
-  filter_upwards [hcx.2, hx.2, Lp.coeFn_smul c x.1] with z hz1 hzx hsmul
-  have hcoe : (c • x).1 = c • x.1 := rfl
+  filter_upwards [hcx.2, hx.2, Lp.coeFn_smul c x.val] with z hz1 hzx hsmul
+  have hcoe : (c • x).val = c • x.val := rfl
   rw [hcoe] at hz1; rw [← hz1, hsmul, Pi.smul_apply, smul_eq_mul, hzx]; ring
 
 private lemma fockRep_memLp {φ : ℂ → ℝ} (hφc : Continuous φ) {f : ℂ → ℂ} (hf : MemFock φ 2 f) :
@@ -109,8 +109,9 @@ private lemma integrable_mul_conj_exp {φ : ℂ → ℝ} (hφc : Continuous φ) 
   have hfl := fockRep_memLp hφc hf
   have hgl := fockRep_memLp hφc hg
   have hg_conj : MemLp (fun w ↦ conj (g w * (Real.exp (-φ w) : ℂ))) 2 volume :=
-    (eLpNorm_mono (Complex.conjCLE.continuous.comp_aestronglyMeasurable hgl.aestronglyMeasurable)
-      fun w ↦ by simp).trans_lt hgl
+    (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2
+      ((eLpNorm_mono (Complex.conjCLE.continuous.comp_aestronglyMeasurable hgl.aestronglyMeasurable)
+        fun w ↦ by simp).trans_lt hgl.eLpNorm_lt_top)
   refine (hfl.integrable_mul hg_conj).congr (.of_forall fun w ↦ ?_)
   simp only [Pi.mul_apply, map_mul, Complex.conj_ofReal]
   rw [show f w * (Real.exp (-φ w) : ℂ) * (conj (g w) * (Real.exp (-φ w) : ℂ)) =
@@ -163,7 +164,7 @@ private lemma memFock_eq_of_rep_eq {φ : ℂ → ℝ} (hφc : Continuous φ) {f 
 
 private lemma memFock_inner_eq {φ : ℂ → ℝ} (x y : fockSubspace φ) :
     inner ℂ x y = ∫ w, fockRep y w * conj (fockRep x w) * (Real.exp (-2 * φ w) : ℂ) := by
-  change inner ℂ x.1 y.1 = _
+  change inner ℂ x.val y.val = _
   rw [L2.inner_def]
   refine integral_congr_ae ?_
   filter_upwards [(fockRep_spec x).2, (fockRep_spec y).2] with w hwx hwy
@@ -621,7 +622,8 @@ private lemma reproducing_corrected_peak {φ : ℂ → ℝ} {G u H : ℂ → ℂ
       have h1 : AEStronglyMeasurable (fun w ↦ conj (u w) * (Real.exp (-φ w) : ℂ)) volume :=
         (Complex.conjCLE.continuous.comp_aestronglyMeasurable hu_meas).mul
           (Complex.continuous_ofReal.comp hφ.neg.rexp).aestronglyMeasurable
-      exact (eLpNorm_mono h1 fun w ↦ by simp).trans_lt hu_lp
+      exact (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2
+        ((eLpNorm_mono h1 fun w ↦ by simp).trans_lt hu_lp.eLpNorm_lt_top)
     exact (hf_lp.integrable_mul hu_conj_lp).congr (.of_forall fun w ↦ by
       dsimp only [Pi.mul_apply]
       rw [show f w * (Real.exp (-φ w) : ℂ) * (conj (u w) * (Real.exp (-φ w) : ℂ)) =

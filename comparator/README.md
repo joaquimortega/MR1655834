@@ -16,7 +16,7 @@
 | `../scripts/make_challenge.py` | Regenerates `BDChallenge.lean` and `config.json`. |
 | `../BDSolution.lean` | `import BeurlingDensity` (the sorry-free proof library). |
 | `config.json` | Comparator configuration (`BDChallenge` vs `BDSolution`, 24 theorems). |
-| `last_run.log` | Log of the verified `lake comparator` run. |
+| `last_run.log` | Log of the last `lake comparator` run (2026-12-25, Lean v4.37.0-rc2, Mathlib `a7bad5a`: all 24 theorems accepted). |
 
 ## How to run
 

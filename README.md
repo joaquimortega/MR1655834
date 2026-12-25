@@ -71,7 +71,7 @@ typos fixed, gaps filled by the shortest argument, simplifications not applied).
 ## Building and checking
 
 ```sh
-lake exe cache get                      # Mathlib oleans (Lean v4.36.0 / Mathlib v4.36.0)
+lake exe cache get                      # Mathlib oleans (Lean v4.37.0-rc2 / Mathlib a7bad5a)
 lake build BeurlingDensity              # the library: 0 errors, 0 warnings
 python3 scripts/check_statements.py     # no statement changed since the reviewed scaffold
 python3 scripts/check_main_statements.py
@@ -95,7 +95,7 @@ lake comparator --config comparator/config.json
 
 ## Quality pass (Tau Ceti filters)
 
-Mechanical filters, all passing on the final tree:
+Mechanical filters, all passing on the final tree (run again after the port to Lean v4.37.0-rc2):
 
 - no `sorry`, `admit`, `axiom`, `native_decide`, `set_option`, `nolint` or `have _ := h` workarounds
   anywhere in `BeurlingDensity/` (`grep`); axioms of all main results: `propext`,
@@ -103,8 +103,8 @@ Mechanical filters, all passing on the final tree:
 - `lake build BeurlingDensity` with the Mathlib standard linter set
   (`weak.linter.mathlibStandardSet`, `unusedVariables.analyzeTactics`, `longFile = 1500`):
   **0 warnings, 0 infos**; every file has a Mathlib-style copyright header and a module docstring;
-  longest file 1458 lines;
-- Mathlib environment linters (`#lint in BeurlingDensity`, 15 linters incl. `docBlame`,
+  longest file 1459 lines;
+- Mathlib environment linters (`#lint in BeurlingDensity`, 14 linters incl. `docBlame`,
   `unusedArguments`): **0 errors in 1161 declarations**;
 - all 52 files are in the import closure of `BeurlingDensity.Main` (so all are compiled and
   linted by `lake build BeurlingDensity`); no duplicate imports.
@@ -113,7 +113,7 @@ Not applied (or only partly):
 
 - Tau Ceti requires every file to be a `module`; here only `Defs.lean` is (it must be, for the
   comparator challenge); the proof files use plain `import`.
-- Tau Ceti's size guard for *new* files (1000–1250 lines) is not met by 5 files (1257–1458 lines);
+- Tau Ceti's size guard for *new* files (1000–1250 lines) is not met by 5 files (1257–1459 lines);
   all files are within the 1500-line `longFile` limit.
 - The Mathlib header linter only inspects files imported directly by the library root (here
   `Main.lean`); the copyright headers of the other files were added by a script and are not

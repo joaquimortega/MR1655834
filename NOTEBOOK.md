@@ -452,3 +452,10 @@ editorial differences found by page-by-page visual inspection are:
   dependence on Lemma 3; Lemma 6's proof fails via both (3.4) and lack of the triangle inequality;
   and in Proposition 1, the weighted `L^p` space for `0 < p < 1` is only a quasi-Banach space,
   though OMT still applies to `F`-spaces.
+
+## 4. Port to Lean v4.37.0-rc2 (25 December 2026)
+
+The project was moved from Lean / Mathlib v4.36.0 to Lean v4.37.0-rc2 and Mathlib `a7bad5a`. No statement of a main theorem and no
+definition changed: `BDChallenge.lean` is the same file. Mathlib changed `MemLp`: for `p = 0` it now asks for a support of finite
+measure, and it is no longer `eLpNorm < ∞` by definition. The statements here use only `eLpNorm`, whose definition is the same in the
+two versions. Some proofs needed a small change (`memLp_iff_eLpNorm_of_ne_zero`), and a few lemmas of Mathlib have new names.

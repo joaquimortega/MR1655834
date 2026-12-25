@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 import BerndtssonOrtegaCerda.Calculus.Polar
@@ -114,29 +119,34 @@ lemma integrableOn_Ioi_of_continuous_of_eq_zero {h : ℝ → ℂ} (hc : Continuo
   · linarith
   · exact h
 
+/-- Continuity of `(r, θ) ↦ Dα(w + r e^{iθ}) (e θ)` for a continuous direction `e`. -/
+private lemma continuous_fderiv_polar {α : ℂ → ℂ} (hDc : Continuous (fderiv ℝ α)) (w : ℂ)
+    {e : ℝ → ℂ} (he : Continuous e) :
+    Continuous fun p : ℝ × ℝ => fderiv ℝ α (w + p.1 * unitVec p.2) (e p.2) := by
+  refine (hDc.comp ?_).clm_apply (he.comp continuous_snd)
+  exact continuous_const.add
+    ((Complex.continuous_ofReal.comp continuous_fst).mul (continuous_unitVec.comp continuous_snd))
+
+/-- `Dα` vanishes at the polar points `w + r e^{iθ}` with `|r| > R`, if `α` is supported in
+`B̄(w, R)`. -/
+private lemma fderiv_polar_eq_zero {α : ℂ → ℂ} {w : ℂ} {R : ℝ}
+    (hR : tsupport α ⊆ closedBall w R) (p : ℝ × ℝ) (hp : R < |p.1|) (v : ℂ) :
+    fderiv ℝ α (w + p.1 * unitVec p.2) v = 0 := by
+  rw [fderiv_eq_zero_of_closedBall_lt hR (by rwa [norm_add_ofReal_mul_unitVec_sub])]; rfl
+
 /-- The polar form of `∫ ∂̄α(z)/(w − z)`. -/
 lemma integral_dbar_div_eq {α : ℂ → ℂ} (hα : ContDiff ℝ 1 α) (hc : HasCompactSupport α)
     (w : ℂ) : ∫ z, dbar α z / (w - z) = Real.pi * α w := by
   obtain ⟨R, hR⟩ := hc.isCompact.isBounded.subset_closedBall w
   have hDc : Continuous (fderiv ℝ α) := hα.continuous_fderiv one_ne_zero
   have hαd : Differentiable ℝ α := hα.differentiable one_ne_zero
-  set h1 : ℝ × ℝ → ℂ := fun p => fderiv ℝ α (w + p.1 * unitVec p.2) (unitVec p.2) with hh1
-  set h2 : ℝ × ℝ → ℂ := fun p => fderiv ℝ α (w + p.1 * unitVec p.2) (I * unitVec p.2) with hh2
-  have hcu := continuous_unitVec
-  have h1c : Continuous h1 := by
-    refine (hDc.comp ?_).clm_apply (hcu.comp continuous_snd)
-    exact continuous_const.add
-      ((Complex.continuous_ofReal.comp continuous_fst).mul (hcu.comp continuous_snd))
-  have h2c : Continuous h2 := by
-    refine (hDc.comp ?_).clm_apply (continuous_const.mul (hcu.comp continuous_snd))
-    exact continuous_const.add
-      ((Complex.continuous_ofReal.comp continuous_fst).mul (hcu.comp continuous_snd))
-  have h1z : ∀ p : ℝ × ℝ, R < |p.1| → h1 p = 0 := fun p hp => by
-    simp only [h1]
-    rw [fderiv_eq_zero_of_closedBall_lt hR (by rwa [norm_add_ofReal_mul_unitVec_sub])]; rfl
-  have h2z : ∀ p : ℝ × ℝ, R < |p.1| → h2 p = 0 := fun p hp => by
-    simp only [h2]
-    rw [fderiv_eq_zero_of_closedBall_lt hR (by rwa [norm_add_ofReal_mul_unitVec_sub])]; rfl
+  set h1 : ℝ × ℝ → ℂ := fun p => fderiv ℝ α (w + p.1 * unitVec p.2) (unitVec p.2)
+  set h2 : ℝ × ℝ → ℂ := fun p => fderiv ℝ α (w + p.1 * unitVec p.2) (I * unitVec p.2)
+  have h1c : Continuous h1 := continuous_fderiv_polar hDc w continuous_unitVec
+  have h2c : Continuous h2 :=
+    continuous_fderiv_polar hDc w (continuous_const.mul continuous_unitVec)
+  have h1z : ∀ p : ℝ × ℝ, R < |p.1| → h1 p = 0 := fun p hp => fderiv_polar_eq_zero hR p hp _
+  have h2z : ∀ p : ℝ × ℝ, R < |p.1| → h2 p = 0 := fun p hp => fderiv_polar_eq_zero hR p hp _
   have hT : polarCoord.target = Ioi (0:ℝ) ×ˢ Ioo (-Real.pi) Real.pi := polarCoord_target
   have i1 := integrableOn_polarTarget_of_continuous h1c h1z
   have i2 := integrableOn_polarTarget_of_continuous h2c h2z
@@ -276,7 +286,7 @@ lemma lintegral_inv_norm_sub_le_of_set (K : Set ℂ) (z : ℂ) :
       _ = ENNReal.ofReal (2 * Real.pi) := by
         rw [lintegral_inv_norm_sub_ball z 1, mul_one]
   · calc ∫⁻ w in K \ ball z 1, ENNReal.ofReal ‖w - z‖⁻¹
-        ≤ ∫⁻ w in K \ ball z 1, 1 := by
+        ≤ ∫⁻ _ in K \ ball z 1, 1 := by
           refine setLIntegral_mono measurable_const (fun w hw ↦ ?_)
           have : 1 ≤ ‖w - z‖ := by
             have := hw.2; rw [mem_ball, dist_eq_norm, not_lt] at this; exact this

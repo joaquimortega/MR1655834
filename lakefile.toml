@@ -10,7 +10,7 @@ relaxedAutoImplicit = false
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.36.0"
+rev = "a7bad5ae42e320dcf36ebf887120108d5239c727"
 
 # Vendored plane subset of the companion project (Berndtsson–Ortega-Cerdà 1995,
 # github.com/joaquimortega/MR1340337, commit 9710d41): Wirtinger/polar calculus,

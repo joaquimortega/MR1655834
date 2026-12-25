@@ -51,9 +51,9 @@ lemma finset_sum_rpow_le_seqNorm {ψ : ℂ → ℝ} {p : ℝ≥0∞} (hp' : p �
       seqNorm ψ p Λ f := by
   simp only [seqNorm, hp', ↓reduceIte]
   refine ENNReal.rpow_le_rpow ?_ (by positivity)
-  let emb : S → Λ := fun γ ↦ ⟨b γ.1, hbΛ γ.1 γ.2⟩
+  let emb : S → Λ := fun γ ↦ ⟨b γ.val, hbΛ γ.val γ.property⟩
   have hemb : Function.Injective emb := fun x y hxy ↦
-    Subtype.ext (hinj x.2 y.2 (congrArg Subtype.val hxy))
+    Subtype.ext (hinj x.property y.property (congrArg Subtype.val hxy))
   calc (∑ γ ∈ S, ENNReal.ofReal (‖f (b γ)‖ * Real.exp (-ψ (b γ))) ^ p.toReal)
       = ∑ γ : S, ENNReal.ofReal (‖f (emb γ)‖ * Real.exp (-ψ (emb γ))) ^ p.toReal := by
         rw [← Finset.sum_coe_sort S]
@@ -127,7 +127,7 @@ lemma exists_injective_close_map {Q Λ : Set ℂ} {R ρ δ₀ : ℝ} (hρ_pos : 
   intro γ₁ γ₂ heq
   by_contra hne
   have hne' : (γ₁ : ℂ) ≠ (γ₂ : ℂ) := fun he ↦ hne (Subtype.ext he)
-  have hsep12 := hQsep γ₁.1 (hAQ γ₁.2) γ₂.1 (hAQ γ₂.2) hne'
+  have hsep12 := hQsep γ₁.val (hAQ γ₁.property) γ₂.val (hAQ γ₂.property) hne'
   have htri : dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (γ₁ : ℂ) (lam γ₁) + dist (γ₂ : ℂ) (lam γ₂) := by
     have h2 : dist (lam γ₁) (γ₂ : ℂ) = dist (γ₂ : ℂ) (lam γ₂) := by rw [heq, dist_comm]
     calc dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (γ₁ : ℂ) (lam γ₁) + dist (lam γ₁) (γ₂ : ℂ) :=

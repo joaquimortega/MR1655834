@@ -75,7 +75,7 @@ private lemma seqNorm_le_add {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) 
   refine ENNReal.rpow_le_rpow ?_ (by positivity)
   change ENNReal.ofReal (‖c γ‖ * Real.exp (-φ γ)) ≤ fa γ + fb γ
   rw [← ENNReal.ofReal_add (by positivity) (by positivity), ← add_mul]
-  exact ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_right (h γ γ.2) (Real.exp_pos _).le)
+  exact ENNReal.ofReal_le_ofReal (mul_le_mul_of_nonneg_right (h γ γ.property) (Real.exp_pos _).le)
 
 /-- A single term is bounded by the `seqNorm`. -/
 private lemma ofReal_le_seqNorm {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) (hp' : p ≠ ∞) {Γ : Set ℂ}
@@ -181,6 +181,13 @@ private lemma memFock_mul_sub_of_pow {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
     (hfh : ∀ z, f z = (z - γ₁) ^ k * h z) : MemFock φ p (fun z ↦ (z - γ₀) * h z) := by
   have hφc := hφ.subharmonic.continuous
   refine ⟨(differentiable_id.sub_const γ₀).mul hh, ?_⟩
+  by_cases hp0 : p = 0
+  · have hcont : Continuous fun z ↦ (z - γ₀) * h z * (Real.exp (-φ z) : ℂ) :=
+      ((continuous_id.sub continuous_const).mul hh.continuous).mul
+        (Complex.continuous_ofReal.comp (Real.continuous_exp.comp hφc.neg))
+    simp only [fockNorm, hp', ↓reduceIte]
+    rw [hp0, eLpNorm_exponent_zero hcont.aestronglyMeasurable]
+    exact ENNReal.zero_lt_top
   set R₀ : ℝ := ‖γ₁ - γ₀‖ + 1 with hR₀
   have hR₁ : 1 ≤ R₀ := by simp [hR₀]
   let u : ℂ → ℂ := fun z ↦ (z - γ₀) * h z * (Real.exp (-φ z) : ℂ)
@@ -194,7 +201,7 @@ private lemma memFock_mul_sub_of_pow {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
     have := hf.2
     simp only [fockNorm, hp', ↓reduceIte] at this
     exact this
-  have hvmem : MemLp v p volume := hvlt
+  have hvmem : MemLp v p volume := (memLp_iff_eLpNorm_of_ne_zero hp0).2 hvlt
   have hwmem : MemLp ((closedBall γ₁ R₀).indicator fun _ ↦ B) p volume :=
     memLp_indicator_const p isClosed_closedBall.measurableSet.nullMeasurableSet B
       (Or.inr (measure_closedBall_lt_top (x := γ₁) (r := R₀)).ne)
@@ -229,7 +236,7 @@ private lemma memFock_mul_sub_of_pow {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
         _ ≤ 2 * ‖z - γ₁‖ ^ k * (‖h z‖ * Real.exp (-φ z)) := mul_le_mul_of_nonneg_right h1 hpos
         _ = 2 * ‖v z‖ := by rw [hvn]; ring
         _ ≤ 2 * ‖v z‖ + 0 := (add_zero _).ge
-  have hlt : eLpNorm u p volume < ∞ := hmem
+  have hlt : eLpNorm u p volume < ∞ := (memLp_iff_eLpNorm_of_ne_zero hp0).1 hmem
   simpa only [fockNorm, hp', ↓reduceIte, u] using hlt
 
 /-! ### Closure properties of `𝓕^p_φ` -/
@@ -308,7 +315,7 @@ private lemma exists_finset_tail_small {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp :
   refine ⟨s'.map (Function.Embedding.subtype _), ?_, ?_⟩
   · intro x hx
     obtain ⟨γ, _, rfl⟩ := Finset.mem_map.mp hx
-    exact γ.2
+    exact γ.property
   · simp only [seqNorm, hp', ↓reduceIte]
     have hterm : ∀ γ : Γ, ENNReal.ofReal (‖(if (γ : ℂ) ∈ s'.map (Function.Embedding.subtype _)
         then 0 else a γ)‖ * Real.exp (-φ γ)) ^ p.toReal =
@@ -544,7 +551,7 @@ theorem isSampling_diff_singleton_of_not_interpolating {φ : ℂ → ℝ} {μ : 
   · calc ((C * (c + 1) : ℝ≥0) : ℝ≥0∞)⁻¹ * seqNorm φ p (Γ \ {γ₀}) f
         ≤ (C : ℝ≥0∞)⁻¹ * seqNorm φ p Γ f := by
           gcongr
-          · exact_mod_cast (le_mul_of_one_le_right C.2 (by simp : (1 : ℝ≥0) ≤ c + 1))
+          · exact_mod_cast (le_mul_of_one_le_right C.property (by simp : (1 : ℝ≥0) ≤ c + 1))
           · exact seqNorm_mono_pt hp hp' Set.sdiff_subset fun _ _ ↦ le_rfl
       _ ≤ fockNorm φ p f := (hCs f hf).1 hp'
   · calc fockNorm φ p f ≤ C * seqNorm φ p Γ f := (hCs f hf).2

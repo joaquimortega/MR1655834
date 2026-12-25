@@ -2,9 +2,9 @@
 
 **Audited sources:**
 - Authoritative printed PDF: J. Ortega-Cerdà and K. Seip, *Beurling-type density theorems for weighted $L^p$ spaces of entire functions*, J. Analyse Math. **75** (1998), 247–266 (rendered PNG pages `/tmp/pages/p-01.png`–`/tmp/pages/p-20.png`, verified page by page).
-- Preliminary TeX preprint: [`literature/kseip11.tex`](file:///home/quim/cloud/papers/Lean/MR1655834/literature/kseip11.tex).
-- Formalization notebook: [`NOTEBOOK.md`](file:///home/quim/cloud/papers/Lean/MR1655834/NOTEBOOK.md).
-- Definitions & comparator statements: [`BeurlingDensity/Defs.lean`](file:///home/quim/cloud/papers/Lean/MR1655834/BeurlingDensity/Defs.lean) and [`comparator/statements.lean`](file:///home/quim/cloud/papers/Lean/MR1655834/comparator/statements.lean).
+- Preliminary TeX preprint: [`literature/kseip11.tex`](../literature/kseip11.tex).
+- Formalization notebook: [`NOTEBOOK.md`](../NOTEBOOK.md).
+- Definitions & comparator statements: [`BeurlingDensity/Defs.lean`](../BeurlingDensity/Defs.lean) and [`comparator/statements.lean`](../comparator/statements.lean).
 
 ---
 
@@ -32,7 +32,7 @@ None. No vacuous definitions, wrong signs, weakened main theorems, or missing re
 - **Action:** Delete `P-06` from Section 1 and move this typo into `N-11` as a printed-PDF typo.
 
 #### M-02 [MAJOR] — Broken cross-reference numbering in `NOTEBOOK.md` Section 2 summary table
-- **Location:** [`NOTEBOOK.md`](file:///home/quim/cloud/papers/Lean/MR1655834/NOTEBOOK.md#L50-L59) vs Section 3 ([lines 240–325](file:///home/quim/cloud/papers/Lean/MR1655834/NOTEBOOK.md#L240-L325)).
+- **Location:** [`NOTEBOOK.md`](../NOTEBOOK.md#L50-L59) vs Section 3 ([lines 240–325](../NOTEBOOK.md#L240-L325)).
 - **Mismatch:** Starting after `N-16`, every row ID in Section 2's "Main errata at a glance" table is shifted by +1 or +2 relative to Section 3 (whereas `comparator/statements.lean` cites Section 3's IDs `N-18`, `N-19`, `N-20`, `N-22`):
   - Table `N-19` (§6, Lemma 5, p. 260) $\leftrightarrow$ Section 3 **`N-18`** (and the parenthetical *"Same for Lemma 7 (N-22)"* should cite **`N-20`**, since Section 3 `N-22` is Lemma 8!).
   - Table `N-20` (§6, Lemma 6, pp. 261–262) $\leftrightarrow$ Section 3 **`N-19`**.
@@ -160,7 +160,7 @@ None. No vacuous definitions, wrong signs, weakened main theorems, or missing re
 
 ### 3.1 `BeurlingDensity/Defs.lean`
 Every definition was audited for non-vacuity, edge cases ($\Gamma = \emptyset$, uncountable $\Gamma$, $p = \infty$, $0 \cdot \infty$, division by $0$), and exact faithfulness to the PDF:
-- **`dbar`, `paperLap`, `IsWeakDbarSol`:** Verified against Mathlib's [`Laplacian.laplacian`](file:///home/quim/cloud/papers/Lean/MR1655834/.lake/packages/mathlib/Mathlib/Analysis/InnerProductSpace/Laplacian.lean#L138-L175), which computes $+\sum_i D^2 f(e_i, e_i) = f_{xx} + f_{yy}$ (positive sign), so `paperLap (‖·‖^2) = 1` and the integration-by-parts signs in `IsWeakDbarSol` and `IsSubharmonicWeight` are exact.
+- **`dbar`, `paperLap`, `IsWeakDbarSol`:** Verified against Mathlib's [`Laplacian.laplacian`](../.lake/packages/mathlib/Mathlib/Analysis/InnerProductSpace/Laplacian.lean#L138-L175), which computes $+\sum_i D^2 f(e_i, e_i) = f_{xx} + f_{yy}$ (positive sign), so `paperLap (‖·‖^2) = 1` and the integration-by-parts signs in `IsWeakDbarSol` and `IsSubharmonicWeight` are exact.
 - **`IsSubharmonicWeight`, `IsBoundedLapWeight`:** Faithfully model distributional $0 < m \le \Delta\phi \le M$. Requiring `Continuous φ` loses zero generality for `IsBoundedLapWeight` ($\phi \in C^{1,\alpha}$ automatically).
 - **`IsGenSubharmonicWeight`:** Faithful to pp. 249–250 (with `if ζ = z then ∞` properly avoiding `Real.log 0 = 0` and enforcing $\mu\{z\}=0$), aside from inheriting `Continuous φ` (Minor m-01.1).
 - **`fockNorm`, `MemFock`, `MemFockZero`, `seqNorm`, `IsSampling`, `IsSamplingZero`, `IsInterpolating`, `interpConst`, `IsLinearInterpolatingWith`, `IsUniquenessSet`:** All faithful, properly `ℝ≥0∞`-valued, well-behaved for $\Gamma = \emptyset$ and uncountable $\Gamma$. `IsLinearInterpolatingWith` properly enforces `a|Γ = b|Γ → L a = L b`. `IsSampling` requires `0 < C` avoiding $0 \cdot \infty$ degeneracy.

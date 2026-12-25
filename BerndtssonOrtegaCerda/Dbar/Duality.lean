@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 
@@ -28,7 +33,7 @@ theorem exists_inner_eq_of_bound {H : Type*} [NormedAddCommGroup H] [InnerProduc
     (LinearMap.ker A).liftQ ℓ hker ∘ₗ A.quotKerEquivRange.symm.toLinearMap
   have hf₀ : ∀ d, f₀ ⟨A d, LinearMap.mem_range_self A d⟩ = ℓ d := by
     intro d
-    simp only [f₀, LinearMap.coe_comp, LinearEquiv.coe_coe, Function.comp_apply,
+    simp only [f₀, LinearMap.coe_comp, LinearEquiv.coe_toLinearMap, Function.comp_apply,
       LinearMap.quotKerEquivRange_symm_apply_image, Submodule.mkQ_apply, Submodule.liftQ_apply]
   have hbound : ∀ v : LinearMap.range A, ‖f₀ v‖ ≤ C * ‖v‖ := by
     rintro ⟨_, d, rfl⟩
@@ -123,7 +128,7 @@ theorem locallyIntegrableOn_of_lintegral_lt_top {Ω : Set ℂ} (hΩ : IsOpen Ω)
   have : IsFiniteMeasure (volume.restrict k) := isFiniteMeasure_restrict.2 hk.measure_lt_top.ne
   have hfk : AEStronglyMeasurable f (volume.restrict k) := hf.mono_set hkΩ
   have h2 : MemLp f 2 (volume.restrict k) := by
-    rw [memLp_iff,
+    rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero,
       eLpNorm_lt_top_iff_lintegral_rpow_eNorm_lt_top two_ne_zero ENNReal.ofNat_ne_top hfk]
     calc ∫⁻ z in k, ‖f z‖ₑ ^ (2 : ℝ≥0∞).toReal
         ≤ ∫⁻ z in k, ENNReal.ofReal (v z₀)⁻¹ * ENNReal.ofReal (‖f z‖ ^ 2 * v z) := by
@@ -182,7 +187,7 @@ def dbarOp {Ω : Set ℂ} (hΩ : IsOpen Ω) {w : ℂ → ℝ} (hw : ContinuousOn
       (contDiff_two_of_contDiff_top γ₁.2.1).differentiable two_ne_zero z
     have h₂ : DifferentiableAt ℝ (γ₂ : ℂ → ℂ) z :=
       (contDiff_two_of_contDiff_top γ₂.2.1).differentiable two_ne_zero z
-    show wfac w z * dbar (fun x ↦ (γ₁ : ℂ → ℂ) x + (γ₂ : ℂ → ℂ) x) z = _
+    change wfac w z * dbar (fun x ↦ (γ₁ : ℂ → ℂ) x + (γ₂ : ℂ → ℂ) x) z = _
     rw [dbar_add h₁ h₂]
     simp only [Pi.add_apply]
     ring
@@ -191,7 +196,7 @@ def dbarOp {Ω : Set ℂ} (hΩ : IsOpen Ω) {w : ℂ → ℝ} (hw : ContinuousOn
     refine MemLp.toLp_congr _ _ (Filter.Eventually.of_forall fun z ↦ ?_)
     have h₁ : DifferentiableAt ℝ (γ : ℂ → ℂ) z :=
       (contDiff_two_of_contDiff_top γ.2.1).differentiable two_ne_zero z
-    show wfac w z * dbar (fun x ↦ c * (γ : ℂ → ℂ) x) z = _
+    change wfac w z * dbar (fun x ↦ c * (γ : ℂ → ℂ) x) z = _
     rw [dbar_const_mul c h₁]
     simp only [Pi.smul_apply, smul_eq_mul, RingHom.id_apply]
     ring
@@ -290,7 +295,7 @@ theorem weighted_dbar_duality {Ω : Set ℂ} (hΩ : IsOpen Ω) {w K : ℂ → �
       ∫⁻ z in Ω, ENNReal.ofReal (‖U z‖ ^ 2 * w z) ≤
         ∫⁻ z in Ω, ENNReal.ofReal (‖g z‖ ^ 2 * K z) ∧
       IsWeakDbarSol Ω U g := by
-  set X := ∫⁻ z in Ω, ENNReal.ofReal (‖g z‖ ^ 2 * K z) with hX
+  set X := ∫⁻ z in Ω, ENNReal.ofReal (‖g z‖ ^ 2 * K z)
   set A := dbarOp hΩ hw hw0
   have hHolder : ∀ γ : testFunctions Ω,
       ∫⁻ z, ‖g z * (γ : ℂ → ℂ) z‖ₑ ≤ X ^ (1 / 2 : ℝ) * ‖A γ‖ₑ := by
@@ -318,7 +323,7 @@ theorem weighted_dbar_duality {Ω : Set ℂ} (hΩ : IsOpen Ω) {w K : ℂ → �
     intro γ
     rw [← toReal_eNorm (ℓ γ), ← toReal_eNorm (A γ), ← ENNReal.toReal_mul]
     refine ENNReal.toReal_mono (ENNReal.mul_ne_top hXlt.ne eNorm_ne_top) ?_
-    show ‖-∫ z, g z * (γ : ℂ → ℂ) z‖ₑ ≤ _
+    change ‖-∫ z, g z * (γ : ℂ → ℂ) z‖ₑ ≤ _
     rw [eNorm_neg]
     exact (eNorm_integral_le_lintegral_eNorm _).trans (hHolder γ)
   obtain ⟨u, hu, hul⟩ := exists_inner_eq_of_bound A ℓ ENNReal.toReal_nonneg hbound

@@ -53,7 +53,7 @@ lemma exists_lagrange_function {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p
         · simp [d, hγ']
       · exact (by simp [d] : ENNReal.ofReal (Real.exp (-φ γ)) ≤
           ENNReal.ofReal (‖d γ‖ * Real.exp (-φ γ))).trans
-          (le_iSup₂ (f := fun γ' _ ↦ ENNReal.ofReal (‖d γ'‖ * Real.exp (-φ γ'))) γ.1 γ.2)
+          (le_iSup₂ (f := fun γ' _ ↦ ENNReal.ofReal (‖d γ'‖ * Real.exp (-φ γ'))) γ.val γ.property)
     · have hq : 0 < p.toReal := ENNReal.toReal_pos (zero_lt_one.trans_le hp).ne' hp'
       rw [seqNorm, ite_eq_right hp']
       have htsum : (∑' γ' : Γ, ENNReal.ofReal (‖d γ'‖ * Real.exp (-φ γ')) ^ p.toReal) =
@@ -66,7 +66,7 @@ lemma exists_lagrange_function {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p
       rw [htsum, ← ENNReal.rpow_mul, mul_one_div_cancel hq.ne', ENNReal.rpow_one]
   obtain ⟨f, hf, hfd, hf_norm⟩ :=
     mem_interpConst_set_of_lt hI_lt_M₀ d (hd_norm ▸ ENNReal.ofReal_lt_top)
-  refine ⟨f, hf, by simpa [d] using hfd γ.1 γ.2,
+  refine ⟨f, hf, by simpa [d] using hfd γ.val γ.property,
     fun γ' hγ' hne ↦ by simpa [d, hne] using hfd γ' hγ', ?_⟩
   rw [ENNReal.ofReal_mul hM₀_pos.le, ← hd_norm]
   exact hf_norm
@@ -250,7 +250,7 @@ lemma fockNorm_top_le_of_gaussian_bound {Γ : Set ℂ} {η : ℝ} (hη : 0 < η)
       seqNorm ψ ∞ Γ b * ∑' γ : Γ, ENNReal.ofReal (Real.exp (-ε * ‖z - γ‖ ^ 2)) := by
     rw [← ENNReal.tsum_mul_left]
     exact tsum_le_tsum fun γ ↦
-      mul_le_mul_of_nonneg_right (seqNorm_apply_le le_top b γ.2) zero_le
+      mul_le_mul_of_nonneg_right (seqNorm_apply_le le_top b γ.property) zero_le
   calc ENNReal.ofReal c * ∑' γ : Γ, ENNReal.ofReal (‖b γ‖ * Real.exp (-ψ γ)) *
         ENNReal.ofReal (Real.exp (-ε * ‖z - γ‖ ^ 2))
       ≤ ENNReal.ofReal c * (seqNorm ψ ∞ Γ b * ENNReal.ofReal (gaussConst η / ε)) := by
@@ -321,7 +321,7 @@ lemma lintegral_rpow_le_of_gaussian_bound {Γ : Set ℂ} [Countable Γ] {ε : �
       (ENNReal.rpow_ne_top_of_nonneg (sub_nonneg.mpr hr) ENNReal.ofReal_ne_top)
   have hinner : ∀ γ : Γ, ∫⁻ z : ℂ, B γ ^ r * ENNReal.ofReal (Real.exp (-ε * ‖z - γ‖ ^ 2)) =
       B γ ^ r * ENNReal.ofReal (Real.pi / ε) := fun γ ↦ by
-    rw [lintegral_const_mul _ (hK_meas γ), lintegral_exp_neg_mul_normSq ε hε γ.1]
+    rw [lintegral_const_mul _ (hK_meas γ), lintegral_exp_neg_mul_normSq ε hε γ.val]
   have hpow_r : ENNReal.ofReal (G / ε) ^ (r - 1) * ENNReal.ofReal (G / ε) =
       ENNReal.ofReal (G / ε) ^ r := by
     nth_rw 2 [← ENNReal.rpow_one (ENNReal.ofReal (G / ε))]

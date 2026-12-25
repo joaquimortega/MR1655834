@@ -43,7 +43,7 @@ theorem lower_bound_top {φ : ℂ → ℝ} {Γ Γ' : Set ℂ} (hsub : Γ' ⊆ Γ
   refine iSup_le fun z ↦ (sup_bound (hstar f hf) hsum z).trans ?_
   have h1 : (⨆ γ : Γ', ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ))) ≤
       ⨆ γ ∈ Γ, ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ)) :=
-    iSup_le fun γ ↦ le_iSup₂_of_le (γ : ℂ) (hsub γ.2) le_rfl
+    iSup_le fun γ ↦ le_iSup₂_of_le (γ : ℂ) (hsub γ.property) le_rfl
   have h2 : ((K * S₀ ^ (1 / 2 : ℝ)).toNNReal : ℝ≥0∞) =
       ENNReal.ofReal K * ENNReal.ofReal S₀ ^ (1 / 2 : ℝ) := by
     change ENNReal.ofReal (K * S₀ ^ (1 / 2 : ℝ)) = _

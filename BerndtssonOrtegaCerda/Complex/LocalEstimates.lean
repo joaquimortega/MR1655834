@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Polar
 
@@ -8,7 +13,8 @@ See `blueprint/M03_LocalEstimates.md`.
 
 The circle mean-value property `DiffContOnCl.circleAverage` (applied to `g²`, resp. `G`) is
 integrated over the radius with the polar-coordinate formulas of M02
-(`BOC.lintegral_ball_eq_lintegral_circle`, `BOC.setIntegral_ball_eq_intervalIntegral_circleAverage`).
+(`BOC.lintegral_ball_eq_lintegral_circle`,
+`BOC.setIntegral_ball_eq_intervalIntegral_circleAverage`).
 -/
 
 open MeasureTheory Metric Set Complex
@@ -67,7 +73,8 @@ theorem norm_sq_le_lintegral_ball {g : ℂ → ℂ} {a : ℂ} {r : ℝ} (hr : 0 
           rw [abs_of_pos hs.1]; exact closedBall_subset_ball hs.2
         refine (ofReal_two_pi_mul_norm_sq_le_lintegral_circle hg hsub).trans_eq ?_
         refine setLIntegral_congr_fun measurableSet_Ioc (fun θ _ ↦ ?_)
-        rw [hf_def, indicator_of_mem (hsub (sphere_subset_closedBall (circleMap_mem_sphere' a s θ)))]
+        rw [hf_def, indicator_of_mem
+          (hsub (sphere_subset_closedBall (circleMap_mem_sphere' a s θ)))]
 theorem norm_deriv_sq_le {g : ℂ → ℂ} {a z : ℂ} {R : ℝ} (hR : 0 < R)
     (hg : DifferentiableOn ℂ g (Metric.ball a R)) (hz : z ∈ Metric.ball a (R / 2)) :
     ENNReal.ofReal (‖deriv g z‖ ^ 2) ≤
@@ -75,7 +82,10 @@ theorem norm_deriv_sq_le {g : ℂ → ℂ} {a z : ℂ} {R : ℝ} (hR : 0 < R)
         ∫⁻ w in Metric.ball a R, ENNReal.ofReal (‖g w‖ ^ 2) := by
   set I := ∫⁻ w in Metric.ball a R, ENNReal.ofReal (‖g w‖ ^ 2) with hI_def
   by_cases hI : I = ∞
-  · rw [hI, ENNReal.mul_top (by simp; positivity)]; exact le_top
+  · rw [hI, ENNReal.mul_top (by
+      simp only [ne_eq, ENNReal.ofReal_eq_zero, not_le, Nat.ofNat_pos, div_pos_iff_of_pos_left]
+      positivity)]
+    exact le_top
   rw [mem_ball] at hz
   have hball : ∀ w ∈ sphere z (R / 4), ball w (R / 4) ⊆ ball a R := by
     intro w hw u hu

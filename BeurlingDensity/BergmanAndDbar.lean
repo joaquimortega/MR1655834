@@ -428,7 +428,7 @@ theorem isSampling_top_iff_zero {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ
             rw [mul_assoc, norm_mul, ENNReal.ofReal_mul (norm_nonneg _)]
             refine mul_le_mul_of_nonneg_left ?_ zero_le
             rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
-            exact le_iSup₂ (f := fun γ _ ↦ ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ))) γ'.1 γ'.2
+            exact le_iSup₂ (f := fun γ _ ↦ ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ))) _ γ'.property
         _ = (∑' γ' : Γ', ENNReal.ofReal ‖g γ'‖) * seqNorm φ ∞ Γ' f := ENNReal.tsum_mul_right
     exact hpt_z.trans (mul_le_mul hg_sum hseq_mono zero_le zero_le)
 

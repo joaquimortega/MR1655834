@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 module
 
 public import Mathlib
@@ -258,8 +263,8 @@ everywhere while concluding only almost everywhere, *weakens* the hypotheses fur
 * it lies in `L²(Ω, e^{-ψ})`;
 * it is orthogonal there to every function holomorphic on `Ω` that lies in `L²(Ω, e^{-ψ})`.
 
-Since the solutions in `L²` form `u + (holomorphic L² functions)`, this characterises the solution of
-minimal norm. -/
+Since the solutions in `L²` form `u + (holomorphic L² functions)`, this
+characterises the solution of minimal norm. -/
 def IsCanonicalSol (Ω : Set ℂ) (ψ : ℂ → ℝ) (u f : ℂ → ℂ) : Prop :=
   IsWeakDbarSol Ω u f ∧ AEStronglyMeasurable u (volume.restrict Ω) ∧
     (∫⁻ z in Ω, ENNReal.ofReal (‖u z‖ ^ 2 * Real.exp (-ψ z))) < ∞ ∧

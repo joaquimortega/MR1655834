@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 import BerndtssonOrtegaCerda.Potential.Radial
@@ -124,7 +129,7 @@ theorem integral_normSq_exp_mul_lap_nonneg_aux {h : ℂ → ℂ} {ψ : ℂ → �
     (hh : Differentiable ℂ h) (hψ : ContDiff ℝ 2 ψ) {L : ℝ} (hL : ∀ z, |lap ψ z| ≤ L)
     (hfin : ∫⁻ z, ENNReal.ofReal (‖h z‖ ^ 2 * Real.exp (-ψ z)) < ∞) :
     0 ≤ ∫ z, ‖h z‖ ^ 2 * Real.exp (-ψ z) * lap ψ z := by
-  set U : ℂ → ℝ := fun z ↦ ‖h z‖ ^ 2 * Real.exp (-ψ z) with hUdef
+  set U : ℂ → ℝ := fun z ↦ ‖h z‖ ^ 2 * Real.exp (-ψ z)
   have hU0 : ∀ z, 0 ≤ U z := fun z ↦ by positivity
   have hhC : ContDiff ℝ 2 h := (hh.contDiff (n := 2)).restrict_scalars ℝ
   have hUC : ContDiff ℝ 2 U :=
@@ -141,7 +146,7 @@ theorem integral_normSq_exp_mul_lap_nonneg_aux {h : ℂ → ℂ} {ψ : ℂ → �
       (Eventually.of_forall fun z ↦ ?_)
     rw [norm_mul, Real.norm_of_nonneg (hU0 z), Real.norm_eq_abs]
     exact mul_le_mul_of_nonneg_left (hL z) (hU0 z)
-  obtain ⟨K, hK0, hK⟩ := exists_abs_lap_baseCutoff_le
+  obtain ⟨K, -, hK⟩ := exists_abs_lap_baseCutoff_le
   have key : ∀ n : ℕ, -(((n : ℝ) + 1)⁻¹ ^ 2 * K * ∫ z, U z) ≤
       ∫ z, cutoffSeq n z * (U z * lap ψ z) := by
     intro n
@@ -242,7 +247,7 @@ theorem IsSeparated.abs_tsum_le_of_vanish {Γ : Set ℂ} (hΓ : IsSeparated Γ) 
   rw [hΓ.tsum_eq_sum_of_vanish hg]
   have hfin := hΓ.finite_inter_ball z R
   calc |∑ w ∈ hfin.toFinset, g w| ≤ ∑ w ∈ hfin.toFinset, |g w| := Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ w ∈ hfin.toFinset, C := Finset.sum_le_sum fun w hw ↦ by
+    _ ≤ ∑ _ ∈ hfin.toFinset, C := Finset.sum_le_sum fun w hw ↦ by
         rw [Set.Finite.mem_toFinset] at hw; exact hgC w hw.1
     _ = hfin.toFinset.card * C := by rw [Finset.sum_const, nsmul_eq_mul]
     _ ≤ N * C := by
@@ -346,7 +351,7 @@ theorem exists_abs_sampQ_sub_log_le (ha : 0 < a) (hab : a < b) :
 theorem sampQ_eq_wFun (hε : 0 < ε) {z : ℂ} (hz : ε ≤ ‖z‖) : sampQ a b ε z = wFun a b z := by
   have hz2 : ε ^ 2 ≤ ‖z‖ ^ 2 := by gcongr
   rw [sampQ, sFun_of_ge (eps_sq_div_four_pos hε) (eps_sq_div_four_lt hε) hz2]
-  show _ = Real.log (‖z‖ ^ 2) + sFn (planeProfile a b) b (‖z‖ ^ 2)
+  change _ = Real.log (‖z‖ ^ 2) + sFn (planeProfile a b) b (‖z‖ ^ 2)
   rw [sub_neg_eq_add, add_comm]
   rfl
 

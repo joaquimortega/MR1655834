@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 import BerndtssonOrtegaCerda.Calculus.Polar
@@ -124,12 +129,12 @@ theorem theorem1a (φ : ℂ → ℝ) (hφ : GoodWeight φ) (Γ : Set ℂ) (hΓ :
   obtain ⟨M, hM⟩ := hφ.lap_bdd
   obtain ⟨a, b, δ, ha, hab, hδ, hker⟩ := thin_kernel hΓ hM ht
   obtain ⟨εs, hεs, hsepε⟩ := id hΓ
-  set ε₀ : ℝ := min (εs / 2) (1 / 2) with hε₀_def
+  set ε₀ : ℝ := min (εs / 2) (1 / 2)
   have hε₀ : 0 < ε₀ := lt_min (by positivity) (by norm_num)
   have hsep : ∀ v ∈ Γ, ∀ w ∈ Γ, v ≠ w → 2 * ε₀ ≤ dist v w := fun v hv w hw hne ↦
     le_trans (by linarith [min_le_left (εs / 2) (1 / 2)]) (hsepε v hv w hw hne)
   obtain ⟨hψs, hψlap, hψle, ⟨C₁, hC₁⟩, ⟨C₂, hC₂⟩⟩ := interpWeight_spec hφ hΓ ha hab hε₀ hsep
-  set ψ := interpWeight φ Γ a b with hψ_def
+  set ψ := interpWeight φ Γ a b
   obtain ⟨C, hC⟩ := exists_smooth_interpolant hφ hε₀ hsep
   obtain ⟨f, hfs, hfc, hfd, hfdbar, hfnorm, hfdbarnorm⟩ := hC c
   have hΩ : IsOpen Γᶜ := hΓ.isClosed.isOpen_compl

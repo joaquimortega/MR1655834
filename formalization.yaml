@@ -116,7 +116,7 @@ related_formalizations:
       Formalization of Berndtsson–Ortega-Cerdà (1995). Its plane subset (Wirtinger/polar
       calculus, Pompeiu, Weyl, local holomorphic approximation, Hörmander's estimate,
       Theorems 1–2) is vendored as the Lean library BerndtssonOrtegaCerda (commit 9710d41, with
-      mechanical updates for Lean/Mathlib v4.36.0 listed in BerndtssonOrtegaCerda/VENDORED.md), so
+      mechanical updates for Lean v4.36.0 and v4.37.0-rc2 listed in BerndtssonOrtegaCerda/VENDORED.md), so
       the repository is self-contained.
 
 classification:
@@ -337,7 +337,7 @@ automation:
     an unused hypothesis dropped from isSeparated_of_tendstoCompactwise, and the unused (kept for
     fidelity) hypothesis IsClosed Γ of theorem3 renamed _hΓ. Tau Ceti quality pass (README.md):
     0 build warnings with the Mathlib standard linter set, 0 environment-linter errors, files
-    ≤ 1458 lines, no declaration over 100 lines (49 split, the longest was 807 lines), duplicates
+    ≤ 1459 lines, no declaration over 100 lines (49 split, the longest was 807 lines), duplicates
     removed, Mathlib-style copyright headers.
 
 fidelity:

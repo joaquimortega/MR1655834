@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 import BerndtssonOrtegaCerda.Complex.Pompeiu
@@ -34,6 +39,42 @@ private theorem support_ofReal_bump_subset {a : ℂ} (χ : ContDiffBump a) :
   rw [mem_closedBall, not_le] at hz'
   simp [χ.zero_of_le_dist hz'.le]
 
+private theorem norm_lap_mul_bump_le {φ : ℂ → ℝ} {a : ℂ} {R' M : ℝ} (χ : ContDiffBump a)
+    (hM0 : 0 ≤ M) (hM : ∀ z ∈ Metric.ball a R', |lap φ z| ≤ M) (hχR : χ.rOut ≤ R') (z : ℂ) :
+    ‖(lap φ z : ℂ) * (χ z : ℂ)‖ ≤ M := by
+  simp only [norm_mul, norm_real, Real.norm_eq_abs]
+  by_cases hz : z ∈ ball a R'
+  · calc |lap φ z| * |χ z| ≤ M * 1 := by
+          gcongr
+          · exact hM z hz
+          · rw [abs_of_nonneg χ.nonneg]; exact χ.le_one
+      _ = M := mul_one M
+  · have h0 : χ z = 0 := by
+      refine χ.zero_of_le_dist ?_
+      rw [mem_ball, not_lt] at hz
+      exact hχR.trans hz
+    simp [h0, hM0]
+
+/-- Operator norm bound for the derivative of `φ - 2 Re G`, where `G' = ∂φ - T`. -/
+private theorem norm_local_approx_deriv_le {φ : ℂ → ℝ} (z t : ℂ) {C : ℝ} (hC : 0 ≤ C)
+    (ht : ‖t‖ ≤ C) {k : ℂ} (hk : k = dz (cplx φ) z - t) :
+    ‖fderiv ℝ φ z -
+      (2 : ℝ) • (reCLM.comp (((1 : ℂ →L[ℂ] ℂ).smulRight k).restrictScalars ℝ))‖ ≤ 2 * C := by
+  refine ContinuousLinearMap.opNorm_le_bound _ (by positivity) (fun w ↦ ?_)
+  have hLw : (fderiv ℝ φ z -
+      (2 : ℝ) • (reCLM.comp (((1 : ℂ →L[ℂ] ℂ).smulRight k).restrictScalars ℝ))) w =
+      2 * (t * w).re := by
+    simp only [_root_.sub_apply, _root_.smul_apply,
+      ContinuousLinearMap.comp_apply, ContinuousLinearMap.coe_restrictScalars',
+      ContinuousLinearMap.smulRight_apply, reCLM_apply,
+      smul_eq_mul, fderiv_real_eq_two_re_dz φ z w, hk]
+    rw [show (1 : ℂ →L[ℂ] ℂ) w = w from rfl, mul_comm w, sub_mul, sub_re]
+    ring
+  rw [hLw, Real.norm_eq_abs, abs_mul, abs_two]
+  calc 2 * |(t * w).re| ≤ 2 * ‖t * w‖ := by gcongr; exact abs_re_le_norm _
+    _ = 2 * ‖t‖ * ‖w‖ := by rw [norm_mul, mul_assoc]
+    _ ≤ 2 * C * ‖w‖ := by gcongr
+
 theorem exists_local_holo_approx {φ : ℂ → ℝ} {a : ℂ} {R R' M : ℝ} (hR : 0 < R) (hRR' : R < R')
     (hφ : ContDiffOn ℝ 2 φ (Metric.ball a R'))
     (hM : ∀ z ∈ Metric.ball a R', |lap φ z| ≤ M) :
@@ -64,24 +105,11 @@ theorem exists_local_holo_approx {φ : ℂ → ℝ} {a : ℂ} {R R' M : ℝ} (hR
     (χ.hasCompactSupport.comp_left (g := ((↑) : ℝ → ℂ)) ofReal_zero).mul_left
   have hfts : tsupport f ⊆ closedBall a R₂ :=
     tsupport_mul_subset_right.trans (closure_minimal hχsupp isClosed_closedBall)
-  have hfM : ∀ z, ‖f z‖ ≤ M := by
-    intro z
-    simp only [hf_def, norm_mul, norm_real, Real.norm_eq_abs]
-    by_cases hz : z ∈ ball a R'
-    · calc |lap φ z| * |χ z| ≤ M * 1 := by
-            gcongr
-            · exact hM z hz
-            · rw [abs_of_nonneg χ.nonneg]; exact χ.le_one
-        _ = M := mul_one M
-    · have h0 : χ z = 0 := by
-        refine χ.zero_of_le_dist ?_
-        rw [mem_ball, not_lt] at hz
-        exact hR₂R'.le.trans hz
-      simp [h0, hM0]
+  have hfM : ∀ z, ‖f z‖ ≤ M := fun z ↦ norm_lap_mul_bump_le χ hM0 hM hR₂R'.le z
   have hfeq : ∀ z ∈ ball a R, f z = lap φ z := fun z hz ↦ by
     simp [hf_def, hχ1 z hz]
   -- Step 2: the Cauchy transform `T` of `f`.
-  set T : ℂ → ℂ := cauchyTransform f with hT_def
+  set T : ℂ → ℂ := cauchyTransform f
   have hTc : Continuous T := continuous_cauchyTransform hfc hfcs
   have hTb : ∀ w ∈ ball a R, ‖T w‖ ≤ 4 * M * R₂ := fun w hw ↦
     norm_cauchyTransform_le hfM hfts (ball_subset_closedBall (ball_subset_ball hRR₂.le hw))
@@ -90,7 +118,7 @@ theorem exists_local_holo_approx {φ : ℂ → ℝ} {a : ℂ} {R R' M : ℝ} (hR
   have hcplx : ContDiffOn ℝ 2 (cplx φ) (ball a R') := ofRealCLM.contDiff.comp_contDiffOn hφ
   have hdz : ContDiffOn ℝ 1 (dz (cplx φ)) (ball a R') :=
     contDiffOn_dz_of_contDiffOn isOpen_ball hcplx
-  set K : ℂ → ℂ := dz (cplx φ) - T with hK_def
+  set K : ℂ → ℂ := dz (cplx φ) - T
   have hKsol : IsWeakDbarSol (ball a R) K 0 := by
     have h1 := (isWeakDbarSol_of_contDiffOn isOpen_ball hdz).mono hsubR
     have h2 := hTsol.mono (subset_univ (ball a R))
@@ -114,23 +142,9 @@ theorem exists_local_holo_approx {φ : ℂ → ℝ} {a : ℂ} {R R' M : ℝ} (hR
     intro z hz
     have hGd := (hG z hz).hasFDerivAt.restrictScalars ℝ
     exact (hφd z hz).hasFDerivAt.sub ((reCLM.hasFDerivAt.comp z hGd).const_mul 2)
-  have hLb : ∀ z ∈ ball a R, ‖L z‖ ≤ 2 * (4 * M * R₂) := by
-    intro z hz
-    have hC : 0 ≤ 2 * (4 * M * R₂) := by
-      have : 0 ≤ R₂ := by linarith
-      positivity
-    refine ContinuousLinearMap.opNorm_le_bound _ hC (fun w ↦ ?_)
-    have hLw : L z w = 2 * (T z * w).re := by
-      simp only [L, _root_.sub_apply, _root_.smul_apply,
-        ContinuousLinearMap.comp_apply, ContinuousLinearMap.coe_restrictScalars',
-        ContinuousLinearMap.smulRight_apply, reCLM_apply,
-        smul_eq_mul, fderiv_real_eq_two_re_dz φ z w, hK_def, Pi.sub_apply]
-      rw [show (1 : ℂ →L[ℂ] ℂ) w = w from rfl, mul_comm w, sub_mul, sub_re]
-      ring
-    rw [hLw, Real.norm_eq_abs, abs_mul, abs_two]
-    calc 2 * |(T z * w).re| ≤ 2 * ‖T z * w‖ := by gcongr; exact abs_re_le_norm _
-      _ = 2 * ‖T z‖ * ‖w‖ := by rw [norm_mul, mul_assoc]
-      _ ≤ 2 * (4 * M * R₂) * ‖w‖ := by gcongr; exact hTb z hz
+  have hR₂0 : 0 ≤ R₂ := by linarith
+  have hLb : ∀ z ∈ ball a R, ‖L z‖ ≤ 2 * (4 * M * R₂) := fun z hz ↦
+    norm_local_approx_deriv_le (φ := φ) z (T z) (by positivity) (hTb z hz) rfl
   intro z hz
   have hmv := (convex_ball a R).norm_image_sub_le_of_norm_hasFDerivWithin_le
     (fun x hx ↦ (hFd x hx).hasFDerivWithinAt) hLb (mem_ball_self hR) hz

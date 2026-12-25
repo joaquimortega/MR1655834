@@ -68,7 +68,8 @@ private lemma card_ball_le_of_pp_bound {φ : ℂ → ℝ} {μ : Measure ℂ} {m 
           _ ≤ 1 / 2 := hr₀_bound
       linarith [(abs_le.mp hle1).2]
     let t' : Finset Γ := t.attach.map
-      ⟨fun x ↦ ⟨x.1, (ht x.2).1⟩, fun x y h ↦ Subtype.ext (by simpa using congrArg Subtype.val h)⟩
+      ⟨fun x ↦ ⟨x.val, (ht x.property).1⟩,
+        fun x y h ↦ Subtype.ext (by simpa using congrArg Subtype.val h)⟩
     have ht'_card : t'.card = t.card := by simp [t']
     have hsum_le : (t.card : ℝ≥0∞) * ENNReal.ofReal (1 / 2) ^ q ≤
         (seqNorm φ p Γ f) ^ q := by
@@ -417,7 +418,7 @@ private lemma tsum_rpow_le_of_near {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 �
   have hqk_inj : Function.Injective qk := by
     intro γ₁ γ₂ heq
     by_contra hne
-    have hsep_k := hsepS γ₁.1 γ₁.2 γ₂.1 γ₂.2 (fun h ↦ hne (Subtype.ext h))
+    have hsep_k := hsepS γ₁.val γ₁.property γ₂.val γ₂.property (fun h ↦ hne (Subtype.ext h))
     have hpt_eq : (qk γ₁ : ℂ) = qk γ₂ := congrArg Subtype.val heq
     have htri : dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (γ₁ : ℂ) (qk γ₁ : ℂ) + dist (qk γ₂ : ℂ) (γ₂ : ℂ) := by
       rw [← hpt_eq]
@@ -556,11 +557,12 @@ private lemma prop2_finite_of_decomp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M 
         (‖f γ‖ ^ q * Real.exp (-q * φ γ)) ≤
         (seqNorm φ p Γ' f) ^ q + ENNReal.ofReal (Ls k * δ) * fockNorm φ p f ^ q := fun k ↦ by
       have hk_sub : Γs k ⊆ Γ := hΓ_eq ▸ Set.subset_iUnion Γs k
-      let qk : Γs k → Γ' := fun γ ↦ ⟨qpt γ.1 (hk_sub γ.2), hqpt_mem γ.1 (hk_sub γ.2)⟩
+      let qk : Γs k → Γ' := fun γ ↦
+        ⟨qpt γ.val (hk_sub γ.property), hqpt_mem γ.val (hk_sub γ.property)⟩
       refine tsum_rpow_le_of_near hp hp' (by linarith) (hsep_η₀ k) qk
-        (fun γ ↦ hqpt_dist γ.1 (hk_sub γ.2)) f ?_
+        (fun γ ↦ hqpt_dist γ.val (hk_sub γ.property)) f ?_
       exact hLs_bound k δ hδ_pos.le hδ_half (fun γ ↦ (qk γ : ℂ))
-        (fun γ ↦ by rw [dist_comm]; exact (hqpt_dist γ.1 (hk_sub γ.2)).le) f hf
+        (fun γ ↦ by rw [dist_comm]; exact (hqpt_dist γ.val (hk_sub γ.property)).le) f hf
     have hsum_Γ : (seqNorm φ p Γ f) ^ q ≤
         (N : ℝ≥0∞) * (seqNorm φ p Γ' f) ^ q +
           ENNReal.ofReal (L * δ) * fockNorm φ p f ^ q := by
@@ -645,7 +647,7 @@ private lemma memℓp_iff_seqNorm_lt_top {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp
         rw [hbn]
         have hle : ENNReal.ofReal (‖a γ‖ * Real.exp (-φ γ)) ≤
             ⨆ γ ∈ Γ, ENNReal.ofReal (‖a γ‖ * Real.exp (-φ γ)) :=
-          le_iSup₂ (f := fun γ _ ↦ ENNReal.ofReal (‖a γ‖ * Real.exp (-φ γ))) γ.1 γ.2
+          le_iSup₂ (f := fun γ _ ↦ ENNReal.ofReal (‖a γ‖ * Real.exp (-φ γ))) γ.val γ.property
         have hleR := ENNReal.toReal_mono hlt.ne hle
         rwa [ENNReal.toReal_ofReal (by positivity)] at hleR
   · have hq : 0 < p.toReal := ENNReal.toReal_pos (lt_of_lt_of_le zero_lt_one hp).ne' hp'
@@ -688,7 +690,8 @@ private lemma lp_norm_eq_seqNorm_top {φ : ℂ → ℝ} {Γ : Set ℂ}
     · have := not_isEmpty_iff.mp hne
       refine ciSup_le fun γ ↦ ?_
       rw [hbn]
-      have hle := le_iSup₂ (f := fun γ _ ↦ ENNReal.ofReal (‖a γ‖ * Real.exp (-φ γ))) γ.1 γ.2
+      have hle := le_iSup₂ (f := fun γ _ ↦ ENNReal.ofReal (‖a γ‖ * Real.exp (-φ γ)))
+        γ.val γ.property
       have hleR := ENNReal.toReal_mono ha' hle
       rwa [ENNReal.toReal_ofReal (by positivity)] at hleR
   · refine iSup₂_le fun γ hγ ↦ ENNReal.ofReal_le_ofReal ?_
@@ -768,27 +771,27 @@ theorem interpConst_lt_top {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     exact isClosed_singleton.preimage hcont
   have : CompleteSpace Xsub := hX_closed.completeSpace_coe
   let T : Xsub →L[ℂ] Y :=
-    ({ toFun := fun x : Xsub ↦ x.1.2
+    ({ toFun := fun x : Xsub ↦ x.val.2
        map_add' := fun _ _ ↦ rfl
        map_smul' := fun _ _ ↦ rfl } : Xsub →ₗ[ℂ] Y).mkContinuous 1 fun x ↦ by
-      change ‖x.1.2‖ ≤ 1 * ‖x‖
+      change ‖x.val.2‖ ≤ 1 * ‖x‖
       rw [one_mul]
-      exact le_max_right ‖x.1.1‖ ‖x.1.2‖
+      exact le_max_right ‖x.val.1‖ ‖x.val.2‖
   have hT_surj : Function.Surjective T := by
     intro b
     let a : ℂ → ℂ := fun z ↦ if hz : z ∈ Γ then b ⟨z, hz⟩ * (Real.exp (φ z) : ℂ) else 0
     have ha_seq : seqNorm φ p Γ a < ∞ := by
       have hba : (fun γ : Γ ↦ a γ * (Real.exp (-φ γ) : ℂ)) = b := by
         ext γ
-        simp only [a, γ.2, ↓reduceDIte, mul_assoc, ← Complex.ofReal_mul, ← Real.exp_add,
+        simp only [a, γ.property, ↓reduceDIte, mul_assoc, ← Complex.ofReal_mul, ← Real.exp_add,
           add_neg_cancel, Real.exp_zero, Complex.ofReal_one, mul_one]
       rw [← memℓp_iff_seqNorm_lt_top hp, hba]
       exact lp.memℓp b
     obtain ⟨f, hf, hfa⟩ := hI a ha_seq
     have hx_mem : (⟨f, hf⟩, b) ∈ Xsub := fun γ ↦ by
       change f γ * (Real.exp (-φ γ) : ℂ) = b γ
-      rw [hfa γ.1 γ.2]
-      simp only [a, γ.2, ↓reduceDIte, mul_assoc, ← Complex.ofReal_mul, ← Real.exp_add,
+      rw [hfa γ.val γ.property]
+      simp only [a, γ.property, ↓reduceDIte, mul_assoc, ← Complex.ofReal_mul, ← Real.exp_add,
         add_neg_cancel, Real.exp_zero, Complex.ofReal_one, mul_one]
     exact ⟨⟨(⟨f, hf⟩, b), hx_mem⟩, rfl⟩
   obtain ⟨K, hK_pos, hOMT⟩ := T.exists_preimage_norm_le hT_surj
@@ -799,15 +802,15 @@ theorem interpConst_lt_top {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     let b : Y := ⟨fun γ : Γ ↦ a γ * (Real.exp (-φ γ) : ℂ),
       (memℓp_iff_seqNorm_lt_top hp a).mpr ha⟩
     obtain ⟨x, hxT, hx_norm⟩ := hOMT b
-    refine ⟨x.1.1.toFun, x.1.1.mem, fun γ hγ ↦ ?_, ?_⟩
-    · have h1 := x.2 ⟨γ, hγ⟩
-      have h2 : x.1.2 ⟨γ, hγ⟩ = b ⟨γ, hγ⟩ := congrArg (fun y : Y ↦ y ⟨γ, hγ⟩) hxT
+    refine ⟨x.val.1.toFun, x.val.1.mem, fun γ hγ ↦ ?_, ?_⟩
+    · have h1 := x.property ⟨γ, hγ⟩
+      have h2 : x.val.2 ⟨γ, hγ⟩ = b ⟨γ, hγ⟩ := congrArg (fun y : Y ↦ y ⟨γ, hγ⟩) hxT
       rw [h2] at h1
       have hmul := congrArg (· * (Real.exp (φ γ) : ℂ)) h1
       simpa [b, mul_assoc, ← Complex.ofReal_exp, ← Complex.ofReal_mul, ← Real.exp_add] using hmul
-    · have hf_norm : ‖x.1.1‖ ≤ K * ‖b‖ := (le_max_left ‖x.1.1‖ ‖x.1.2‖).trans hx_norm
-      have hf_eq : fockNorm φ p x.1.1.toFun = ENNReal.ofReal ‖x.1.1‖ :=
-        (ENNReal.ofReal_toReal x.1.1.mem.2.ne).symm
+    · have hf_norm : ‖x.val.1‖ ≤ K * ‖b‖ := (le_max_left ‖x.val.1‖ ‖x.val.2‖).trans hx_norm
+      have hf_eq : fockNorm φ p x.val.1.toFun = ENNReal.ofReal ‖x.val.1‖ :=
+        (ENNReal.ofReal_toReal x.val.1.mem.2.ne).symm
       rw [hf_eq, ← lp_norm_eq_seqNorm hp a ha b (fun _ ↦ rfl), ← ENNReal.ofReal_mul hK_pos.le]
       exact ENNReal.ofReal_le_ofReal hf_norm
   exact (sInf_le hmem_sInf).trans_lt ENNReal.ofReal_lt_top
@@ -891,7 +894,7 @@ theorem isUniquenessSet_of_isSampling {ψ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 
   have hs : seqNorm ψ p Γ f = 0 := by
     have h0 : ∀ γ : Γ, ENNReal.ofReal (‖f γ‖ * Real.exp (-ψ γ)) ^ p.toReal = 0 := by
       intro γ
-      rw [hz γ γ.2]
+      rw [hz γ γ.property]
       simp [hpr]
     have h1 : (∑' γ : Γ, ENNReal.ofReal (‖f γ‖ * Real.exp (-ψ γ)) ^ p.toReal) = 0 := by
       exact tsum_eq_zero_iff.2 h0

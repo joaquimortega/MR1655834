@@ -104,11 +104,11 @@ lemma card_ne_zero_eigenvalues_le_finrank :
     rw [h2, hT_sym.apply_eigenvectorBasis rfl s, inner_smul_right,
       orthonormal_iff_ite.mp eb.orthonormal r s]
     by_cases hrs : r = s <;> simp [hrs, lam]
-  have hli : LinearIndependent ℂ (fun r : {r // lam r ≠ 0} ↦ Q (eb r.1)) := by
+  have hli : LinearIndependent ℂ (fun r : {r // lam r ≠ 0} ↦ Q (eb r.val)) := by
     refine linearIndependent_of_ne_zero_of_inner_eq_zero (fun r hr ↦ ?_) (fun r s hrs ↦ ?_)
-    · have h0 : ⟪Q (eb r.1), Q (eb r.1)⟫_ℂ = 0 := by rw [hr, inner_zero_left]
+    · have h0 : ⟪Q (eb r.val), Q (eb r.val)⟫_ℂ = 0 := by rw [hr, inner_zero_left]
       simp only [hQ_inner, ↓reduceIte, Complex.ofReal_eq_zero] at h0
-      exact r.2 h0
+      exact r.property h0
     · dsimp only
       rw [hQ_inner, ite_eq_right_iff]
       exact fun h ↦ absurd (Subtype.ext h) hrs

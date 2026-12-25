@@ -4,7 +4,7 @@
 weighted $L^p$ spaces of entire functions*, J. Analyse Math. **75** (1998), 247–266,
 doi:10.1007/BF02788702, MR1655834. Page references `[p. 254]` refer to the journal pagination.
 
-**Lean project:** Library `BeurlingDensity`, namespace `BD`, Lean `v4.36.0` / Mathlib `v4.36.0`.
+**Lean project:** Library `BeurlingDensity`, namespace `BD`, Lean `v4.37.0-rc2` / Mathlib `a7bad5a` (the blueprint was written for `v4.36.0`).
 - `BeurlingDensity/Defs.lean`: statement-level definitions (imports only `Mathlib`).
 - `BerndtssonOrtegaCerda/`: minimal 17-file plane subset vendored from the companion project
   [joaquimortega/MR1340337](https://github.com/joaquimortega/MR1340337) (Berndtsson–Ortega-Cerdà

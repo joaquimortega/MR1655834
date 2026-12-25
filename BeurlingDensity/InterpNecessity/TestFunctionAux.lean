@@ -57,20 +57,20 @@ lemma case2_test_function {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   have hnorm : ∀ γ ∈ Γ, 2 * δ ≤ ‖γ - z‖ := fun γ hγ ↦ by
     rw [← dist_eq_norm, dist_comm]; exact hz γ hγ
   have hd : ∀ γ : Γ, dist (radShift z δ γ) γ = δ ∧ dist (radShift z δ γ) z = ‖(γ : ℂ) - z‖ - δ :=
-    fun γ ↦ radShift_dist hδ.le (by linarith [hnorm γ γ.2])
+    fun γ ↦ radShift_dist hδ.le (by linarith [hnorm γ γ.property])
   obtain ⟨hinj, -, hC⟩ := he (fun γ ↦ radShift z δ γ) (fun γ ↦ by rw [(hd γ).1]; exact hδ6)
   have hsep' : ∀ a ∈ Set.range (fun γ : Γ ↦ radShift z δ γ), ∀ b ∈ Set.range
       (fun γ : Γ ↦ radShift z δ γ), a ≠ b → η / 2 ≤ dist a b := by
     rintro _ ⟨γ1, rfl⟩ _ ⟨γ2, rfl⟩ hne
     have h12 : (γ1 : ℂ) ≠ γ2 := fun h ↦ hne (congrArg (fun w ↦ radShift z δ w) h)
-    have h1 := hsep γ1 γ1.2 γ2 γ2.2 h12
+    have h1 := hsep γ1 γ1.property γ2 γ2.property h12
     have := dist_triangle4 (γ1 : ℂ) (radShift z δ γ1) (radShift z δ γ2) γ2
     have e1 : dist (γ1 : ℂ) (radShift z δ γ1) = δ := by rw [dist_comm]; exact (hd γ1).1
     rw [e1, (hd γ2).1] at this
     linarith
   obtain ⟨f, hf, hfz, hfΓ, hfn⟩ := h7 _ hsep' hC z (by
     rintro _ ⟨γ, rfl⟩
-    rw [dist_comm, (hd γ).2]; linarith [hnorm γ γ.2]) ε hε hε1
+    rw [dist_comm, (hd γ).2]; linarith [hnorm γ γ.property]) ε hε hε1
   refine ⟨f, hf, hfz, hfn, fun s ↦ ?_⟩
   have hfz0 : f z ≠ 0 := by rw [hfz]; exact_mod_cast (Real.exp_pos _).ne'
   refine Set.ncard_le_ncard_of_injOn (radShift z δ) (fun γ hγ ↦ ⟨?_, ?_⟩) ?_
@@ -108,7 +108,7 @@ lemma case1_test_function {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     by_cases h : (γ : ℂ) = γ0
     · simp only [he0, h, ite_true]; rw [dist_comm] at hz ⊢; linarith
     · simp only [he0, h, ite_false]
-      rw [(radShift_dist (by linarith) (hnorm γ γ.2 h)).1]; exact hδ6
+      rw [(radShift_dist (by linarith) (hnorm γ γ.property h)).1]; exact hδ6
   obtain ⟨hinj, -, hC⟩ := he (fun γ ↦ e0 γ) hd
   have hz' : z ∈ Set.range (fun γ : Γ ↦ e0 γ) := ⟨⟨γ0, hγ0⟩, by simp [he0]⟩
   obtain ⟨f, hf, hfa, hfn⟩ := exists_interp_with_norm hC

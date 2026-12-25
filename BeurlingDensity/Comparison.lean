@@ -107,7 +107,7 @@ private instance {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
 private lemma memLp_of_fock2 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     (hφ : IsBoundedLapWeight φ μ m M) (f : Fock2 hφ) :
     MemLp (fun z ↦ f.toFun z * (Real.exp (-φ z) : ℂ)) 2 volume := by
-  simpa [MemLp, fockNorm] using f.mem.2
+  exact (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).2 (by simpa [fockNorm] using f.mem.2)
 
 private def fockToLp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     {hφ : IsBoundedLapWeight φ μ m M} (f : Fock2 hφ) : Lp ℂ 2 (volume : Measure ℂ) :=
@@ -342,17 +342,19 @@ private lemma weightedKernel_decay {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : 
 
 private lemma memℓp_two_of_seqNorm_lt_top {φ : ℂ → ℝ} {S : Set ℂ} {f : ℂ → ℂ}
     (hf : seqNorm φ 2 S f < ∞) :
-    Memℓp (fun s : S ↦ (Real.exp (-φ s.1) : ℂ) * f s.1) 2 := by
+    Memℓp (fun s : S ↦ (Real.exp (-φ s.val) : ℂ) * f s.val) 2 := by
   have hq : (0 : ℝ) < (2 : ℝ≥0∞).toReal := by norm_num
   rw [memℓp_gen_iff hq]
   rw [seqNorm, ite_eq_right (by norm_num : (2 : ℝ≥0∞) ≠ ∞),
     ENNReal.rpow_lt_top_iff_of_pos (by norm_num)] at hf
-  have hbn : ∀ s : S, ‖(Real.exp (-φ s.1) : ℂ) * f s.1‖ = ‖f s.1‖ * Real.exp (-φ s.1) := fun s ↦ by
+  have hbn : ∀ s : S,
+      ‖(Real.exp (-φ s.val) : ℂ) * f s.val‖ = ‖f s.val‖ * Real.exp (-φ s.val) := fun s ↦ by
     rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le, mul_comm]
-  let g : S → ℝ≥0 := fun s ↦ ⟨‖(Real.exp (-φ s.1) : ℂ) * f s.1‖ ^ (2 : ℝ≥0∞).toReal, by positivity⟩
+  let g : S → ℝ≥0 := fun s ↦
+    ⟨‖(Real.exp (-φ s.val) : ℂ) * f s.val‖ ^ (2 : ℝ≥0∞).toReal, by positivity⟩
   have hg : Summable g := ENNReal.tsum_coe_ne_top_iff_summable.mp (by
     have heq : (fun s : S ↦ (g s : ℝ≥0∞)) =
-        fun s : S ↦ ENNReal.ofReal (‖f s.1‖ * Real.exp (-φ s.1)) ^ (2 : ℝ≥0∞).toReal := by
+        fun s : S ↦ ENNReal.ofReal (‖f s.val‖ * Real.exp (-φ s.val)) ^ (2 : ℝ≥0∞).toReal := by
       ext s
       rw [← hbn s, ENNReal.ofReal_rpow_of_nonneg (norm_nonneg _) hq.le,
         ← ENNReal.ofReal_coe_nnreal]
@@ -362,9 +364,9 @@ private lemma memℓp_two_of_seqNorm_lt_top {φ : ℂ → ℝ} {S : Set ℂ} {f 
   exact NNReal.summable_coe.mpr hg
 
 private lemma lp_norm_eq_seqNorm_two {φ : ℂ → ℝ} {S : Set ℂ} (f : ℂ → ℂ)
-    (b : lp (fun _ : S ↦ ℂ) 2) (hb : ∀ s : S, b s = (Real.exp (-φ s.1) : ℂ) * f s.1) :
+    (b : lp (fun _ : S ↦ ℂ) 2) (hb : ∀ s : S, b s = (Real.exp (-φ s.val) : ℂ) * f s.val) :
     ENNReal.ofReal ‖b‖ = seqNorm φ 2 S f := by
-  have hbn : ∀ s : S, ‖b s‖ = ‖f s.1‖ * Real.exp (-φ s.1) := fun s ↦ by
+  have hbn : ∀ s : S, ‖b s‖ = ‖f s.val‖ * Real.exp (-φ s.val) := fun s ↦ by
     rw [hb s, norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le, mul_comm]
   rw [seqNorm, ite_eq_right (by norm_num : (2 : ℝ≥0∞) ≠ ∞),
     lp.norm_eq_tsum_rpow (by norm_num : (0 : ℝ) < (2 : ℝ≥0∞).toReal),
@@ -382,7 +384,7 @@ private def analysisOp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
         fockNorm φ 2 f ≤ C_S * seqNorm φ 2 S f) :
     Fock2 hφ →L[ℂ] lp (fun _ : S ↦ ℂ) 2 :=
   let lin : Fock2 hφ →ₗ[ℂ] lp (fun _ : S ↦ ℂ) 2 :=
-    { toFun := fun f ↦ ⟨fun s : S ↦ (Real.exp (-φ s.1) : ℂ) * f.toFun s.1,
+    { toFun := fun f ↦ ⟨fun s : S ↦ (Real.exp (-φ s.val) : ℂ) * f.toFun s.val,
         memℓp_two_of_seqNorm_lt_top (by
           have h1 := (hS f.toFun f.mem).1
           calc seqNorm φ 2 S f.toFun
@@ -392,10 +394,10 @@ private def analysisOp {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
             _ ≤ (C_S : ℝ≥0∞) * fockNorm φ 2 f.toFun := by gcongr
             _ < ∞ := ENNReal.mul_lt_top ENNReal.coe_lt_top f.mem.2)⟩
       map_add' := fun f g ↦ by
-        ext s; change (Real.exp (-φ s.1) : ℂ) * (f.toFun s.1 + g.toFun s.1) = _ + _
+        ext s; change (Real.exp (-φ s.val) : ℂ) * (f.toFun s.val + g.toFun s.val) = _ + _
         exact mul_add _ _ _
       map_smul' := fun c f ↦ by
-        ext s; change (Real.exp (-φ s.1) : ℂ) * (c * f.toFun s.1) = c * _
+        ext s; change (Real.exp (-φ s.val) : ℂ) * (c * f.toFun s.val) = c * _
         ring }
   lin.mkContinuous (C_S : ℝ) fun f ↦ by
     have h1 := (hS f.toFun f.mem).1
@@ -457,7 +459,7 @@ private lemma analysisOp_adjoint_hasSum {φ : ℂ → ℝ} {μ : Measure ℂ} {m
       (C_S : ℝ≥0∞)⁻¹ * seqNorm φ 2 S f ≤ fockNorm φ 2 f ∧
         fockNorm φ 2 f ≤ C_S * seqNorm φ 2 S f}
     (c : lp (fun _ : S ↦ ℂ) 2) :
-    HasSum (fun s : S ↦ c s • weightedKernel hφ hK s.1)
+    HasSum (fun s : S ↦ c s • weightedKernel hφ hK s.val)
       ((analysisOp hφ hC_S hS).adjoint c) := by
   classical
   set Θ := analysisOp hφ hC_S hS
@@ -478,7 +480,7 @@ private lemma analysisOp_adjoint_hasSum {φ : ℂ → ℝ} {μ : Measure ℂ} {m
     htail_tendsto.eventually (gt_mem_nhds (by positivity))
   refine hball.mono fun E hE ↦ ?_
   rw [dist_eq_norm, norm_sub_rev]
-  set g : Fock2 hφ := Θ.adjoint c - ∑ s ∈ E, c s • weightedKernel hφ hK s.1
+  set g : Fock2 hφ := Θ.adjoint c - ∑ s ∈ E, c s • weightedKernel hφ hK s.val
   let c_tail : lp (fun _ : S ↦ ℂ) 2 := ⟨fun s ↦ if s ∈ E then 0 else c s, by
     refine Memℓp.mono' (lp.memℓp c) fun s ↦ ?_
     split_ifs <;> simp⟩
@@ -493,14 +495,14 @@ private lemma analysisOp_adjoint_hasSum {φ : ℂ → ℝ} {μ : Measure ℂ} {m
     have hsp_c := hsumm.sum_add_tsum_compl (s := E)
     have hsum_zero : ∑ s ∈ E, ‖c_tail s‖ ^ 2 = 0 :=
       Finset.sum_eq_zero fun s hs ↦ by simp [c_tail, hs]
-    have hcompl_eq : ∑' s : ↥(E : Set S)ᶜ, ‖c_tail s.1‖ ^ 2 =
-        ∑' s : ↥(E : Set S)ᶜ, ‖c s.1‖ ^ 2 := by
-      congr 1; ext s; have hs : s.1 ∉ E := s.2; simp [c_tail, hs]
+    have hcompl_eq : ∑' s : ↥(E : Set S)ᶜ, ‖c_tail s.val‖ ^ 2 =
+        ∑' s : ↥(E : Set S)ᶜ, ‖c s.val‖ ^ 2 := by
+      congr 1; ext s; have hs : s.val ∉ E := s.property; simp [c_tail, hs]
     rw [h1, ← hsp_ct, hsum_zero, zero_add, hcompl_eq]
     exact eq_sub_of_add_eq' hsp_c
   have hinner : ⟪g, g⟫_ℂ = ⟪c_tail, Θ g⟫_ℂ := by
     have hadj : ⟪Θ.adjoint c, g⟫_ℂ = ⟪c, Θ g⟫_ℂ := Θ.adjoint_inner_left g c
-    have hfin : ⟪∑ s ∈ E, c s • weightedKernel hφ hK s.1, g⟫_ℂ =
+    have hfin : ⟪∑ s ∈ E, c s • weightedKernel hφ hK s.val, g⟫_ℂ =
         ∑ s ∈ E, ⟪c s, Θ g s⟫_ℂ := by
       simp only [sum_inner, inner_smul_left, inner_weightedKernel_left]
       refine Finset.sum_congr rfl fun s _ ↦ ?_
@@ -515,9 +517,9 @@ private lemma analysisOp_adjoint_hasSum {φ : ℂ → ℝ} {μ : Measure ℂ} {m
     have hsp_ct := hsum_ct.summable.sum_add_tsum_compl (s := E)
     have h0_ct : ∑ s ∈ E, ⟪c_tail s, Θ g s⟫_ℂ = 0 :=
       Finset.sum_eq_zero fun s hs ↦ by simp [c_tail, hs]
-    have hcompl_eq : ∑' s : ↥(E : Set S)ᶜ, ⟪c_tail s.1, Θ g s.1⟫_ℂ =
-        ∑' s : ↥(E : Set S)ᶜ, ⟪c s.1, Θ g s.1⟫_ℂ := by
-      congr 1; ext s; have hs : s.1 ∉ E := s.2; simp [c_tail, hs]
+    have hcompl_eq : ∑' s : ↥(E : Set S)ᶜ, ⟪c_tail s.val, Θ g s.val⟫_ℂ =
+        ∑' s : ↥(E : Set S)ᶜ, ⟪c s.val, Θ g s.val⟫_ℂ := by
+      congr 1; ext s; have hs : s.val ∉ E := s.property; simp [c_tail, hs]
     rw [hsub, ← hsum_c.tsum_eq, ← hsum_ct.tsum_eq, ← hsp_ct, h0_ct, zero_add, hcompl_eq]
     exact (eq_sub_of_add_eq' hsp_c).symm
   have hcs : ‖g‖ ^ 2 ≤ ‖c_tail‖ * (C_S * ‖g‖) := by
@@ -671,7 +673,7 @@ private lemma exists_dual_frame {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ
     ∃ (C_dual : ℝ) (dualFrame : S → Fock2 hφ), 0 < C_dual ∧
       (∀ s : S, ‖dualFrame s‖ ≤ C_dual) ∧
       (∀ f : Fock2 hφ,
-        HasSum (fun s : S ↦ ((Real.exp (-φ s.1) : ℂ) * f.toFun s.1) • dualFrame s) f) := by
+        HasSum (fun s : S ↦ ((Real.exp (-φ s.val) : ℂ) * f.toFun s.val) • dualFrame s) f) := by
   obtain ⟨C_S, hC_S, hS_ex⟩ := hS
   have hS_bd : ∀ f : ℂ → ℂ, MemFock φ 2 f →
       (C_S : ℝ≥0∞)⁻¹ * seqNorm φ 2 S f ≤ fockNorm φ 2 f ∧
@@ -700,12 +702,12 @@ private lemma exists_dual_frame {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ
   have hC_B : 0 < C_B := lt_of_lt_of_le hc_diag
     ((weightedKernel_norm_sq_bounds (hφ := hφ) hK hdecay hdiag 0).1.trans
       (weightedKernel_norm_sq_bounds (hφ := hφ) hK hdecay hdiag 0).2)
-  refine ⟨A⁻¹ * Real.sqrt C_B, fun s ↦ F_inv (weightedKernel hφ hK s.1), by positivity, ?_, ?_⟩
+  refine ⟨A⁻¹ * Real.sqrt C_B, fun s ↦ F_inv (weightedKernel hφ hK s.val), by positivity, ?_, ?_⟩
   · intro s
-    have hk := (weightedKernel_norm_sq_bounds (hφ := hφ) hK hdecay hdiag s.1).2
-    have hk_le : ‖weightedKernel hφ hK s.1‖ ≤ Real.sqrt C_B := Real.le_sqrt_of_sq_le hk
-    calc ‖F_inv (weightedKernel hφ hK s.1)‖
-        ≤ ‖F_inv‖ * ‖weightedKernel hφ hK s.1‖ := F_inv.le_opNorm _
+    have hk := (weightedKernel_norm_sq_bounds (hφ := hφ) hK hdecay hdiag s.val).2
+    have hk_le : ‖weightedKernel hφ hK s.val‖ ≤ Real.sqrt C_B := Real.le_sqrt_of_sq_le hk
+    calc ‖F_inv (weightedKernel hφ hK s.val)‖
+        ≤ ‖F_inv‖ * ‖weightedKernel hφ hK s.val‖ := F_inv.le_opNorm _
       _ ≤ A⁻¹ * Real.sqrt C_B :=
           mul_le_mul hF_inv_norm hk_le (norm_nonneg _) (inv_nonneg.mpr hA.le)
   · intro f
@@ -724,7 +726,7 @@ private lemma exists_biorthogonal_family {φ : ℂ → ℝ} {μ : Measure ℂ} {
     (hφ : IsBoundedLapWeight φ μ m M) {K : ℂ → ℂ → ℂ} (hK : IsBergmanKernel φ K)
     {I : Set ℂ} (hI : IsInterpolating φ 2 I) :
     ∃ M_I : ℝ, 0 < M_I ∧ ∀ i : I, ∃ kStar : Fock2 hφ,
-      (∀ j : I, ⟪weightedKernel hφ hK j.1, kStar⟫_ℂ = if j = i then 1 else 0) ∧
+      (∀ j : I, ⟪weightedKernel hφ hK j.val, kStar⟫_ℂ = if j = i then 1 else 0) ∧
       ‖kStar‖ ≤ M_I := by
   have hlt := interpConst_lt_top hφ (by norm_num) hI
   let S : Set ℝ≥0∞ := {M' : ℝ≥0∞ | ∀ a : ℂ → ℂ, seqNorm φ 2 I a < ∞ →
@@ -738,15 +740,15 @@ private lemma exists_biorthogonal_family {φ : ℂ → ℝ} {μ : Measure ℂ} {
   obtain ⟨M_e, hM_e_mem, hM_e_lt⟩ := hS_lt
   set M_I : ℝ := max M_e.toReal 1
   refine ⟨M_I, by positivity, fun i ↦ ?_⟩
-  let d : ℂ → ℂ := fun z ↦ if z = i.1 then (Real.exp (φ i.1) : ℂ) else 0
+  let d : ℂ → ℂ := fun z ↦ if z = i.val then (Real.exp (φ i.val) : ℂ) else 0
   have hd_norm : seqNorm φ 2 I d = 1 := by
     rw [seqNorm, ite_eq_right (by norm_num : (2 : ℝ≥0∞) ≠ ∞)]
-    have htsum : (∑' j : I, ENNReal.ofReal (‖d j.1‖ * Real.exp (-φ j.1)) ^
+    have htsum : (∑' j : I, ENNReal.ofReal (‖d j.val‖ * Real.exp (-φ j.val)) ^
         (2 : ℝ≥0∞).toReal) = 1 := by
       rw [tsum_eq_single i]
       · simp [d, ← Real.exp_add]
       · rintro ⟨j, _⟩ hj
-        have hne : j ≠ i.1 := fun h ↦ hj (Subtype.ext h)
+        have hne : j ≠ i.val := fun h ↦ hj (Subtype.ext h)
         simp [d, hne]
     rw [htsum, ENNReal.one_rpow]
   obtain ⟨f, hf_mem, hfd, hf_norm⟩ := hM_e_mem d (hd_norm ▸ ENNReal.one_lt_top)
@@ -754,12 +756,12 @@ private lemma exists_biorthogonal_family {φ : ℂ → ℝ} {μ : Measure ℂ} {
   let kStar : Fock2 hφ := ⟨f, hf_mem⟩
   refine ⟨kStar, fun j ↦ ?_, ?_⟩
   · rw [inner_weightedKernel_left]
-    change (Real.exp (-φ j.1) : ℂ) * f j.1 = if j = i then 1 else 0
-    rw [hfd j.1 j.2]
+    change (Real.exp (-φ j.val) : ℂ) * f j.val = if j = i then 1 else 0
+    rw [hfd j.val j.property]
     by_cases hji : j = i
     · simp only [d, hji, ↓reduceIte, ← Complex.ofReal_mul, ← Real.exp_add, neg_add_cancel,
         Real.exp_zero, Complex.ofReal_one]
-    · have hne : j.1 ≠ i.1 := fun h ↦ hji (Subtype.ext h)
+    · have hne : j.val ≠ i.val := fun h ↦ hji (Subtype.ext h)
       simp [d, hji, hne]
   · rw [fock2_norm_eq]
     exact (ENNReal.toReal_mono hM_e_lt.ne hf_norm).trans (le_max_left _ _)
@@ -769,20 +771,21 @@ private lemma exists_biorthogonal_family {φ : ℂ → ℝ} {μ : Measure ℂ} {
 private lemma linearIndependent_weightedKernel {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     {hφ : IsBoundedLapWeight φ μ m M} {K : ℂ → ℂ → ℂ} (hK : IsBergmanKernel φ K)
     {I : Set ℂ} (kStar : I → Fock2 hφ)
-    (hbio : ∀ i j : I, ⟪weightedKernel hφ hK j.1, kStar i⟫_ℂ = if j = i then 1 else 0)
+    (hbio : ∀ i j : I, ⟪weightedKernel hφ hK j.val, kStar i⟫_ℂ = if j = i then 1 else 0)
     (I_R : Finset ℂ) (hI_R : ↑I_R ⊆ I) :
-    LinearIndependent ℂ (fun i : I_R ↦ weightedKernel hφ hK i.1) := by
+    LinearIndependent ℂ (fun i : I_R ↦ weightedKernel hφ hK i.val) := by
   rw [Fintype.linearIndependent_iff]
   intro c hc i
-  have h0 : ⟪kStar ⟨i.1, hI_R i.2⟩, ∑ j : I_R, c j • weightedKernel hφ hK j.1⟫_ℂ = 0 := by
+  have h0 : ⟪kStar ⟨i.val, hI_R i.property⟩,
+      ∑ j : I_R, c j • weightedKernel hφ hK j.val⟫_ℂ = 0 := by
     rw [hc, inner_zero_right]
   simp only [inner_sum, inner_smul_right] at h0
-  have heq : ∀ j : I_R, ⟪kStar ⟨i.1, hI_R i.2⟩, weightedKernel hφ hK j.1⟫_ℂ =
+  have heq : ∀ j : I_R, ⟪kStar ⟨i.val, hI_R i.property⟩, weightedKernel hφ hK j.val⟫_ℂ =
       if j = i then (1 : ℂ) else 0 := fun j ↦ by
-    rw [← inner_conj_symm, hbio ⟨i.1, hI_R i.2⟩ ⟨j.1, hI_R j.2⟩]
+    rw [← inner_conj_symm, hbio ⟨i.val, hI_R i.property⟩ ⟨j.val, hI_R j.property⟩]
     by_cases hji : j = i
     · subst hji; simp
-    · have hne : (⟨j.1, hI_R j.2⟩ : I) ≠ ⟨i.1, hI_R i.2⟩ := fun h ↦
+    · have hne : (⟨j.val, hI_R j.property⟩ : I) ≠ ⟨i.val, hI_R i.property⟩ := fun h ↦
         hji (Subtype.ext (congrArg (Subtype.val : I → ℂ) h))
       simp [hji, hne]
   simp_rw [heq] at h0
@@ -791,22 +794,22 @@ private lemma linearIndependent_weightedKernel {φ : ℂ → ℝ} {μ : Measure 
 private lemma trace_comparison_on_finsets {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     {hφ : IsBoundedLapWeight φ μ m M} {K : ℂ → ℂ → ℂ} (hK : IsBergmanKernel φ K)
     {I : Set ℂ} (kStar : I → Fock2 hφ) {M_I : ℝ}
-    (hbio : ∀ i j : I, ⟪weightedKernel hφ hK j.1, kStar i⟫_ℂ = if j = i then 1 else 0)
+    (hbio : ∀ i j : I, ⟪weightedKernel hφ hK j.val, kStar i⟫_ℂ = if j = i then 1 else 0)
     (hkStar_norm : ∀ i : I, ‖kStar i‖ ≤ M_I)
     (I_R : Finset ℂ) (hI_R : ↑I_R ⊆ I)
     (W_S : Submodule ℂ (Fock2 hφ)) [FiniteDimensional ℂ W_S]
     {S_R_card : ℕ} (hW_S_dim : Module.finrank ℂ W_S ≤ S_R_card) :
-    (∑ i : I_R, (1 - M_I * ‖weightedKernel hφ hK i.1 -
-        W_S.starProjection (weightedKernel hφ hK i.1)‖)) ≤ (S_R_card : ℝ) := by
+    (∑ i : I_R, (1 - M_I * ‖weightedKernel hφ hK i.val -
+        W_S.starProjection (weightedKernel hφ hK i.val)‖)) ≤ (S_R_card : ℝ) := by
   classical
   have hli := linearIndependent_weightedKernel hK kStar hbio I_R hI_R
-  have hbio' : ∀ i j : I_R, ⟪weightedKernel hφ hK j.1, kStar ⟨i.1, hI_R i.2⟩⟫_ℂ =
+  have hbio' : ∀ i j : I_R, ⟪weightedKernel hφ hK j.val, kStar ⟨i.val, hI_R i.property⟩⟫_ℂ =
       if j = i then 1 else 0 := fun i j ↦ by
-    rw [hbio ⟨i.1, hI_R i.2⟩ ⟨j.1, hI_R j.2⟩]
-    have hiff : ((⟨j.1, hI_R j.2⟩ : I) = ⟨i.1, hI_R i.2⟩) ↔ j = i :=
+    rw [hbio ⟨i.val, hI_R i.property⟩ ⟨j.val, hI_R j.property⟩]
+    have hiff : ((⟨j.val, hI_R j.property⟩ : I) = ⟨i.val, hI_R i.property⟩) ↔ j = i :=
       ⟨fun h ↦ Subtype.ext (congrArg (Subtype.val : I → ℂ) h), fun h ↦ by subst h; rfl⟩
     simp only [hiff]
-  exact (sum_le_re_trace_compressOp (kS := fun i : I_R ↦ kStar ⟨i.1, hI_R i.2⟩) hli hbio'
+  exact (sum_le_re_trace_compressOp (kS := fun i : I_R ↦ kStar ⟨i.val, hI_R i.property⟩) hli hbio'
     (fun i ↦ hkStar_norm _) W_S).trans
     ((re_trace_compressOp_le_finrank _ W_S).trans (Nat.cast_le.2 hW_S_dim))
 
@@ -815,8 +818,8 @@ private lemma trace_comparison_on_finsets {φ : ℂ → ℝ} {μ : Measure ℂ} 
 private lemma exp_dist_tail_summable_and_le {S : Set ℂ} (hsep : IsSeparated S)
     {ε_B : ℝ} (hε_B : 0 < ε_B) :
     ∃ C₃ : ℝ, 0 < C₃ ∧ ∀ (i : ℂ) {r₀ : ℝ}, 0 ≤ r₀ →
-      Summable (fun s : {s : S // r₀ ≤ dist s.1 i} ↦ Real.exp (-ε_B * dist s.1.1 i)) ∧
-      ∑' s : {s : S // r₀ ≤ dist s.1 i}, Real.exp (-ε_B * dist s.1.1 i) ≤
+      Summable (fun s : {s : S // r₀ ≤ dist s.val i} ↦ Real.exp (-ε_B * dist s.val.val i)) ∧
+      ∑' s : {s : S // r₀ ≤ dist s.val i}, Real.exp (-ε_B * dist s.val.val i) ≤
         C₃ * (r₀ ^ 2 + 1) * Real.exp (-ε_B * r₀) := by
   classical
   obtain ⟨δ_S, hδ_S, hS_sep⟩ := hsep
@@ -836,31 +839,31 @@ private lemma exp_dist_tail_summable_and_le {S : Set ℂ} (hsep : IsSeparated S)
       simpa using hG_summ.le_tsum 0 (fun _ _ ↦ by positivity)
     exact h0.trans_le hle
   refine ⟨C₂ * G, by positivity, fun i {r₀} _ ↦ ?_⟩
-  have hfin_bound : ∀ F : Finset {s : S // r₀ ≤ dist s.1 i},
-      ∑ s ∈ F, Real.exp (-ε_B * dist s.1.1 i) ≤
+  have hfin_bound : ∀ F : Finset {s : S // r₀ ≤ dist s.val i},
+      ∑ s ∈ F, Real.exp (-ε_B * dist s.val.val i) ≤
         C₂ * G * (r₀ ^ 2 + 1) * Real.exp (-ε_B * r₀) := by
     intro F
-    let f_fl : {s : S // r₀ ≤ dist s.1 i} → ℕ := fun s ↦ ⌊dist s.1.1 i - r₀⌋₊
+    let f_fl : {s : S // r₀ ≤ dist s.val i} → ℕ := fun s ↦ ⌊dist s.val.val i - r₀⌋₊
     let N : ℕ := F.sup f_fl + 1
     have hF_le : ∀ s ∈ F, f_fl s ∈ Finset.range N := fun s hs ↦
       Finset.mem_range.mpr (Nat.lt_succ_of_le (Finset.le_sup (f := f_fl) hs))
-    rw [← Finset.sum_fiberwise_of_maps_to hF_le (fun s ↦ Real.exp (-ε_B * dist s.1.1 i))]
+    rw [← Finset.sum_fiberwise_of_maps_to hF_le (fun s ↦ Real.exp (-ε_B * dist s.val.val i))]
     have hterm : ∀ n ∈ Finset.range N,
-        (∑ s ∈ F with f_fl s = n, Real.exp (-ε_B * dist s.1.1 i)) ≤
+        (∑ s ∈ F with f_fl s = n, Real.exp (-ε_B * dist s.val.val i)) ≤
           C₂ * (r₀ ^ 2 + 1) * Real.exp (-ε_B * r₀) * (((n : ℝ) ^ 2 + 1) * Real.exp (-ε_B) ^ n) := by
       intro n _
       let Fn := F.filter (fun s ↦ f_fl s = n)
-      have hdist_lo : ∀ s ∈ Fn, Real.exp (-ε_B * dist s.1.1 i) ≤
+      have hdist_lo : ∀ s ∈ Fn, Real.exp (-ε_B * dist s.val.val i) ≤
           Real.exp (-ε_B * r₀) * Real.exp (-ε_B) ^ n := fun s hs ↦ by
         have hfl : f_fl s = n := (Finset.mem_filter.mp hs).2
-        have hn_le : (n : ℝ) ≤ dist s.1.1 i - r₀ := by
-          rw [← hfl]; exact Nat.floor_le (sub_nonneg.mpr s.2)
+        have hn_le : (n : ℝ) ≤ dist s.val.val i - r₀ := by
+          rw [← hfl]; exact Nat.floor_le (sub_nonneg.mpr s.property)
         have h_exp : Real.exp (-ε_B * (r₀ + n)) = Real.exp (-ε_B * r₀) * Real.exp (-ε_B) ^ n := by
-          rw [mul_add, Real.exp_add, ← Real.exp_nat_mul]; ring_nf
+          rw [mul_add, Real.exp_add, ← Real.exp_natCast_mul]; ring_nf
         rw [← h_exp]
         exact Real.exp_le_exp.mpr (by nlinarith)
       have hcard : (Fn.card : ℝ) ≤ C₂ * (r₀ ^ 2 + 1) * ((n : ℝ) ^ 2 + 1) := by
-        let Fn_img : Finset ℂ := Fn.image (fun s ↦ s.1.1)
+        let Fn_img : Finset ℂ := Fn.image (fun s ↦ s.val.val)
         have hcard_eq : Fn.card = Fn_img.card := (Finset.card_image_of_injective Fn
           (fun a b hab ↦ Subtype.ext (Subtype.ext hab))).symm
         have hsub : ↑Fn_img ⊆ S ∩ Metric.ball i (r₀ + n + 1) := by
@@ -868,9 +871,9 @@ private lemma exp_dist_tail_summable_and_le {S : Set ℂ} (hsep : IsSeparated S)
           simp only [Fn_img, Finset.coe_image, Finset.mem_coe, Set.mem_image] at hw
           obtain ⟨s, hs, rfl⟩ := hw
           have hfl : f_fl s = n := (Finset.mem_filter.mp hs).2
-          have hlt : dist s.1.1 i - r₀ < (n : ℝ) + 1 := by
+          have hlt : dist s.val.val i - r₀ < (n : ℝ) + 1 := by
             rw [← hfl]; exact Nat.lt_floor_add_one _
-          exact ⟨s.1.2, by rw [Metric.mem_ball]; linarith⟩
+          exact ⟨s.val.property, by rw [Metric.mem_ball]; linarith⟩
         have hncard := BOC.card_le_of_sep hδ_S hS_sep Fn_img hsub
         rw [← hcard_eq] at hncard
         have hsq3 : ∀ a b c : ℝ, (a + b + c) ^ 2 ≤ 3 * (a ^ 2 + b ^ 2 + c ^ 2) := fun a b c ↦ by
@@ -887,7 +890,7 @@ private lemma exp_dist_tail_summable_and_le {S : Set ℂ} (hsep : IsSeparated S)
           _ ≤ C₂ * (r₀ ^ 2 + 1) * ((n : ℝ) ^ 2 + 1) := by
               dsimp [C₂]
               nlinarith [sq_nonneg r₀, sq_nonneg (n : ℝ), sq_nonneg (r₀ * (n : ℝ))]
-      calc (∑ s ∈ Fn, Real.exp (-ε_B * dist s.1.1 i))
+      calc (∑ s ∈ Fn, Real.exp (-ε_B * dist s.val.val i))
           ≤ ∑ _s ∈ Fn, Real.exp (-ε_B * r₀) * Real.exp (-ε_B) ^ n :=
             Finset.sum_le_sum hdist_lo
         _ = (Fn.card : ℝ) * (Real.exp (-ε_B * r₀) * Real.exp (-ε_B) ^ n) := by
@@ -898,7 +901,7 @@ private lemma exp_dist_tail_summable_and_le {S : Set ℂ} (hsep : IsSeparated S)
         _ = C₂ * (r₀ ^ 2 + 1) * Real.exp (-ε_B * r₀) *
               (((n : ℝ) ^ 2 + 1) * Real.exp (-ε_B) ^ n) := by ring
     calc ∑ n ∈ Finset.range N,
-          ∑ s ∈ F with f_fl s = n, Real.exp (-ε_B * dist s.1.1 i)
+          ∑ s ∈ F with f_fl s = n, Real.exp (-ε_B * dist s.val.val i)
         ≤ ∑ n ∈ Finset.range N,
             C₂ * (r₀ ^ 2 + 1) * Real.exp (-ε_B * r₀) * (((n : ℝ) ^ 2 + 1) * Real.exp (-ε_B) ^ n) :=
           Finset.sum_le_sum hterm
@@ -918,35 +921,35 @@ private lemma proj_err_bound {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     {S : Set ℂ} (dualFrame : S → Fock2 hφ)
     (hdual_norm : ∀ s : S, ‖dualFrame s‖ ≤ C_dual)
     (hdual_sum : ∀ f : Fock2 hφ,
-      HasSum (fun s : S ↦ ((Real.exp (-φ s.1) : ℂ) * f.toFun s.1) • dualFrame s) f)
+      HasSum (fun s : S ↦ ((Real.exp (-φ s.val) : ℂ) * f.toFun s.val) • dualFrame s) f)
     (htail_bd : ∀ (i : ℂ) {r₀ : ℝ}, 0 ≤ r₀ →
-      Summable (fun s : {s : S // r₀ ≤ dist s.1 i} ↦ Real.exp (-ε_B * dist s.1.1 i)) ∧
-      ∑' s : {s : S // r₀ ≤ dist s.1 i}, Real.exp (-ε_B * dist s.1.1 i) ≤
+      Summable (fun s : {s : S // r₀ ≤ dist s.val i} ↦ Real.exp (-ε_B * dist s.val.val i)) ∧
+      ∑' s : {s : S // r₀ ≤ dist s.val i}, Real.exp (-ε_B * dist s.val.val i) ≤
         C₃ * (r₀ ^ 2 + 1) * Real.exp (-ε_B * r₀))
     {z : ℂ} {R ρ : ℝ} (hρ : 0 < ρ)
     (S_R : Finset ℂ) (hS_R : ↑S_R ⊆ S) (hS_R_eq : ∀ s ∈ S, dist s z < R + ρ → s ∈ S_R)
     {i : ℂ} (hi_ball : dist i z < R) :
     let W_S : Submodule ℂ (Fock2 hφ) :=
-      Submodule.span ℂ (Set.range fun s : S_R ↦ dualFrame ⟨s.1, hS_R s.2⟩)
+      Submodule.span ℂ (Set.range fun s : S_R ↦ dualFrame ⟨s.val, hS_R s.property⟩)
     have : FiniteDimensional ℂ W_S := FiniteDimensional.span_of_finite ℂ (Set.finite_range _)
     ‖weightedKernel hφ hK i - W_S.starProjection (weightedKernel hφ hK i)‖ ≤
       C_dual * C_B * C₃ * (ρ ^ 2 + 1) * Real.exp (-ε_B * ρ) := by
   intro W_S _
   classical
   let E : Finset S := S_R.subtype (· ∈ S)
-  let coeff : S → ℂ := fun s ↦ (Real.exp (-φ s.1) : ℂ) * (weightedKernel hφ hK i).toFun s.1
+  let coeff : S → ℂ := fun s ↦ (Real.exp (-φ s.val) : ℂ) * (weightedKernel hφ hK i).toFun s.val
   let v_i : Fock2 hφ := ∑ s ∈ E, coeff s • dualFrame s
   have hv_mem : v_i ∈ W_S := by
     refine W_S.sum_mem fun s hs ↦ W_S.smul_mem _ ?_
-    have hsR : s.1 ∈ S_R := Finset.mem_subtype.mp hs
-    exact Submodule.subset_span ⟨⟨s.1, hsR⟩, rfl⟩
+    have hsR : s.val ∈ S_R := Finset.mem_subtype.mp hs
+    exact Submodule.subset_span ⟨⟨s.val, hsR⟩, rfl⟩
   have hmin : ‖weightedKernel hφ hK i - W_S.starProjection (weightedKernel hφ hK i)‖ ≤
       ‖weightedKernel hφ hK i - v_i‖ := by
     rw [W_S.starProjection_minimal (weightedKernel hφ hK i)]
     exact ciInf_le ⟨0, Set.forall_mem_range.mpr fun _ ↦ norm_nonneg _⟩ (⟨v_i, hv_mem⟩ : W_S)
-  have hsumm_exp0 : Summable (fun s : S ↦ Real.exp (-ε_B * dist s.1 i)) := by
+  have hsumm_exp0 : Summable (fun s : S ↦ Real.exp (-ε_B * dist s.val i)) := by
     have h0 := (htail_bd i le_rfl).1
-    let e : S ≃ {s : S // (0 : ℝ) ≤ dist s.1 i} :=
+    let e : S ≃ {s : S // (0 : ℝ) ≤ dist s.val i} :=
       ⟨fun s ↦ ⟨s, dist_nonneg⟩, Subtype.val, fun _ ↦ rfl, fun _ ↦ rfl⟩
     exact e.summable_iff.mpr h0
   have hsumm_norm : Summable (fun s : S ↦ ‖coeff s • dualFrame s‖) := by
@@ -954,52 +957,52 @@ private lemma proj_err_bound {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
       (hsumm_exp0.mul_left (C_B * C_dual))
     rw [norm_smul]
     calc ‖coeff s‖ * ‖dualFrame s‖
-        ≤ (C_B * Real.exp (-ε_B * dist s.1 i)) * C_dual :=
-          mul_le_mul (weightedKernel_decay hK hdecay i s.1) (hdual_norm s)
+        ≤ (C_B * Real.exp (-ε_B * dist s.val i)) * C_dual :=
+          mul_le_mul (weightedKernel_decay hK hdecay i s.val) (hdual_norm s)
             (norm_nonneg _) (by positivity)
-      _ = C_B * C_dual * Real.exp (-ε_B * dist s.1 i) := by ring
+      _ = C_B * C_dual * Real.exp (-ε_B * dist s.val i) := by ring
   have hsumm_vec : Summable (fun s : S ↦ coeff s • dualFrame s) := hsumm_norm.of_norm
   have hdiff_tsum : weightedKernel hφ hK i - v_i =
-      ∑' s : {s : S // s ∉ E}, coeff s.1 • dualFrame s.1 := by
+      ∑' s : {s : S // s ∉ E}, coeff s.val • dualFrame s.val := by
     have hhas := hdual_sum (weightedKernel hφ hK i)
     have hsplit := hsumm_vec.sum_add_tsum_compl (s := E)
     rw [hhas.tsum_eq] at hsplit
     exact (eq_sub_of_add_eq' hsplit).symm
   have hnorm_tail : ‖weightedKernel hφ hK i - v_i‖ ≤
-      ∑' s : {s : S // s ∉ E}, C_dual * C_B * Real.exp (-ε_B * dist s.1.1 i) := by
+      ∑' s : {s : S // s ∉ E}, C_dual * C_B * Real.exp (-ε_B * dist s.val.val i) := by
     rw [hdiff_tsum]
-    have hsumm_sub_norm : Summable (fun s : {s : S // s ∉ E} ↦ ‖coeff s.1 • dualFrame s.1‖) :=
+    have hsumm_sub_norm : Summable (fun s : {s : S // s ∉ E} ↦ ‖coeff s.val • dualFrame s.val‖) :=
       hsumm_norm.subtype _
     have hsumm_rhs : Summable (fun s : {s : S // s ∉ E} ↦
-        C_dual * C_B * Real.exp (-ε_B * dist s.1.1 i)) :=
+        C_dual * C_B * Real.exp (-ε_B * dist s.val.val i)) :=
       (hsumm_exp0.subtype _).mul_left _
     refine (norm_tsum_le_tsum_norm hsumm_sub_norm).trans ?_
     refine hsumm_sub_norm.tsum_le_tsum (fun s ↦ ?_) hsumm_rhs
     rw [norm_smul]
-    calc ‖coeff s.1‖ * ‖dualFrame s.1‖
-        ≤ (C_B * Real.exp (-ε_B * dist s.1.1 i)) * C_dual :=
-          mul_le_mul (weightedKernel_decay hK hdecay i s.1.1) (hdual_norm s.1)
+    calc ‖coeff s.val‖ * ‖dualFrame s.val‖
+        ≤ (C_B * Real.exp (-ε_B * dist s.val.val i)) * C_dual :=
+          mul_le_mul (weightedKernel_decay hK hdecay i s.val.val) (hdual_norm s.val)
             (norm_nonneg _) (by positivity)
-      _ = C_dual * C_B * Real.exp (-ε_B * dist s.1.1 i) := by ring
-  have htail_comp : ∑' s : {s : S // s ∉ E}, Real.exp (-ε_B * dist s.1.1 i) ≤
-      ∑' s : {s : S // ρ ≤ dist s.1 i}, Real.exp (-ε_B * dist s.1.1 i) := by
-    let f : {s : S // s ∉ E} → {s : S // ρ ≤ dist s.1 i} := fun s ↦ ⟨s.1, by
-      have hnot : s.1.1 ∉ S_R := fun hsR ↦ s.2 (Finset.mem_subtype.mpr hsR)
-      have hge : R + ρ ≤ dist s.1.1 z := by
+      _ = C_dual * C_B * Real.exp (-ε_B * dist s.val.val i) := by ring
+  have htail_comp : ∑' s : {s : S // s ∉ E}, Real.exp (-ε_B * dist s.val.val i) ≤
+      ∑' s : {s : S // ρ ≤ dist s.val i}, Real.exp (-ε_B * dist s.val.val i) := by
+    let f : {s : S // s ∉ E} → {s : S // ρ ≤ dist s.val i} := fun s ↦ ⟨s.val, by
+      have hnot : s.val.val ∉ S_R := fun hsR ↦ s.property (Finset.mem_subtype.mpr hsR)
+      have hge : R + ρ ≤ dist s.val.val z := by
         by_contra hlt
         push Not at hlt
-        exact hnot (hS_R_eq s.1.1 s.1.2 hlt)
-      have htri := dist_triangle s.1.1 i z
+        exact hnot (hS_R_eq s.val.val s.val.property hlt)
+      have htri := dist_triangle s.val.val i z
       linarith⟩
     have hf_inj : Function.Injective f := fun _ _ hab ↦
-      Subtype.ext (congrArg (fun x : {s : S // ρ ≤ dist s.1 i} ↦ x.1) hab)
+      Subtype.ext (congrArg (fun x : {s : S // ρ ≤ dist s.val i} ↦ x.val) hab)
     exact (hsumm_exp0.subtype _).tsum_le_tsum_of_inj f hf_inj
       (fun _ _ ↦ (Real.exp_pos _).le) (fun _ ↦ le_rfl) (htail_bd i hρ.le).1
   calc ‖weightedKernel hφ hK i - W_S.starProjection (weightedKernel hφ hK i)‖
       ≤ ‖weightedKernel hφ hK i - v_i‖ := hmin
-    _ ≤ C_dual * C_B * ∑' s : {s : S // s ∉ E}, Real.exp (-ε_B * dist s.1.1 i) := by
+    _ ≤ C_dual * C_B * ∑' s : {s : S // s ∉ E}, Real.exp (-ε_B * dist s.val.val i) := by
         simpa [tsum_mul_left] using hnorm_tail
-    _ ≤ C_dual * C_B * ∑' s : {s : S // ρ ≤ dist s.1 i}, Real.exp (-ε_B * dist s.1.1 i) := by
+    _ ≤ C_dual * C_B * ∑' s : {s : S // ρ ≤ dist s.val i}, Real.exp (-ε_B * dist s.val.val i) := by
         gcongr
     _ ≤ C_dual * C_B * (C₃ * (ρ ^ 2 + 1) * Real.exp (-ε_B * ρ)) := by
         gcongr; exact (htail_bd i hρ.le).2
@@ -1050,34 +1053,35 @@ private lemma counting_comparison_of_eps {φ : ℂ → ℝ} {μ : Measure ℂ} {
   have hS_R : ↑S_R ⊆ S := fun x hx ↦
     ((BOC.IsSeparated.finite_inter_ball hsep z (R + ρ)).mem_toFinset.mp hx).1
   let W_S : Submodule ℂ (Fock2 hφ) :=
-    Submodule.span ℂ (Set.range fun s : S_R ↦ dualFrame ⟨s.1, hS_R s.2⟩)
+    Submodule.span ℂ (Set.range fun s : S_R ↦ dualFrame ⟨s.val, hS_R s.property⟩)
   have hW_S_fin : FiniteDimensional ℂ W_S := FiniteDimensional.span_of_finite ℂ (Set.finite_range _)
   have hW_S_dim : Module.finrank ℂ W_S ≤ S_R.card :=
     (finrank_span_le_card _).trans
       (by rw [Set.toFinset_range]; exact Finset.card_image_le.trans (by simp))
   have h_proj_err : ∀ i : I_R,
-      M_I * ‖weightedKernel hφ hK i.1 - W_S.starProjection (weightedKernel hφ hK i.1)‖ ≤ ε := by
+      M_I * ‖weightedKernel hφ hK i.val - W_S.starProjection (weightedKernel hφ hK i.val)‖ ≤ ε := by
     intro i
-    have hi_ball : dist i.1 z < R :=
-      Metric.mem_ball.mp ((BOC.IsSeparated.finite_inter_ball hI_sep z R).mem_toFinset.mp i.2).2
+    have hi_ball : dist i.val z < R :=
+      Metric.mem_ball.mp
+        ((BOC.IsSeparated.finite_inter_ball hI_sep z R).mem_toFinset.mp i.property).2
     have hpe := proj_err_bound hK hC_B hC_dual hdecay dualFrame hdual_norm hdual_sum
       htail_bd hρ_pos S_R hS_R
       (fun s hs hdist ↦ (BOC.IsSeparated.finite_inter_ball hsep z (R + ρ)).mem_toFinset.mpr
         ⟨hs, hdist⟩)
       hi_ball
-    calc M_I * ‖weightedKernel hφ hK i.1 - W_S.starProjection (weightedKernel hφ hK i.1)‖
+    calc M_I * ‖weightedKernel hφ hK i.val - W_S.starProjection (weightedKernel hφ hK i.val)‖
         ≤ M_I * (C_dual * C_B * C₃ * (ρ ^ 2 + 1) * Real.exp (-ε_B * ρ)) :=
           mul_le_mul_of_nonneg_left hpe hM_I.le
       _ = C_err * (ρ ^ 2 + 1) * Real.exp (-ε_B * ρ) := by dsimp [C_err]; ring
       _ ≤ ε := hρ_err
   have htr := trace_comparison_on_finsets hK kStar hbio hkStar_norm I_R hI_R W_S hW_S_dim
   have hlow : (1 - ε) * (I_R.card : ℝ) ≤
-      ∑ i : I_R, (1 - M_I * ‖weightedKernel hφ hK i.1 -
-        W_S.starProjection (weightedKernel hφ hK i.1)‖) := by
+      ∑ i : I_R, (1 - M_I * ‖weightedKernel hφ hK i.val -
+        W_S.starProjection (weightedKernel hφ hK i.val)‖) := by
     calc (1 - ε) * (I_R.card : ℝ)
         = ∑ _i : I_R, (1 - ε) := by simp; ring
-      _ ≤ ∑ i : I_R, (1 - M_I * ‖weightedKernel hφ hK i.1 -
-            W_S.starProjection (weightedKernel hφ hK i.1)‖) :=
+      _ ≤ ∑ i : I_R, (1 - M_I * ‖weightedKernel hφ hK i.val -
+            W_S.starProjection (weightedKernel hφ hK i.val)‖) :=
           Finset.sum_le_sum fun i _ ↦ by linarith [h_proj_err i]
   exact hlow.trans htr
 

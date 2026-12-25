@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 import BerndtssonOrtegaCerda.Calculus.Polar
@@ -169,7 +174,7 @@ theorem IsSeparated.exists_abs_tsum_wFun_sub_log_le {Γ : Set ℂ} (hΓ : IsSepa
   obtain ⟨CS, hCS⟩ := exists_abs_sFun_le ha hab (ε₀ ^ 2)
   obtain ⟨CW, hCW⟩ := exists_wFun_ge ha hab hε₀
   obtain ⟨N, hN⟩ := hΓ.exists_ncard_le (Real.sqrt b + ε₀)
-  refine ⟨CS + N * |CW|, fun w₀ hw₀ z hz hzw ↦ ?_⟩
+  refine ⟨CS + N * |CW|, fun w₀ hw₀ z hz _ ↦ ?_⟩
   have hsupp : ∀ w ∈ Γ, wFun a b (z - w) ≠ 0 → w ∈ ball z (Real.sqrt b + ε₀) := by
     intro w _ hw
     have := support_wFun_sub_subset ha hab w hw

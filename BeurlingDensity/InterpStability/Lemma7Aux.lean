@@ -63,7 +63,7 @@ lemma seqNorm_le_fockNorm_of_local_bound {φ : ℂ → ℝ} (hφc : Continuous �
   have hq : 0 < q := ENNReal.toReal_pos hp0 hp'
   have : Countable Γ' := (BOC.IsSeparated.countable ⟨η, hη, hsep⟩).to_subtype
   have hdisj : Pairwise fun a b : Γ' ↦ Disjoint (ball (a : ℂ) r₀) (ball (b : ℂ) r₀) :=
-    fun a b hab ↦ (BOC.pairwiseDisjoint_ball_of_sep hsep a.2 b.2
+    fun a b hab ↦ (BOC.pairwiseDisjoint_ball_of_sep hsep a.property b.property
       (Subtype.coe_ne_coe.mpr hab)).mono (ball_subset_ball hr₀) (ball_subset_ball hr₀)
   have hg_cont : Continuous fun w ↦ g w * (Real.exp (-φ w) : ℂ) :=
     hg.1.continuous.mul (Complex.continuous_ofReal.comp hφc.neg.rexp)
@@ -142,7 +142,7 @@ lemma seqNorm_div_sub_le {φ : ℂ → ℝ} {p : ℝ≥0∞} (hp : 1 ≤ p) {Γ'
       rw [← ENNReal.mul_rpow_of_nonneg _ _ hq.le]
       refine ENNReal.rpow_le_rpow ?_ hq.le
       rw [← ENNReal.ofReal_mul (by positivity)]
-      exact ENNReal.ofReal_le_ofReal (hpt_a γ'.1 γ'.2)
+      exact ENNReal.ofReal_le_ofReal (hpt_a γ'.val γ'.property)
     have hpow := ENNReal.rpow_le_rpow hsum (one_div_nonneg.mpr hq.le)
     rwa [ENNReal.mul_rpow_of_nonneg _ _ (one_div_nonneg.mpr hq.le), ← ENNReal.rpow_mul,
       mul_one_div_cancel hq.ne', ENNReal.rpow_one] at hpow
@@ -153,7 +153,7 @@ lemma mul_exp_neg_mul_sq_le {ε : ℝ} (hε : 0 < ε) {t : ℝ} (ht : 0 ≤ t) :
   have h1 : 2 * ε * t ^ 2 ≤ Real.exp (2 * ε * t ^ 2) := by
     linarith [Real.add_one_le_exp (2 * ε * t ^ 2)]
   have hsq : (Real.sqrt (2 * ε) * t) ^ 2 ≤ (Real.exp (ε * t ^ 2)) ^ 2 := by
-    rw [mul_pow, Real.sq_sqrt (by positivity), ← Real.exp_nat_mul]
+    rw [mul_pow, Real.sq_sqrt (by positivity), ← Real.exp_natCast_mul]
     simpa [mul_assoc] using h1
   have hle1 : Real.sqrt (2 * ε) * t ≤ Real.exp (ε * t ^ 2) := by
     nlinarith [Real.sqrt_nonneg (2 * ε), Real.exp_pos (ε * t ^ 2)]

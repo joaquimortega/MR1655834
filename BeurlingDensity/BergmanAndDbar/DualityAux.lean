@@ -52,21 +52,22 @@ def memFockZeroToC0 (φ : ℂ → ℝ) {Γ : Set ℂ} [TopologicalSpace Γ] [Dis
     (hfin : ∀ R : ℝ, (Γ ∩ ball 0 R).Finite) :
     memFockZeroSubmodule φ →ₗ[ℂ] C₀(Γ, ℂ) where
   toFun f :=
-    { toFun := fun γ ↦ f.1 γ * (Real.exp (-φ γ) : ℂ)
+    { toFun := fun γ ↦ f.val γ * (Real.exp (-φ γ) : ℂ)
       continuous_toFun := continuous_of_discreteTopology
       zero_at_infty' := by
         rw [Filter.cocompact_eq_cofinite, Metric.tendsto_nhds]
         intro τ hτ
         rw [Filter.eventually_cofinite]
-        obtain ⟨K, hK, hK_bd⟩ := (hasBasis_cocompact.tendsto_left_iff.mp f.2.2) (Metric.ball 0 τ)
+        obtain ⟨K, hK, hK_bd⟩ :=
+          (hasBasis_cocompact.tendsto_left_iff.mp f.property.2) (Metric.ball 0 τ)
           (Metric.ball_mem_nhds 0 hτ)
         obtain ⟨R, hKR⟩ := hK.isBounded.subset_ball 0
-        have hsub : {γ : Γ | ¬dist (f.1 γ * (Real.exp (-φ γ) : ℂ)) 0 < τ} ⊆
+        have hsub : {γ : Γ | ¬dist (f.val γ * (Real.exp (-φ γ) : ℂ)) 0 < τ} ⊆
             (Subtype.val : Γ → ℂ) ⁻¹' (Γ ∩ ball 0 R) := by
           intro γ hγ
           simp only [Set.mem_ofPred_eq, dist_zero_right, norm_mul, Complex.norm_real,
             Real.norm_of_nonneg (Real.exp_pos _).le, not_lt] at hγ
-          refine ⟨γ.2, hKR ?_⟩
+          refine ⟨γ.property, hKR ?_⟩
           by_contra hnK
           have hlt := hK_bd hnK
           simp only [mem_ball_zero_iff, Real.norm_of_nonneg
@@ -182,13 +183,13 @@ lemma riesz_c0_discrete (α : Type*) [TopologicalSpace α] [DiscreteTopology α]
 
 /-- Evaluation `f ↦ f(z) e^{-φ(z)}` as a linear functional on `𝓕^{∞,0}_φ`. -/
 def memFockZeroEval (φ : ℂ → ℝ) (z : ℂ) : memFockZeroSubmodule φ →ₗ[ℂ] ℂ where
-  toFun f := f.1 z * (Real.exp (-φ z) : ℂ)
+  toFun f := f.val z * (Real.exp (-φ z) : ℂ)
   map_add' _ _ := by simp [add_mul]
   map_smul' _ _ := by simp [mul_assoc]
 
 lemma norm_memFockZeroEval {φ : ℂ → ℝ} (z : ℂ) (f : memFockZeroSubmodule φ) :
-    ‖memFockZeroEval φ z f‖ = ‖f.1 z‖ * Real.exp (-φ z) := by
-  change ‖f.1 z * (Real.exp (-φ z) : ℂ)‖ = _
+    ‖memFockZeroEval φ z f‖ = ‖f.val z‖ * Real.exp (-φ z) := by
+  change ‖f.val z * (Real.exp (-φ z) : ℂ)‖ = _
   rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
 
 /-- The sampling inequality gives `ker R ≤ ker eval`. -/
@@ -198,22 +199,22 @@ lemma memFockZeroToC0_ker_le {φ : ℂ → ℝ} {Γ : Set ℂ}
     (z : ℂ) :
     LinearMap.ker (memFockZeroToC0 φ hfin) ≤ LinearMap.ker (memFockZeroEval φ z) := by
   intro f hf; rw [LinearMap.mem_ker] at hf ⊢
-  have hd_seq : seqNorm φ ∞ Γ f.1 = 0 := by
+  have hd_seq : seqNorm φ ∞ Γ f.val = 0 := by
     simp only [seqNorm, ↓reduceIte]; rw [← bot_eq_zero]
     refine le_bot_iff.mp (iSup₂_le fun γ hγ ↦ ?_)
     have h0 : memFockZeroToC0 φ hfin f ⟨γ, hγ⟩ = 0 := by rw [hf]; rfl
-    have h0' : f.1 γ = 0 := mul_eq_zero.mp h0 |>.resolve_right
+    have h0' : f.val γ = 0 := mul_eq_zero.mp h0 |>.resolve_right
       (Complex.ofReal_ne_zero.mpr (Real.exp_pos _).ne')
     simp [h0']
-  have hd_norm := hS f.1 f.2; rw [hd_seq, mul_zero] at hd_norm
-  have hz_le : ENNReal.ofReal (‖f.1 z‖ * Real.exp (-φ z)) ≤ 0 :=
-    (le_iSup (fun w ↦ ENNReal.ofReal (‖f.1 w‖ * Real.exp (-φ w))) z).trans hd_norm
-  have hz0 : ‖f.1 z‖ * Real.exp (-φ z) = 0 :=
+  have hd_norm := hS f.val f.property; rw [hd_seq, mul_zero] at hd_norm
+  have hz_le : ENNReal.ofReal (‖f.val z‖ * Real.exp (-φ z)) ≤ 0 :=
+    (le_iSup (fun w ↦ ENNReal.ofReal (‖f.val w‖ * Real.exp (-φ w))) z).trans hd_norm
+  have hz0 : ‖f.val z‖ * Real.exp (-φ z) = 0 :=
     le_antisymm (ENNReal.ofReal_eq_zero.mp (le_antisymm hz_le bot_le))
       (mul_nonneg (norm_nonneg _) (Real.exp_pos _).le)
-  have hfz0 : f.1 z = 0 :=
+  have hfz0 : f.val z = 0 :=
     norm_eq_zero.mp ((mul_eq_zero.mp hz0).resolve_right (Real.exp_pos _).ne')
-  change f.1 z * (Real.exp (-φ z) : ℂ) = 0; rw [hfz0, zero_mul]
+  change f.val z * (Real.exp (-φ z) : ℂ) = 0; rw [hfz0, zero_mul]
 
 /-- Boundedness of the evaluation functional with respect to the `c₀`-norm. -/
 lemma norm_memFockZeroEval_le {φ : ℂ → ℝ} {Γ : Set ℂ}
@@ -221,17 +222,17 @@ lemma norm_memFockZeroEval_le {φ : ℂ → ℝ} {Γ : Set ℂ}
     {C : ℝ≥0} (hS : ∀ f : ℂ → ℂ, MemFockZero φ f → fockNorm φ ∞ f ≤ C * seqNorm φ ∞ Γ f)
     (z : ℂ) (f : memFockZeroSubmodule φ) :
     ‖memFockZeroEval φ z f‖ ≤ (C : ℝ) * ‖memFockZeroToC0 φ hfin f‖ := by
-  have hseq_le : seqNorm φ ∞ Γ f.1 ≤ ENNReal.ofReal ‖memFockZeroToC0 φ hfin f‖ := by
+  have hseq_le : seqNorm φ ∞ Γ f.val ≤ ENNReal.ofReal ‖memFockZeroToC0 φ hfin f‖ := by
     simp only [seqNorm, ↓reduceIte]
     refine iSup₂_le fun γ hγ ↦ ENNReal.ofReal_le_ofReal ?_
-    have h1 : ‖f.1 γ‖ * Real.exp (-φ γ) = ‖(memFockZeroToC0 φ hfin f) ⟨γ, hγ⟩‖ := by
-      change ‖f.1 γ‖ * Real.exp (-φ γ) = ‖f.1 γ * (Real.exp (-φ γ) : ℂ)‖
+    have h1 : ‖f.val γ‖ * Real.exp (-φ γ) = ‖(memFockZeroToC0 φ hfin f) ⟨γ, hγ⟩‖ := by
+      change ‖f.val γ‖ * Real.exp (-φ γ) = ‖f.val γ * (Real.exp (-φ γ) : ℂ)‖
       rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.exp_pos _).le]
     rw [h1]
     exact (BoundedContinuousFunction.norm_coe_le_norm (memFockZeroToC0 φ hfin f).toBCF
       ⟨γ, hγ⟩).trans_eq ZeroAtInftyContinuousMap.norm_toBCF_eq_norm
-  have hmain := (le_iSup (fun w ↦ ENNReal.ofReal (‖f.1 w‖ * Real.exp (-φ w))) z).trans
-    ((hS f.1 f.2).trans (mul_le_mul_of_nonneg_left hseq_le zero_le))
+  have hmain := (le_iSup (fun w ↦ ENNReal.ofReal (‖f.val w‖ * Real.exp (-φ w))) z).trans
+    ((hS f.val f.property).trans (mul_le_mul_of_nonneg_left hseq_le zero_le))
   rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul (NNReal.coe_nonneg C),
     ENNReal.ofReal_le_ofReal_iff (by positivity)] at hmain
   rwa [norm_memFockZeroEval]
@@ -245,7 +246,7 @@ lemma exists_functional_factor {E V : Type*} [AddCommGroup E] [Module ℂ E]
   let Λ₀ : LinearMap.range R →ₗ[ℂ] ℂ :=
     (LinearMap.ker R).liftQ e hker ∘ₗ R.quotKerEquivRange.symm.toLinearMap
   have hΛ₀_eq : ∀ x : E, Λ₀ ⟨R x, LinearMap.mem_range_self R x⟩ = e x := fun x ↦ by
-    simp only [Λ₀, LinearMap.coe_comp, LinearEquiv.coe_coe, Function.comp_apply,
+    simp only [Λ₀, LinearMap.coe_comp, LinearEquiv.coe_toLinearMap, Function.comp_apply,
       LinearMap.quotKerEquivRange_symm_apply_image, Submodule.mkQ_apply, Submodule.liftQ_apply]
   have hΛ₀_bd : ∀ v : LinearMap.range R, ‖Λ₀ v‖ ≤ C * ‖v‖ := by
     rintro ⟨_, x, rfl⟩; rw [hΛ₀_eq x]; exact hbd x

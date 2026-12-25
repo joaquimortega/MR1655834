@@ -198,24 +198,25 @@ private lemma translation_isometry_seqNorm {φ : ℂ → ℝ} {μ : Measure ℂ}
     seqNorm (phiTrans μ ζ) p ((· - ζ) '' Γ) (fun z ↦ Complex.exp (q z) * f (z + ζ)) =
       seqNorm φ p Γ f := by
   let e : Γ ≃ ((· - ζ) '' Γ) :=
-    { toFun := fun γ ↦ ⟨γ.1 - ζ, γ.1, γ.2, rfl⟩
-      invFun := fun y ↦ ⟨y.1 + ζ, by
-        rcases y.2 with ⟨x, hx, hxy⟩; rw [← hxy, sub_add_cancel]; exact hx⟩
+    { toFun := fun γ ↦ ⟨γ.val - ζ, γ.val, γ.property, rfl⟩
+      invFun := fun y ↦ ⟨y.val + ζ, by
+        rcases y.property with ⟨x, hx, hxy⟩; rw [← hxy, sub_add_cancel]; exact hx⟩
       left_inv := fun γ ↦ by ext; simp
       right_inv := fun y ↦ by ext; simp }
   have he_pt : ∀ γ : Γ,
-      ‖Complex.exp (q (e γ).1) * f ((e γ).1 + ζ)‖ * Real.exp (-phiTrans μ ζ (e γ).1) =
-        ‖f γ.1‖ * Real.exp (-φ γ.1) := fun γ ↦ by
-    simpa [e] using translation_isometry_pt hq f (γ.1 - ζ)
+      ‖Complex.exp (q (e γ).val) * f ((e γ).val + ζ)‖ * Real.exp (-phiTrans μ ζ (e γ).val) =
+        ‖f γ.val‖ * Real.exp (-φ γ.val) := fun γ ↦ by
+    simpa [e] using translation_isometry_pt hq f (γ.val - ζ)
   by_cases hp : p = ∞
   · simp only [seqNorm, hp, ↓reduceIte]
     have h1 : (⨆ γ ∈ (· - ζ) '' Γ,
         ENNReal.ofReal (‖Complex.exp (q γ) * f (γ + ζ)‖ * Real.exp (-phiTrans μ ζ γ))) =
         ⨆ y : ((· - ζ) '' Γ),
-          ENNReal.ofReal (‖Complex.exp (q y.1) * f (y.1 + ζ)‖ * Real.exp (-phiTrans μ ζ y.1)) :=
+          ENNReal.ofReal (‖Complex.exp (q y.val) * f (y.val + ζ)‖ *
+            Real.exp (-phiTrans μ ζ y.val)) :=
       iSup_subtype'
     have h2 : (⨆ γ ∈ Γ, ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ))) =
-        ⨆ γ : Γ, ENNReal.ofReal (‖f γ.1‖ * Real.exp (-φ γ.1)) :=
+        ⨆ γ : Γ, ENNReal.ofReal (‖f γ.val‖ * Real.exp (-φ γ.val)) :=
       iSup_subtype'
     rw [h1, h2]
     exact e.symm.iSup_congr fun y ↦ by
@@ -223,7 +224,7 @@ private lemma translation_isometry_seqNorm {φ : ℂ → ℝ} {μ : Measure ℂ}
   · simp only [seqNorm, hp, ↓reduceIte]
     congr 1
     rw [← e.symm.tsum_eq (fun γ : Γ ↦
-      ENNReal.ofReal (‖f γ.1‖ * Real.exp (-φ γ.1)) ^ p.toReal)]
+      ENNReal.ofReal (‖f γ.val‖ * Real.exp (-φ γ.val)) ^ p.toReal)]
     refine tsum_congr fun y ↦ ?_
     congr 2
     simpa [e] using he_pt (e.symm y)
@@ -371,8 +372,8 @@ theorem exists_subseq_phiTrans_tendsto {φ : ℂ → ℝ} {μ : Measure ℂ} {m 
     have hMk : M₀ ≤ k := le_of_max_le_right hk
     have hdist : dist
         (BoundedContinuousFunction.mkOfCompact
-          ⟨fun w : closedBall (0 : ℂ) (N + 1) ↦ phiTrans μ (a ((build N).1 (idx N k))) w.1,
-            (continuous_phiTrans hφ (a ((build N).1 (idx N k)))).comp continuous_subtype_val⟩)
+          ⟨fun w : closedBall (0 : ℂ) (N + 1) ↦ phiTrans μ (a ((build N).1 (idx N k))) w.val,
+            (continuous_phiTrans hφ (a ((build N).1 (idx N k)))).comp continuous_subtypeVal⟩)
         (BoundedContinuousFunction.mkOfCompact (build N).2.1) < ε := hM₀ k hMk
     have hpt := (BoundedContinuousFunction.dist_coe_le_dist ⟨z, hz⟩).trans_lt hdist
     simp only [BoundedContinuousFunction.mkOfCompact_apply, ContinuousMap.coe_mk] at hpt

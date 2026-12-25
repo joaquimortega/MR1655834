@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 import BerndtssonOrtegaCerda.Calculus.Polar
@@ -197,7 +202,7 @@ theorem goodWeight_phiAvg {φ : ℂ → ℝ} (hφ : GoodWeight φ) {r : ℝ} (hr
     exact mul_nonneg (inv_nonneg.mpr hc.le)
       (setIntegral_nonneg measurableSet_ball fun ζ _ ↦ hφ.lap_nonneg ζ)
   · rw [lap_phiAvg hφ.contDiff r]
-    have hle : ∫ ζ in ball z r, lap φ ζ ≤ ∫ ζ in ball z r, M :=
+    have hle : ∫ ζ in ball z r, lap φ ζ ≤ ∫ _ in ball z r, M :=
       setIntegral_mono_on (integrableOn_ball_of_continuous hlapc z r) integrableOn_const
         measurableSet_ball fun ζ _ ↦ hM ζ
     rw [setIntegral_const, smul_eq_mul, measureReal_def, volume_ball_complex z hr.le,
@@ -267,7 +272,8 @@ theorem isSampling_of_abs_sub_le {φ φ' : ℂ → ℝ} {Γ : Set ℂ} {K : ℝ}
   have s1 := seqNormSq_le_of_abs_sub_le hK Γ g
   have s2 := seqNormSq_le_of_abs_sub_le hK' Γ g
   set eK := ENNReal.ofReal (Real.exp K)
-  have hprod : ∀ a : ℝ, ENNReal.ofReal (Real.exp a) * eK * eK = ENNReal.ofReal (Real.exp (a + 2 * K)) := by
+  have hprod : ∀ a : ℝ,
+      ENNReal.ofReal (Real.exp a) * eK * eK = ENNReal.ofReal (Real.exp (a + 2 * K)) := by
     intro a
     rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← ENNReal.ofReal_mul (by positivity),
       ← Real.exp_add, ← Real.exp_add]

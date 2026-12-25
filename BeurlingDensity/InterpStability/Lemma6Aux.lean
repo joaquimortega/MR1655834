@@ -33,7 +33,7 @@ lemma injective_of_dist_lt {Γ : Set ℂ} {η δ : ℝ} (hη : 0 < η)
   intro γ₁ γ₂ heq
   by_contra hne
   have hne' : (γ₁ : ℂ) ≠ (γ₂ : ℂ) := fun h ↦ hne (Subtype.ext h)
-  have h1 := hsep γ₁.1 γ₁.2 γ₂.1 γ₂.2 hne'
+  have h1 := hsep γ₁.val γ₁.property γ₂.val γ₂.property hne'
   have h2 : dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (e γ₁) (γ₁ : ℂ) + dist (e γ₂) (γ₂ : ℂ) := by
     calc dist (γ₁ : ℂ) (γ₂ : ℂ) ≤ dist (γ₁ : ℂ) (e γ₁) + dist (e γ₁) (γ₂ : ℂ) :=
           dist_triangle _ _ _
@@ -243,7 +243,7 @@ lemma seqNorm_transportedData_le {ψ : ℂ → ℝ} {M : ℝ} {p : ℝ≥0∞} (
     have hmem2 : e γ ∈ ball (γ : ℂ) 2 := mem_ball.mpr (he2 γ)
     have hre := (abs_le.mp (hh_re γ (e γ) hmem2)).2
     have haγ : transportedData e h a' γ = a' (e γ) * Complex.exp (-h γ (e γ)) := by
-      simp [transportedData, γ.2]
+      simp [transportedData, γ.property]
     rw [haγ, norm_mul, Complex.norm_exp, neg_re, mul_assoc, ← Real.exp_add]
     calc ‖a' (e γ)‖ * Real.exp (-(h γ (e γ)).re + -ψ γ)
         ≤ ‖a' (e γ)‖ * Real.exp (96 * M + -ψ (e γ)) :=
@@ -301,7 +301,7 @@ lemma exists_contraction_step {ψ : ℂ → ℝ} {M M₀ θ : ℝ} (hM₀ : 0 < 
   have heq_res : ∀ γ : Γ, ‖(a' - f) (e γ)‖ =
       ‖f (e γ) - f γ * Complex.exp (h γ (e γ))‖ := fun γ ↦ by
     have h1 : f γ = a' (e γ) * Complex.exp (-h γ (e γ)) := by
-      rw [hfa γ.1 γ.2]; simp [transportedData, γ.2]
+      rw [hfa γ.val γ.property]; simp [transportedData, γ.property]
     have h2 : f γ * Complex.exp (h γ (e γ)) = a' (e γ) := by
       rw [h1, mul_assoc, ← Complex.exp_add, neg_add_cancel, Complex.exp_zero, mul_one]
     rw [Pi.sub_apply, h2, norm_sub_rev]

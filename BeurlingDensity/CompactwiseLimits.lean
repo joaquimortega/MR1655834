@@ -123,16 +123,16 @@ lemma eventually_iSup_infEDist_le_fst {Qs : ℕ → Set ℂ} {Q D : Set ℂ} (hQ
       (hD.of_isClosed_subset isClosed_frontier
         (frontier_subset_closure.trans hDc.closure_eq.subset))
   obtain ⟨t, htcov⟩ := hA_comp.elim_finite_subcover
-    (fun x : ((Q ∩ D) ∪ frontier D : Set ℂ) ↦ ball x.1 (ε / 2))
+    (fun x : ((Q ∩ D) ∪ frontier D : Set ℂ) ↦ ball x.val (ε / 2))
     (fun _ ↦ isOpen_ball) (fun x hx ↦ mem_iUnion.mpr ⟨⟨x, hx⟩, mem_ball_self (half_pos hε)⟩)
   have ht_ev : ∀ x ∈ t, ∀ᶠ j in atTop,
-      infEDist x.1 ((Qs j ∩ D) ∪ frontier D) < ENNReal.ofReal (ε / 2) :=
-    fun x _ ↦ eventually_infEDist_lt_of_fell hDc hF1 x.2 (half_pos hε)
+      infEDist x.val ((Qs j ∩ D) ∪ frontier D) < ENNReal.ofReal (ε / 2) :=
+    fun x _ ↦ eventually_infEDist_lt_of_fell hDc hF1 x.property (half_pos hε)
   filter_upwards [(Filter.eventually_all_finset t).mpr ht_ev] with j hj
   refine iSup₂_le fun z hz ↦ ?_
   obtain ⟨x, hxt, hzx⟩ := mem_iUnion₂.mp (htcov hz)
   calc infEDist z ((Qs j ∩ D) ∪ frontier D)
-      ≤ edist z x.1 + infEDist x.1 ((Qs j ∩ D) ∪ frontier D) :=
+      ≤ edist z x.val + infEDist x.val ((Qs j ∩ D) ∪ frontier D) :=
         Metric.infEDist_le_edist_add_infEDist
     _ ≤ ENNReal.ofReal (ε / 2) + ENNReal.ofReal (ε / 2) := by
         gcongr
@@ -378,10 +378,10 @@ private lemma exists_subseq_tendstoUniformlyOn_closedBall {K_bd L_bd : ℝ → �
   have : CompactSpace K := isCompact_iff_compactSpace.mp (isCompact_closedBall 0 _)
   obtain ⟨B₀, hB₀⟩ := exists_abs_le_of_growth_lip hgrowth hlip n
   let F : ℕ → BoundedContinuousFunction K ℝ := fun j ↦ BoundedContinuousFunction.mkOfCompact
-    ⟨fun z : K ↦ ψs (τ j) z.1, (hψc (τ j)).comp continuous_subtype_val⟩
+    ⟨fun z : K ↦ ψs (τ j) z.val, (hψc (τ j)).comp continuous_subtypeVal⟩
   have h_in : ∀ (f : BoundedContinuousFunction K ℝ) (x : K),
       f ∈ Set.range F → f x ∈ Icc (-B₀) B₀ := by
-    rintro _ x ⟨j, rfl⟩; exact abs_le.mp (hB₀.2 (τ j) x.1 x.2)
+    rintro _ x ⟨j, rfl⟩; exact abs_le.mp (hB₀.2 (τ j) x.val x.property)
   have h_eq : Equicontinuous ((↑) : Set.range F → K → ℝ) := by
     set L := max (L_bd (n + 1 : ℝ)) 1
     have hL_pos : 0 < L := lt_of_lt_of_le zero_lt_one (le_max_right _ _)
@@ -389,11 +389,11 @@ private lemma exists_subseq_tendstoUniformlyOn_closedBall {K_bd L_bd : ℝ → �
     refine ⟨ε / L, div_pos hε hL_pos, fun x y hxy i ↦ ?_⟩
     rcases i with ⟨f, j, rfl⟩
     change dist (F j x) (F j y) < ε
-    have hdist : dist (F j x) (F j y) ≤ L * dist x.1 y.1 := by
+    have hdist : dist (F j x) (F j y) ≤ L * dist x.val y.val := by
       rw [Real.dist_eq]
-      exact (hlip (n + 1 : ℝ) (by positivity) (τ j) x.1 x.2 y.1 y.2).trans
+      exact (hlip (n + 1 : ℝ) (by positivity) (τ j) x.val x.property y.val y.property).trans
         (mul_le_mul_of_nonneg_right (le_max_left _ _) dist_nonneg)
-    calc dist (F j x) (F j y) ≤ L * dist x.1 y.1 := hdist
+    calc dist (F j x) (F j y) ≤ L * dist x.val y.val := hdist
       _ < L * (ε / L) := mul_lt_mul_of_pos_left hxy hL_pos
       _ = ε := mul_div_cancel₀ _ hL_pos.ne'
   have hcomp : IsCompact (closure (Set.range F)) :=

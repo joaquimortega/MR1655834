@@ -1,3 +1,8 @@
+/-
+Copyright (c) 2026 Joaquim Ortega-Cerdà. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Joaquim Ortega-Cerdà
+-/
 import BerndtssonOrtegaCerda.Defs
 import BerndtssonOrtegaCerda.Calculus.Wirtinger
 import BerndtssonOrtegaCerda.Calculus.Polar
@@ -57,7 +62,7 @@ theorem IsSeparated.lap_tsum_sampQ (hΓ : IsSeparated Γ) (ha : 0 < a) (hab : a 
     (hε : 0 < ε) (hεa : ε ^ 2 ≤ a) (z₀ : ℂ) :
     lap (fun z ↦ ∑' w : Γ, sampQ a b ε (z - w)) z₀ =
       Real.pi * kernelSum (ε ^ 2 / 4) (ε ^ 2) Γ z₀ - Real.pi * kernelSum a b Γ z₀ := by
-  set T := (hΓ.finite_inter_ball z₀ (Real.sqrt b + 1)).toFinset with hT
+  set T := (hΓ.finite_inter_ball z₀ (Real.sqrt b + 1)).toFinset
   have hev : (fun z ↦ ∑' w : Γ, sampQ a b ε (z - w)) =ᶠ[𝓝 z₀]
       fun z ↦ ∑ w ∈ T, sampQ a b ε (z - w) :=
     hΓ.eventually_tsum_eq_sum_of_support_subset_ball (fun w z ↦ sampQ a b ε (z - w))
@@ -67,7 +72,6 @@ theorem IsSeparated.lap_tsum_sampQ (hΓ : IsSeparated Γ) (ha : 0 < a) (hab : a 
     (contDiff_id.sub contDiff_const)).contDiffAt)]
   simp_rw [lap_comp_sub (sampQ a b ε), lap_sampQ ha hab hε]
   rw [Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.mul_sum]
-  have hε2 : 0 < ε ^ 2 := by positivity
   have hsb : Real.sqrt (ε ^ 2) ≤ Real.sqrt b := Real.sqrt_le_sqrt (by linarith)
   have hk1 : kernelSum (ε ^ 2 / 4) (ε ^ 2) Γ z₀ = ∑ w ∈ T, kernel (ε ^ 2 / 4) (ε ^ 2) (z₀ - w) :=
     hΓ.tsum_eq_sum_of_support_subset_ball (fun w z ↦ kernel (ε ^ 2 / 4) (ε ^ 2) (z - w))
@@ -107,7 +111,7 @@ theorem IsSeparated.abs_tsum_sampQ_sub_log_le (hΓ : IsSeparated Γ) {εs : ℝ}
   have h2 : |∑ w ∈ T.erase w₀, sampQ a b ε (z - w)| ≤ N * Cfar := by
     calc |∑ w ∈ T.erase w₀, sampQ a b ε (z - w)|
         ≤ ∑ w ∈ T.erase w₀, |sampQ a b ε (z - w)| := Finset.abs_sum_le_sum_abs _ _
-      _ ≤ ∑ w ∈ T.erase w₀, Cfar := Finset.sum_le_sum fun w hw ↦ by
+      _ ≤ ∑ _ ∈ T.erase w₀, Cfar := Finset.sum_le_sum fun w hw ↦ by
           rw [Finset.mem_erase, hT, Set.Finite.mem_toFinset] at hw
           have hd := hsep w hw.2.1 w₀ hw₀ hw.1
           have htri := dist_triangle w z w₀
@@ -144,7 +148,7 @@ theorem samplingWeight_spec {φ : ℂ → ℝ} {Γ : Set ℂ} (hφ : GoodWeight 
           - Real.pi * t * kernelSum a b Γ z) := by
   obtain ⟨εs, hεs0, hsep⟩ := id hΓ
   obtain ⟨N, hN⟩ := hΓ.exists_ncard_le (Real.sqrt b)
-  obtain ⟨Cown, hCown0, hown⟩ := exists_abs_sampQ_sub_log_le ha hab
+  obtain ⟨Cown, -, hown⟩ := exists_abs_sampQ_sub_log_le ha hab
   obtain ⟨Cfar, hCfar0, hfar⟩ := exists_abs_sampQ_far_le ha hab (half_pos hεs0)
   refine ⟨min (Real.sqrt a) (εs / 2), lt_min (Real.sqrt_pos.2 ha) (half_pos hεs0),
     Cown + N * Cfar, fun t ht ε hε ↦ ?_⟩
@@ -152,7 +156,7 @@ theorem samplingWeight_spec {φ : ℂ → ℝ} {Γ : Set ℂ} (hφ : GoodWeight 
   obtain ⟨hε0, hε1⟩ := hε
   have hεa : ε ^ 2 ≤ a := (Real.le_sqrt hε0.le ha.le).1 (hε1.trans (min_le_left _ _))
   have hεs : ε ≤ εs / 2 := hε1.trans (min_le_right _ _)
-  set S : ℂ → ℝ := fun z ↦ ∑' w : Γ, sampQ a b ε (z - w) with hS
+  set S : ℂ → ℝ := fun z ↦ ∑' w : Γ, sampQ a b ε (z - w)
   have hψ : samplingWeight φ Γ a b t ε = fun z ↦ φ z + t * S z := rfl
   have hSC : ContDiff ℝ 2 S := (hΓ.contDiff_tsum_sampQ ha hab hε0 hεa).of_le (by simp)
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
@@ -175,7 +179,6 @@ theorem samplingWeight_spec {φ : ℂ → ℝ} {Γ : Set ℂ} (hφ : GoodWeight 
     rw [hψ]
     rw [show φ z + t * S z - φ z - t * Real.log (ε ^ 2) = t * (S z - Real.log (ε ^ 2)) by ring,
       abs_mul, abs_of_pos ht0]
-    have h0 : 0 ≤ |S z - Real.log (ε ^ 2)| := abs_nonneg _
     calc t * |S z - Real.log (ε ^ 2)| ≤ 1 * |S z - Real.log (ε ^ 2)| := by gcongr
       _ ≤ Cown + N * Cfar := by rw [one_mul]; exact hb
   · intro z
@@ -220,13 +223,12 @@ theorem local_sampling_estimate {φ : ℂ → ℝ} {M : ℝ} (hφ : ContDiff ℝ
         ENNReal.ofReal (C * ε ^ 2 * (‖h w‖ ^ 2 * Real.exp (-φ w))) +
         ENNReal.ofReal (C * ε ^ 4) *
           ∫⁻ z in Metric.ball w 1, ENNReal.ofReal (‖h z‖ ^ 2 * Real.exp (-φ z)) := by
-  set K₀ : ℝ := 16 * M * 1 * 2 with hK₀
-  set A : ℝ := Real.exp K₀ with hA
-  have hA0 : 0 < A := Real.exp_pos _
+  set K₀ : ℝ := 16 * M * 1 * 2
+  set A : ℝ := Real.exp K₀
   set C : ℝ := 2 * Real.pi * A + 512 * A ^ 2 with hC
   refine ⟨C, by positivity, fun h hh w ε hε ↦ ?_⟩
   obtain ⟨hε0, hε1⟩ := hε
-  set I₁ := ∫⁻ z in Metric.ball w 1, ENNReal.ofReal (‖h z‖ ^ 2 * Real.exp (-φ z)) with hI₁
+  set I₁ := ∫⁻ z in Metric.ball w 1, ENNReal.ofReal (‖h z‖ ^ 2 * Real.exp (-φ z))
   by_cases htop : I₁ = ⊤
   · rw [htop, ENNReal.mul_top (by rw [ne_eq, ENNReal.ofReal_eq_zero, not_le]; positivity)]
     simp
@@ -240,8 +242,7 @@ theorem local_sampling_estimate {φ : ℂ → ℝ} {M : ℝ} (hφ : ContDiff ℝ
         A * Real.exp (-φ w) * ‖g z‖ ^ 2 ∧
       ‖g z‖ ^ 2 ≤ A * Real.exp (φ w) * (‖h z‖ ^ 2 * Real.exp (-φ z)) :=
     fun z hz ↦ local_g_bounds (hGb z hz) h
-  set J := I₁.toReal with hJ
-  have hJ0 : 0 ≤ J := ENNReal.toReal_nonneg
+  set J := I₁.toReal
   have hI₁J : I₁ = ENNReal.ofReal J := (ENNReal.ofReal_toReal htop).symm
   have hgint : ∫⁻ z in Metric.ball w 1, ENNReal.ofReal (‖g z‖ ^ 2) ≤
       ENNReal.ofReal (A * Real.exp (φ w) * J) := by
@@ -289,7 +290,7 @@ theorem local_sampling_estimate {φ : ℂ → ℝ} {M : ℝ} (hφ : ContDiff ℝ
   have hint : ∫⁻ z in Metric.ball w ε, ENNReal.ofReal (‖h z‖ ^ 2 * Real.exp (-φ z)) ≤
       ENNReal.ofReal (Y * (Real.pi * ε ^ 2)) := by
     calc ∫⁻ z in Metric.ball w ε, ENNReal.ofReal (‖h z‖ ^ 2 * Real.exp (-φ z))
-        ≤ ∫⁻ z in Metric.ball w ε, ENNReal.ofReal Y :=
+        ≤ ∫⁻ _ in Metric.ball w ε, ENNReal.ofReal Y :=
           setLIntegral_mono' measurableSet_ball fun z hz ↦ ENNReal.ofReal_le_ofReal (hpt z hz)
       _ = ENNReal.ofReal Y * ENNReal.ofReal (Real.pi * ε ^ 2) := by
           rw [setLIntegral_const, volume_ball_eq_ofReal w hε0.le]
@@ -297,7 +298,6 @@ theorem local_sampling_estimate {φ : ℂ → ℝ} {M : ℝ} (hφ : ContDiff ℝ
           rw [← ENNReal.ofReal_mul]
           rw [hY]; positivity
   set X : ℝ := ‖h w‖ ^ 2 * Real.exp (-φ w) with hX
-  have hX0 : 0 ≤ X := by positivity
   have hYeq : Y * (Real.pi * ε ^ 2) = 2 * Real.pi * A * ε ^ 2 * X + 512 * A ^ 2 * ε ^ 4 * J := by
     have hexp : Real.exp (-φ w) * Real.exp (φ w) = 1 := by
       rw [← Real.exp_add]; simp
@@ -324,7 +324,7 @@ theorem upper_sampling {φ : ℂ → ℝ} {Γ : Set ℂ} (hφ : GoodWeight φ) (
   have hM' : ∀ z, |lap φ z| ≤ M := fun z ↦ by
     rw [abs_of_nonneg (hφ.lap_nonneg z)]; exact hM z
   obtain ⟨ε, hε0, hε⟩ := hΓ
-  set s : ℝ := min (ε / 2) 1 with hs
+  set s : ℝ := min (ε / 2) 1
   have hs0 : 0 < s := lt_min (by linarith) one_pos
   have hs1 : s ≤ 1 := min_le_right _ _
   have hsε : s ≤ ε / 2 := min_le_left _ _
@@ -438,8 +438,8 @@ theorem stepB_main {φ ψ : ℂ → ℝ} {Γ : Set ℂ} (hΓ : IsSeparated Γ) {
           Real.exp (C₁ - t * Real.log (ε ^ 2)))) *
         ∑' w : Γ, ∫⁻ z in Metric.ball (w : ℂ) ε,
           ENNReal.ofReal (‖h z‖ ^ 2 * Real.exp (-φ z)) := by
-  set U : ℂ → ℝ := fun z ↦ ‖h z‖ ^ 2 * Real.exp (-ψ z) with hUdef
-  set B : ℂ → ℝ := kernelSum (ε ^ 2 / 4) (ε ^ 2) Γ with hBdef
+  set U : ℂ → ℝ := fun z ↦ ‖h z‖ ^ 2 * Real.exp (-ψ z)
+  set B : ℂ → ℝ := kernelSum (ε ^ 2 / 4) (ε ^ 2) Γ
   have ha := eps_sq_div_four_pos hε
   have hab := eps_sq_div_four_lt hε
   have hB0 : ∀ z, 0 ≤ B z := kernelSum_nonneg Γ ha hab
@@ -492,7 +492,7 @@ theorem stepB_main {φ ψ : ℂ → ℝ} {Γ : Set ℂ} (hΓ : IsSeparated Γ) {
     linarith
   have hφU : fockNormSq φ h ≤ ∫⁻ z, ENNReal.ofReal (U z) :=
     lintegral_mono fun z ↦ ENNReal.ofReal_le_ofReal (by
-      show ‖h z‖ ^ 2 * Real.exp (-φ z) ≤ ‖h z‖ ^ 2 * Real.exp (-ψ z)
+      change ‖h z‖ ^ 2 * Real.exp (-φ z) ≤ ‖h z‖ ^ 2 * Real.exp (-ψ z)
       gcongr; exact hψφ z)
   have hUint : ∫⁻ z, ENNReal.ofReal (U z) = ENNReal.ofReal (∫ z, U z) :=
     (ofReal_integral_eq_lintegral_ofReal hUi (Eventually.of_forall hU0)).symm
@@ -625,7 +625,7 @@ theorem theorem1b (φ : ℂ → ℝ) (hφ : GoodWeight φ) (Γ : Set ℂ) (hΓ :
   have hεε₁ : ε ≤ ε₁ := hεle.trans (min_le_left _ _)
   have hεhalf : ε ≤ 1 / 2 := hεle.trans (min_le_right _ _)
   obtain ⟨hψC, hψφ, ⟨Cε, hCε⟩, hψloc, hψlap⟩ := hspec t₀ ⟨ht₀0, ht₀1⟩ ε ⟨hε0, hεε₁⟩
-  set ψ := samplingWeight φ Γ a b t₀ ε with hψ
+  set ψ := samplingWeight φ Γ a b t₀ ε
   have ha' := eps_sq_div_four_pos hε0
   have hab' := eps_sq_div_four_lt hε0
   obtain ⟨CB, hCB⟩ := hΓ.exists_kernelSum_bdd ha' hab'
@@ -651,7 +651,6 @@ theorem theorem1b (φ : ℂ → ℝ) (hφ : GoodWeight φ) (Γ : Set ℂ) (hΓ :
       gcongr; exact hCK z
     have e3 : 0 ≤ Real.pi * t₀ * kernelSum (ε ^ 2 / 4) (ε ^ 2) Γ z := by positivity
     have e4 : 0 ≤ Real.pi * t₀ * kernelSum a b Γ z := by positivity
-    have e5 : 0 ≤ Real.pi * CB := by nlinarith [Real.pi_pos]
     have e6 := hφ.lap_nonneg z
     have e7 := hM z
     rw [abs_le]; constructor <;> nlinarith
@@ -662,11 +661,10 @@ theorem theorem1b (φ : ℂ → ℝ) (hφ : GoodWeight φ) (Γ : Set ℂ) (hΓ :
   have hKc' : Kc = 4 * t₀ * Real.exp C₁ * Real.exp (-(t₀ * Real.log (ε ^ 2))) / ε ^ 2 := by
     rw [hKc, sub_eq_add_neg, Real.exp_add]
     field_simp
-  set D : ℝ := Kc * (C₂ * ε ^ 2) with hD
+  set D : ℝ := Kc * (C₂ * ε ^ 2)
   have hD0 : 0 < D := by positivity
   set E : ℝ := Kc * (C₂ * ε ^ 4 * N₁) with hE
   have hEle : E ≤ δ / 4 := by
-    have hf0 : 0 ≤ ε ^ 2 * Real.exp (-(t₀ * Real.log (ε ^ 2))) := by positivity
     have hEeq : E = 4 * t₀ * Real.exp C₁ * C₂ * N₁ *
         (ε ^ 2 * Real.exp (-(t₀ * Real.log (ε ^ 2)))) := by
       rw [hE, hKc']; field_simp

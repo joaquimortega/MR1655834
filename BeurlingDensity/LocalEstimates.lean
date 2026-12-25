@@ -793,10 +793,10 @@ theorem plancherel_polya_local (M δ : ℝ) (hM : 0 < M) (hδ : 0 < δ)
     (continuous_ofReal.comp hφ.subharmonic.continuous.neg.rexp).continuousOn
   have hcount : Countable Γ := (BOC.IsSeparated.countable ⟨δ, hδ, hsep⟩).to_subtype
   have hdisj : Pairwise fun a b : Γ ↦ Disjoint (ball (a : ℂ) r) (ball (b : ℂ) r) := fun a b hab ↦
-    (BOC.pairwiseDisjoint_ball_of_sep hsep a.2 b.2 (Subtype.coe_ne_coe.mpr hab)).mono
+    (BOC.pairwiseDisjoint_ball_of_sep hsep a.property b.property (Subtype.coe_ne_coe.mpr hab)).mono
       (ball_subset_ball (min_le_left _ _)) (ball_subset_ball (min_le_left _ _))
   have hsubU : ∀ γ : Γ, ball (γ : ℂ) r ⊆ U := fun γ ↦
-    (ball_subset_ball hr1).trans (subset_biUnion_of_mem (u := fun x ↦ ball x 1) γ.2)
+    (ball_subset_ball hr1).trans (subset_biUnion_of_mem (u := fun x ↦ ball x 1) γ.property)
   have hterm : ∀ γ : Γ, ENNReal.ofReal (‖f γ‖ * Real.exp (-φ γ)) ^ p.toReal ≤
       ENNReal.ofReal C₀ ^ p.toReal * ∫⁻ w in ball (γ : ℂ) r, F w := fun γ ↦ by
     have h1 := hpt φ μ m hφ p hp hp' γ f (hf.mono (hsubU γ))
@@ -1281,21 +1281,22 @@ private theorem exists_subseq_tendstoUniformlyOn_closedBall {fs : ℕ → ℂ �
   let α := ↥(closedBall (0 : ℂ) n)
   have : CompactSpace α := isCompact_iff_compactSpace.mp (isCompact_closedBall 0 n)
   let seq : ℕ → BoundedContinuousFunction α ℂ := fun j ↦
-    ⟨⟨fun x ↦ fs (τ j) x.1, (hfs (τ j)).continuous.comp continuous_subtype_val⟩,
+    ⟨⟨fun x ↦ fs (τ j) x.val, (hfs (τ j)).continuous.comp continuous_subtypeVal⟩,
       2 * M, fun x y ↦ by
         rw [dist_eq_norm]
-        calc ‖fs (τ j) x.1 - fs (τ j) y.1‖ ≤ ‖fs (τ j) x.1‖ + ‖fs (τ j) y.1‖ := norm_sub_le _ _
-          _ ≤ M + M := add_le_add (hDn (τ j) x.1 x.2) (hDn (τ j) y.1 y.2)
+        calc ‖fs (τ j) x.val - fs (τ j) y.val‖ ≤ ‖fs (τ j) x.val‖ + ‖fs (τ j) y.val‖ :=
+            norm_sub_le _ _
+          _ ≤ M + M := add_le_add (hDn (τ j) x.val x.property) (hDn (τ j) y.val y.property)
           _ = 2 * M := by ring⟩
   have hin : ∀ (f : BoundedContinuousFunction α ℂ) (x : α),
       f ∈ Set.range seq → f x ∈ closedBall (0 : ℂ) M := by
-    rintro _ x ⟨j, rfl⟩; simpa [seq, mem_closedBall] using hDn (τ j) x.1 x.2
+    rintro _ x ⟨j, rfl⟩; simpa [seq, mem_closedBall] using hDn (τ j) x.val x.property
   have heq : Equicontinuous ((↑) : Set.range seq → α → ℂ) := by
     have hmul : Tendsto (fun t : ℝ ↦ M * t) (𝓝 0) (𝓝 0) := by
       simpa using tendsto_const_nhds.mul (tendsto_id : Tendsto id (𝓝 (0 : ℝ)) (𝓝 0))
     refine Metric.equicontinuous_of_continuity_modulus (fun t ↦ M * t) hmul _ fun x y f ↦ ?_
     obtain ⟨f_val, ⟨j, rfl⟩⟩ := f
-    exact (dist_eq_norm _ _).trans_le (hLip (τ j) x.1 x.2 y.1 y.2)
+    exact (dist_eq_norm _ _).trans_le (hLip (τ j) x.val x.property y.val y.property)
   have hcomp : IsCompact (closure (Set.range seq)) :=
     BoundedContinuousFunction.arzela_ascoli (closedBall 0 M) (isCompact_closedBall 0 M)
       (Set.range seq) hin heq

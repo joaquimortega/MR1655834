@@ -67,7 +67,7 @@ theorem lemma5 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
     hφ.subharmonic.continuous.add (continuous_const.mul (continuous_norm.pow 2))
   have hB_le : ∀ b, seqNorm ψ p' Γ b < ∞ → ∀ γ : Γ,
       ‖b γ‖ * Real.exp (-ψ γ) ≤ (seqNorm ψ p' Γ b).toReal := fun b hb γ ↦ by
-    have h1 := ENNReal.toReal_mono hb.ne (seqNorm_apply_le hp' b γ.2)
+    have h1 := ENNReal.toReal_mono hb.ne (seqNorm_apply_le hp' b γ.property)
     rwa [ENNReal.toReal_ofReal (by positivity)] at h1
   have hT_bd : ∀ (b : ℂ → ℂ) (γ : Γ) (z : ℂ),
       ‖lagTerm ε (f_lag γ) γ (b γ) z‖ * Real.exp (-ψ z) ≤
@@ -93,7 +93,7 @@ theorem lemma5 {φ : ℂ → ℝ} {μ : Measure ℂ} {m M : ℝ}
   · intro a b hab
     ext z
     refine tsum_congr fun γ ↦ ?_
-    simp only [lagTerm]; rw [hab γ.1 γ.2]
+    simp only [lagTerm]; rw [hab γ.val γ.property]
   · intro a b ha hb z
     dsimp only [lagSum]
     have heq : (fun γ : Γ ↦ lagTerm ε (f_lag γ) γ ((a + b) γ) z) =
